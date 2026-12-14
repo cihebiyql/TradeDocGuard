@@ -1,0 +1,183 @@
+{
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "case_01_clean_tt",
+      "description": "100% consistent T/T shipment (CI PDF + PL XLSX + Draft B/L PDF)",
+      "files": [
+        "CI_2026_001.pdf",
+        "PL_2026_001.xlsx",
+        "Draft_BL_2026_001.pdf"
+      ],
+      "expected_status": "PASS",
+      "expected_error_count": 0,
+      "expected_rule_hits": []
+    },
+    {
+      "id": "case_02_math_and_weight_trap",
+      "description": "Line arithmetic error ($50 over), NW>GW physics inversion (420.5>410.0), and CI/PL/BL carton mismatch (120 vs 122)",
+      "files": [
+        "CI_2026_002.pdf",
+        "PL_2026_002.xlsx",
+        "Draft_BL_2026_002.pdf"
+      ],
+      "expected_status": "FAIL",
+      "expected_rule_hits": [
+        "R01_LINE_ARITHMETIC",
+        "R09_NET_WEIGHT_EXCEEDS_GROSS",
+        "R14_CROSS_DOC_CARTONS_MISMATCH"
+      ]
+    },
+    {
+      "id": "case_03_lc_entity_date_drift",
+      "description": "Strict L/C entity suffix drift (Pvt Ltd vs Private Limited), Incoterms conflict (FOB vs CIF), Invoice Date > On-Board Date, and On-Board Date > L/C Latest Shipment Date",
+      "files": [
+        "CI_2026_003.pdf",
+        "PL_2026_003.xlsx",
+        "Draft_BL_2026_003.pdf",
+        "LC_MT700_2026_003.pdf"
+      ],
+      "expected_status": "FAIL",
+      "expected_rule_hits": [
+        "R20_INCOTERMS_MISMATCH",
+        "R24_CONSIGNEE_STRICT_DIFF",
+        "R27_INVOICE_AFTER_SHIPMENT",
+        "R28_SHIPMENT_AFTER_LC_LATEST"
+      ]
+    },
+    {
+      "id": "case_04_multipage_complex",
+      "description": "35-SKU multi-page CI PDF + XLSX PL + Draft B/L with subtle $0.10 arithmetic trap on line 22 (page 2)",
+      "files": [
+        "CI_2026_004_MultiPage.pdf",
+        "PL_2026_004_MultiPage.xlsx",
+        "Draft_BL_2026_004.pdf"
+      ],
+      "expected_status": "FAIL",
+      "expected_rule_hits": [
+        "R01_LINE_ARITHMETIC"
+      ],
+      "notes": "Line 22 on page 2 has +0.10 rounding/typo drift."
+    },
+    {
+      "id": "case_05_corrupt_and_scanned",
+      "description": "Ingestion gate & L1->L2 fallback test: encrypted PDF, truncated corrupt PDF, and image-only scanned PDF with zero text layer",
+      "files": [
+        "CI_encrypted.pdf",
+        "PL_corrupt.pdf",
+        "Draft_BL_scanned_no_text.pdf"
+      ],
+      "expected_status": "GATE_WARNING",
+      "expected_detections": {
+        "CI_encrypted.pdf": "ENCRYPTED_PDF",
+        "PL_corrupt.pdf": "CORRUPT_PDF",
+        "Draft_BL_scanned_no_text.pdf": "NO_TEXT_LAYER_REQUIRES_L2_OCR"
+      }
+    }
+  ],
+  "verification": [
+    {
+      "id": "case_01_clean_tt",
+      "files": {
+        "CI_2026_001.pdf": {
+          "bytes": 2907,
+          "pages": 1,
+          "text_chars": 769
+        },
+        "PL_2026_001.xlsx": {
+          "bytes": 5441,
+          "rows": 11,
+          "cols": 8
+        },
+        "Draft_BL_2026_001.pdf": {
+          "bytes": 2579,
+          "pages": 1,
+          "text_chars": 785
+        }
+      }
+    },
+    {
+      "id": "case_02_math_and_weight_trap",
+      "files": {
+        "CI_2026_002.pdf": {
+          "bytes": 2895,
+          "pages": 1,
+          "text_chars": 761
+        },
+        "PL_2026_002.xlsx": {
+          "bytes": 5432,
+          "rows": 11,
+          "cols": 8
+        },
+        "Draft_BL_2026_002.pdf": {
+          "bytes": 2548,
+          "pages": 1,
+          "text_chars": 758
+        }
+      }
+    },
+    {
+      "id": "case_03_lc_entity_date_drift",
+      "files": {
+        "CI_2026_003.pdf": {
+          "bytes": 2810,
+          "pages": 1,
+          "text_chars": 705
+        },
+        "PL_2026_003.xlsx": {
+          "bytes": 5360,
+          "rows": 10,
+          "cols": 8
+        },
+        "Draft_BL_2026_003.pdf": {
+          "bytes": 2548,
+          "pages": 1,
+          "text_chars": 759
+        },
+        "LC_MT700_2026_003.pdf": {
+          "bytes": 2338,
+          "pages": 1,
+          "text_chars": 532
+        }
+      }
+    },
+    {
+      "id": "case_04_multipage_complex",
+      "files": {
+        "CI_2026_004_MultiPage.pdf": {
+          "bytes": 5812,
+          "pages": 2,
+          "text_chars": 3397
+        },
+        "PL_2026_004_MultiPage.xlsx": {
+          "bytes": 6874,
+          "rows": 44,
+          "cols": 8
+        },
+        "Draft_BL_2026_004.pdf": {
+          "bytes": 2589,
+          "pages": 1,
+          "text_chars": 774
+        }
+      }
+    },
+    {
+      "id": "case_05_corrupt_and_scanned",
+      "files": {
+        "CI_encrypted.pdf": {
+          "bytes": 2798,
+          "is_encrypted": true
+        },
+        "PL_corrupt.pdf": {
+          "bytes": 50,
+          "deliberate_corrupt": true
+        },
+        "Draft_BL_scanned_no_text.pdf": {
+          "bytes": 55100,
+          "pages": 1,
+          "text_chars": 0
+        }
+      }
+    }
+  ]
+}

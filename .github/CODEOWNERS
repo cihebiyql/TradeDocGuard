@@ -1,0 +1,4 @@
+# CODEOWNERS —— 谁负责 review 哪些目录
+*                              @cihebiyql
+/.github/                      @cihebiyql
+/output/                       @cihebiyql
