@@ -1,0 +1,3322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>客户抬头与 HS 编码库 · TradeDocGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* ===== 从 tokens.css 原封不动粘贴 ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    /* ===== Base Reset & Typography ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tdg-mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tdg-caps {
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ===== DESIGN.md §6 核心组件 CSS ===== */
+    /* 1. 主/次/危险按钮（含 hover / active / focus-visible / disabled） */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+    .tdg-btn-danger-solid {
+      background: var(--danger);
+      color: var(--accent-on);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger-solid:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), black 12%);
+      border-color: color-mix(in oklab, var(--danger), black 12%);
+    }
+    .tdg-btn-sm {
+      height: 30px;
+      padding: 0 var(--space-3);
+      font-size: var(--text-sm);
+    }
+    .tdg-btn-ghost {
+      background: transparent;
+      color: var(--fg-2);
+      border-color: transparent;
+      height: 30px;
+      padding: 0 var(--space-2);
+      font-size: var(--text-sm);
+    }
+    .tdg-btn-ghost:hover:not(:disabled) {
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-btn-ghost-danger {
+      background: transparent;
+      color: var(--muted);
+      border-color: transparent;
+      height: 30px;
+      padding: 0 var(--space-2);
+      font-size: var(--text-sm);
+    }
+    .tdg-btn-ghost-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      color: var(--danger);
+    }
+
+    /* 2. 不符点审计卡片（色彩响应型 + 左侧语义色标） */
+    .tdg-finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-finding-card:hover {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 97%);
+    }
+    .tdg-finding-card:active {
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+    }
+    .tdg-finding-card:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-finding-card[data-severity="warn"] {
+      border-left-color: var(--warn);
+    }
+    .tdg-finding-card[data-severity="pass"] {
+      border-left-color: var(--success);
+    }
+
+    /* 3. 表单输入框（default / hover / focus-visible / error / disabled） */
+    .tdg-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-input::placeholder {
+      color: var(--muted);
+      opacity: 0.78;
+    }
+    .tdg-input:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input:active:not(:disabled) {
+      border-color: var(--accent-active);
+    }
+    .tdg-input[aria-invalid="true"] {
+      border-color: var(--danger);
+      background: color-mix(in oklab, var(--danger), var(--surface) 97%);
+    }
+    .tdg-input:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    .tdg-textarea {
+      height: auto;
+      min-height: 88px;
+      padding: var(--space-2) var(--space-3);
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    /* 4. 语义状态与规则等宽徽章 */
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+    .tdg-badge-neutral {
+      color: var(--fg-2);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .tdg-badge-accent-soft {
+      color: var(--accent);
+      background: color-mix(in oklab, var(--accent), transparent 92%);
+      border: 1px solid color-mix(in oklab, var(--accent), transparent 76%);
+    }
+
+    /* 5. 设计签名组件：字符级 Diff 胶囊 & 原文朱砂红定位框 */
+    .tdg-diff-del {
+      font-family: var(--font-mono);
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 88%);
+      text-decoration: line-through;
+      padding: 1px var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-diff-ins {
+      font-family: var(--font-mono);
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 88%);
+      padding: 1px var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-evidence-box {
+      border: 2px solid var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border-radius: var(--radius-sm);
+      transition: box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-evidence-box:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger), transparent 80%);
+    }
+
+    /* ===== DESIGN.md §7 动效与交互物理 ===== */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes tdgEvidencePulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger), transparent 55%); }
+      100% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--danger), transparent 100%); }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-stagger-item:nth-child(4) { animation-delay: 120ms; }
+    .tdg-evidence-box[data-active="true"] {
+      animation: tdgEvidencePulse var(--motion-base) var(--ease-standard) 1;
+    }
+    .tdg-drawer-panel {
+      transition: opacity var(--motion-base) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  transform var(--motion-base) var(--ease-standard);
+    }
+
+    /* ===== Workbench Frame & Master Data Ledger ===== */
+    .tdg-sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 220px;
+      background: var(--surface-warm);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+      transition: transform var(--motion-base) var(--ease-standard);
+    }
+
+    .tdg-main-shell {
+      margin-left: 220px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 1023px) {
+      .tdg-sidebar {
+        transform: translateX(-100%);
+      }
+      .tdg-sidebar.is-open {
+        transform: translateX(0);
+        box-shadow: var(--elev-float);
+      }
+      .tdg-main-shell {
+        margin-left: 0;
+      }
+    }
+
+    .tdg-nav-link {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-base);
+      font-weight: 500;
+      color: var(--fg-2);
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-nav-link:hover {
+      background: color-mix(in oklab, var(--surface), transparent 30%);
+      color: var(--fg);
+      border-color: var(--border-soft);
+    }
+    .tdg-nav-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-nav-link.is-active {
+      background: var(--surface);
+      color: var(--accent);
+      border-color: var(--border);
+      font-weight: 600;
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-nav-link.is-active::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      background: var(--accent);
+    }
+
+    .tdg-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 56px;
+      background: color-mix(in oklab, var(--bg), var(--surface) 55%);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tdg-lang-switch {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 2px;
+      gap: 2px;
+    }
+    .tdg-lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-lang-btn:hover {
+      color: var(--fg);
+    }
+    .tdg-lang-btn.is-active {
+      background: var(--surface);
+      color: var(--fg);
+      box-shadow: var(--elev-ring);
+    }
+    .tdg-lang-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-quota-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: var(--text-xs);
+      color: var(--fg-2);
+      text-decoration: none;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-quota-chip:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-quota-chip:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      transition: border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-metric-card:hover {
+      border-color: var(--fg-2);
+    }
+
+    .tdg-ledger-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-raised);
+      overflow: hidden;
+    }
+
+    .tdg-tab-bar {
+      display: flex;
+      align-items: stretch;
+      gap: var(--space-6);
+      padding: 0 var(--space-5);
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--surface);
+      overflow-x: auto;
+    }
+
+    .tdg-tab-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 14px 2px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-tab-btn:hover {
+      color: var(--fg);
+    }
+    .tdg-tab-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-tab-btn.is-active {
+      color: var(--fg);
+      font-weight: 600;
+    }
+    .tdg-tab-btn.is-active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+    }
+    .tdg-tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-warm);
+      color: var(--fg-2);
+      border: 1px solid var(--border-soft);
+    }
+    .tdg-tab-btn.is-active .tdg-tab-count {
+      background: color-mix(in oklab, var(--accent), transparent 90%);
+      color: var(--accent);
+      border-color: color-mix(in oklab, var(--accent), transparent 72%);
+    }
+
+    .tdg-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-2);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-filter-pill:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-filter-pill:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-filter-pill.is-active {
+      background: var(--fg);
+      border-color: var(--fg);
+      color: var(--surface);
+    }
+
+    /* Ledger Table */
+    .tdg-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: auto;
+    }
+    .tdg-table thead th {
+      background: var(--surface-warm);
+      color: var(--muted);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .tdg-table tbody tr {
+      border-bottom: 1px solid var(--border-soft);
+      transition: background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-table tbody tr:last-child {
+      border-bottom: none;
+    }
+    .tdg-table tbody tr:hover {
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 45%);
+    }
+    .tdg-table tbody td {
+      padding: 11px 10px;
+      vertical-align: top;
+      font-size: var(--text-sm);
+      color: var(--fg);
+    }
+    .tdg-table thead th:first-child,
+    .tdg-table tbody td:first-child {
+      padding-left: 16px;
+    }
+    .tdg-table thead th:last-child,
+    .tdg-table tbody td:last-child {
+      padding-right: 16px;
+    }
+
+    /* Role Pills (Neutral architectural differentiation; red/green reserved strictly for audit & errors) */
+    .tdg-role-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-role-tag[data-role="CONSIGNEE"] {
+      background: color-mix(in oklab, var(--accent), var(--surface) 93%);
+      border-color: color-mix(in oklab, var(--accent), var(--border) 68%);
+      color: var(--accent);
+    }
+    .tdg-role-tag[data-role="NOTIFY_PARTY"] {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--fg-2);
+    }
+
+    /* Source Origin Badge & Audit Invoice Link */
+    .tdg-source-wrap {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .tdg-source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      line-height: 1.4;
+      white-space: nowrap;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-warm);
+      color: var(--fg-2);
+    }
+    .tdg-source-chip[data-source="AUDIT_AUTO"] {
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+      border-color: color-mix(in oklab, var(--accent), transparent 76%);
+      color: var(--fg);
+    }
+    .tdg-audit-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-audit-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 95%);
+    }
+    .tdg-audit-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Subtle Copy Icon Button */
+    .tdg-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-copy-btn:hover {
+      color: var(--fg);
+      background: var(--surface-warm);
+      border-color: var(--border);
+    }
+    .tdg-copy-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Clamp helpers */
+    .tdg-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Overlay & Slide-over Drawer */
+    .tdg-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 64%);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-base) var(--ease-standard);
+    }
+    .tdg-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .tdg-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 520px;
+      max-width: 100vw;
+      background: var(--surface-overlay);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--elev-float);
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .tdg-drawer.is-open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Role Radio Card inside Drawer */
+    .tdg-role-option {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-role-option:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+    }
+    .tdg-role-option.is-selected {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    /* Unit quick-fill pill */
+    .tdg-unit-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-warm);
+      color: var(--fg-2);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-unit-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--surface);
+    }
+
+    /* Centered Modal */
+    .tdg-modal-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--motion-base) var(--ease-standard);
+    }
+    .tdg-modal-wrap.is-open {
+      pointer-events: auto;
+      opacity: 1;
+    }
+    .tdg-modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+      overflow: hidden;
+    }
+
+    /* User Dropdown */
+    .tdg-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 236px;
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-float);
+      padding: 6px;
+      z-index: 50;
+      display: none;
+    }
+    .tdg-dropdown.is-open {
+      display: block;
+      animation: tdgFadeIn var(--motion-fast) var(--ease-standard) both;
+    }
+    .tdg-dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      color: var(--fg);
+      text-decoration: none;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-dropdown-item:hover {
+      background: var(--surface-warm);
+    }
+    .tdg-dropdown-item.is-danger:hover {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      color: var(--danger);
+    }
+
+    /* Toast Notification */
+    .tdg-toast {
+      position: fixed;
+      right: var(--space-6);
+      bottom: var(--space-6);
+      z-index: 95;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 380px;
+      padding: 12px 16px;
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--success);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-float);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-base) var(--ease-standard);
+    }
+    .tdg-toast.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .tdg-toast[data-tone="info"] {
+      border-left-color: var(--accent);
+    }
+    .tdg-toast[data-tone="warn"] {
+      border-left-color: var(--warn);
+    }
+
+    /* Validation Helper */
+    .tdg-field-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      margin-top: 5px;
+      font-size: var(--text-xs);
+      color: var(--danger);
+      line-height: 1.45;
+    }
+    .tdg-field-help {
+      margin-top: 5px;
+      font-size: var(--text-xs);
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-evidence-box[data-active="true"],
+      .tdg-btn,
+      .tdg-finding-card,
+      .tdg-drawer-panel,
+      .tdg-sidebar,
+      .tdg-backdrop,
+      .tdg-modal-wrap,
+      .tdg-toast {
+        animation: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileNavBackdrop" class="tdg-backdrop lg:hidden" aria-hidden="true"></div>
+
+  <!-- 1. Left Fixed Navigation Rail (220px) -->
+  <aside id="sidebar" class="tdg-sidebar" aria-label="Workspace Navigation">
+    <!-- Brand Mark -> Public Landing Page -->
+    <div class="px-4 h-14 flex items-center justify-between" style="border-bottom: 1px solid var(--border);">
+      <a href="阶段1_公开门面_落地页与免费试跑.html" class="flex items-center gap-2.5 no-underline group focus:outline-none" style="color: var(--fg);">
+        <span class="w-8 h-8 flex items-center justify-center flex-shrink-0" style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="15" height="15" rx="2" stroke="var(--accent)" stroke-width="1.6"/>
+            <line x1="6" y1="6.5" x2="14" y2="6.5" stroke="var(--fg)" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="6" y1="10" x2="11.5" y2="10" stroke="var(--fg-2)" stroke-width="1.4" stroke-linecap="round"/>
+            <rect x="6" y="12.5" width="8" height="3" rx="0.8" stroke="var(--danger)" stroke-width="1.4"/>
+          </svg>
+        </span>
+        <span class="flex flex-col leading-none">
+          <span class="font-semibold tracking-tight" style="font-size: 15px; color: var(--fg);">TradeDocGuard</span>
+          <span class="tdg-mono tdg-caps mt-1" style="font-size: 10px; color: var(--muted);">VERIFIER DESK</span>
+        </span>
+      </a>
+      <button id="closeSidebarBtn" type="button" class="tdg-btn-ghost lg:hidden" aria-label="Close navigation">
+        <i class="ph ph-x" style="font-size: 16px;"></i>
+      </button>
+    </div>
+
+    <!-- Primary 3 Workspace Entries -->
+    <nav class="flex-1 px-3 py-4 flex flex-col gap-1" aria-label="Primary Workspace Modules">
+      <div class="px-3 mb-1.5 tdg-caps" style="font-size: 11px; font-weight: 600; color: var(--muted);" data-i18n="navSection">工作台模块</div>
+
+      <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-nav-link">
+        <i class="ph ph-clipboard-text" style="font-size: 18px; flex-shrink: 0;"></i>
+        <span data-i18n="navAudits">审单任务台</span>
+      </a>
+
+      <a href="阶段1_主数据资产_客户抬头与HS编码库.html" class="tdg-nav-link is-active" aria-current="page">
+        <i class="ph ph-address-book" style="font-size: 18px; flex-shrink: 0;"></i>
+        <span data-i18n="navMasters">客户抬头主数据</span>
+      </a>
+
+      <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-nav-link">
+        <i class="ph ph-shield-check" style="font-size: 18px; flex-shrink: 0;"></i>
+        <span data-i18n="navSettings">配额与隐私设置</span>
+      </a>
+    </nav>
+
+    <!-- Bottom Workspace Read-Only Identity -->
+    <div class="p-3" style="border-top: 1px solid var(--border);">
+      <div class="p-3" style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <span class="tdg-caps tdg-mono" style="font-size: 10px; font-weight: 600; color: var(--muted);" data-i18n="workspaceLabel">当前工作区</span>
+          <span class="tdg-mono" style="font-size: 10px; font-weight: 600; color: var(--accent);">PRO</span>
+        </div>
+        <div class="font-semibold truncate" style="font-size: var(--text-sm); color: var(--fg);" data-i18n="workspaceName">深圳臻远进出口</div>
+        <div class="tdg-mono mt-0.5 truncate" style="font-size: 11px; color: var(--muted);">APEX-EXPORT · WS-0418</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="tdg-main-shell">
+    <!-- 2. Top Lightweight Status Bar -->
+    <header class="tdg-topbar px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="openSidebarBtn" type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm lg:hidden" aria-label="Open navigation">
+          <i class="ph ph-list" style="font-size: 16px;"></i>
+        </button>
+        <div class="flex items-center gap-2 min-w-0 text-sm">
+          <span class="hidden sm:inline" style="color: var(--muted);" data-i18n="crumbParent">主数据资产</span>
+          <i class="ph ph-caret-right hidden sm:inline" style="font-size: 12px; color: var(--muted);"></i>
+          <span class="font-semibold truncate" style="color: var(--fg);" data-i18n="crumbCurrent">客户抬头与 HS 编码库</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-shrink-0">
+        <!-- Monthly Quota Chip -> Settings -->
+        <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-quota-chip hidden md:inline-flex" id="quotaChip" title="主数据增删改查不消耗月度审单票次">
+          <i class="ph ph-gauge" style="font-size: 14px; color: var(--muted);"></i>
+          <span data-i18n="quotaText">本月剩余 <strong class="tdg-mono" style="color: var(--fg);">36 / 40</strong> 票</span>
+        </a>
+
+        <!-- EN / 中文 Language Switcher -->
+        <div class="tdg-lang-switch" role="group" aria-label="Language switch">
+          <button type="button" id="langEnBtn" class="tdg-lang-btn" data-lang="en">EN</button>
+          <button type="button" id="langZhBtn" class="tdg-lang-btn is-active" data-lang="zh">中文</button>
+        </div>
+
+        <!-- User Account Menu -->
+        <div class="relative">
+          <button id="userMenuBtn" type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" aria-haspopup="menu" aria-expanded="false" style="padding: 0 10px;">
+            <span class="w-5 h-5 flex items-center justify-center tdg-mono font-semibold" style="background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 11px; color: var(--fg);">LC</span>
+            <span class="hidden sm:inline tdg-mono" style="font-size: var(--text-xs); color: var(--fg-2);">lin.chen@apex-export.cn</span>
+            <i class="ph ph-caret-down" style="font-size: 12px; color: var(--muted);"></i>
+          </button>
+
+          <div id="userDropdown" class="tdg-dropdown" role="menu">
+            <div class="px-2.5 py-2 mb-1" style="border-bottom: 1px solid var(--border-soft);">
+              <div class="font-semibold" style="font-size: var(--text-sm); color: var(--fg);">Lin Chen</div>
+              <div class="tdg-mono truncate" style="font-size: var(--text-xs); color: var(--muted);">lin.chen@apex-export.cn</div>
+            </div>
+            <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-dropdown-item" role="menuitem">
+              <i class="ph ph-shield-check" style="font-size: 15px; color: var(--muted);"></i>
+              <span data-i18n="menuSettings">配额与隐私设置</span>
+            </a>
+            <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-dropdown-item" role="menuitem">
+              <i class="ph ph-clipboard-text" style="font-size: 15px; color: var(--muted);"></i>
+              <span data-i18n="menuAudits">审单任务台</span>
+            </a>
+            <div class="my-1" style="border-top: 1px solid var(--border-soft);"></div>
+            <a href="阶段1_账号门禁_登录与注册.html" class="tdg-dropdown-item is-danger" role="menuitem">
+              <i class="ph ph-sign-out" style="font-size: 15px;"></i>
+              <span data-i18n="menuLogout">退出登录</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace Body -->
+    <main class="flex-1 w-full mx-auto px-4 sm:px-6 xl:px-8 py-6" style="max-width: 1220px;">
+      <!-- 3. Page Header & Primary Actions -->
+      <section class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="font-semibold m-0" style="font-size: var(--text-2xl); line-height: var(--leading-tight); letter-spacing: -0.015em; color: var(--fg);" data-i18n="pageTitle">客户抬头与 HS 编码库</h1>
+            <span class="tdg-badge tdg-badge-neutral" data-i18n="zeroQuotaBadge">零票次消耗</span>
+          </div>
+          <p class="mt-1.5 mb-0" style="font-size: var(--text-base); color: var(--fg-2); max-width: 720px;" data-i18n="pageSubtitle">
+            集中维护审单自动沉淀与手工录入的标准抬头及高频 HS 编码，新建审单时一键挂载对照 R13 / R23–R25，持续拦截跨票抬头漂移与错码。
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap flex-shrink-0">
+          <a href="阶段1_审单工作流_新建审单与上传瞬检.html" class="tdg-btn tdg-btn-secondary">
+            <i class="ph ph-file-plus" style="font-size: 16px;"></i>
+            <span data-i18n="btnNewAuditBaseline">用主数据新建审单</span>
+          </a>
+          <button id="primaryAddBtn" type="button" class="tdg-btn tdg-btn-primary">
+            <i class="ph ph-plus" style="font-size: 16px;"></i>
+            <span id="primaryAddBtnText">新增标准抬头</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Baseline Asset Overview Bento Strip (Live Synced with Dataset) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6" aria-label="Master Data Summary">
+        <div class="tdg-metric-card tdg-stagger-item">
+          <div class="flex items-center justify-between gap-2">
+            <span class="tdg-caps" style="font-size: var(--text-xs); font-weight: 600; color: var(--muted);" data-i18n="kpiPartiesLabel">标准抬头基线</span>
+            <i class="ph ph-buildings" style="font-size: 16px; color: var(--muted);"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiPartyCount" class="tdg-mono font-semibold" style="font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--fg);">12</span>
+            <span style="font-size: var(--text-xs); color: var(--muted);" data-i18n="kpiPartiesUnit">条已归档</span>
+          </div>
+          <div id="kpiPartyBreakdown" class="mt-1.5 tdg-mono" style="font-size: var(--text-xs); color: var(--fg-2);">4 Shipper · 5 Consignee · 3 Notify</div>
+        </div>
+
+        <div class="tdg-metric-card tdg-stagger-item">
+          <div class="flex items-center justify-between gap-2">
+            <span class="tdg-caps" style="font-size: var(--text-xs); font-weight: 600; color: var(--muted);" data-i18n="kpiHsLabel">高频 HS 编码</span>
+            <i class="ph ph-barcode" style="font-size: 16px; color: var(--muted);"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiHsCount" class="tdg-mono font-semibold" style="font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--fg);">12</span>
+            <span style="font-size: var(--text-xs); color: var(--muted);" data-i18n="kpiHsUnit">条有效编码</span>
+          </div>
+          <div class="mt-1.5" style="font-size: var(--text-xs); color: var(--fg-2);" data-i18n="kpiHsSub">6–10 位纯数字格式校验 (R13)</div>
+        </div>
+
+        <div class="tdg-metric-card tdg-stagger-item">
+          <div class="flex items-center justify-between gap-2">
+            <span class="tdg-caps" style="font-size: var(--text-xs); font-weight: 600; color: var(--muted);" data-i18n="kpiFlywheelLabel">审单自动沉淀占比</span>
+            <i class="ph ph-arrows-clockwise" style="font-size: 16px; color: var(--muted);"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiAutoRatio" class="tdg-mono font-semibold" style="font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--fg);">67%</span>
+            <span id="kpiAutoFraction" class="tdg-mono" style="font-size: var(--text-xs); color: var(--muted);">16 / 24</span>
+          </div>
+          <div class="mt-1.5" style="font-size: var(--text-xs); color: var(--fg-2);" data-i18n="kpiFlywheelSub">来自历史审单台一键沉淀飞轮</div>
+        </div>
+
+        <div class="tdg-metric-card tdg-stagger-item">
+          <div class="flex items-center justify-between gap-2">
+            <span class="tdg-caps" style="font-size: var(--text-xs); font-weight: 600; color: var(--muted);" data-i18n="kpiRulesLabel">联动对照规则</span>
+            <i class="ph ph-crosshair" style="font-size: 16px; color: var(--muted);"></i>
+          </div>
+          <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+            <span class="tdg-badge tdg-badge-neutral">R13</span>
+            <span class="tdg-badge tdg-badge-neutral">R23</span>
+            <span class="tdg-badge tdg-badge-neutral">R24</span>
+            <span class="tdg-badge tdg-badge-neutral">R25</span>
+          </div>
+          <div class="mt-2" style="font-size: var(--text-xs); color: var(--fg-2);" data-i18n="kpiRulesSub">跨票防抬头后缀/邮编漂移与错码</div>
+        </div>
+      </section>
+
+      <!-- 4 & 5. Dual-Tab Ledger Container -->
+      <section class="tdg-ledger-shell" aria-label="Master Data Tables">
+        <!-- Dual Tab Switcher -->
+        <div class="tdg-tab-bar" role="tablist" aria-label="Master Data Categories">
+          <button id="tabParties" type="button" role="tab" aria-selected="true" aria-controls="panelTable" class="tdg-tab-btn is-active" data-tab="parties">
+            <i class="ph ph-identification-card" style="font-size: 16px;"></i>
+            <span data-i18n="tabPartiesLabel">标准抬头库 (Shipper / Consignee / Notify Party)</span>
+            <span id="tabPartiesCount" class="tdg-tab-count">12</span>
+          </button>
+
+          <button id="tabHs" type="button" role="tab" aria-selected="false" aria-controls="panelTable" class="tdg-tab-btn" data-tab="hs">
+            <i class="ph ph-hash" style="font-size: 16px;"></i>
+            <span data-i18n="tabHsLabel">高频 HS 编码库</span>
+            <span id="tabHsCount" class="tdg-tab-count">12</span>
+          </button>
+        </div>
+
+        <!-- Search & Filter Toolbar -->
+        <div id="filterToolbar" class="px-5 py-3.5 flex flex-col gap-3" style="border-bottom: 1px solid var(--border-soft); background: var(--surface);">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <!-- Search Input -->
+            <div class="relative flex-1" style="max-width: 440px;">
+              <i class="ph ph-magnifying-glass pointer-events-none" style="position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 15px; color: var(--muted);"></i>
+              <input id="searchInput" type="text" class="tdg-input" style="padding-left: 34px; padding-right: 32px; height: 34px; font-size: var(--text-sm);" placeholder="搜索公司全称、内部简称、地址或联系方式…" autocomplete="off" />
+              <button id="clearSearchBtn" type="button" class="tdg-copy-btn hidden" aria-label="Clear search" style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%);">
+                <i class="ph ph-x" style="font-size: 13px;"></i>
+              </button>
+            </div>
+
+            <!-- Source Filter Pills + Clear -->
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="tdg-caps hidden sm:inline" style="font-size: 11px; font-weight: 600; color: var(--muted);" data-i18n="filterSourceLabel">来源</span>
+              <div id="sourcePills" class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter by source">
+                <button type="button" class="tdg-filter-pill is-active" data-source="ALL" data-i18n="sourceAll">全部来源</button>
+                <button type="button" class="tdg-filter-pill" data-source="AUDIT_AUTO" data-i18n="sourceAuto">审单自动沉淀</button>
+                <button type="button" class="tdg-filter-pill" data-source="MANUAL" data-i18n="sourceManual">手工录入</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Second Row: Party Role Pills (Parties tab only) + Active Match Count -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div id="roleFilterWrap" class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter by party role">
+              <span class="tdg-caps mr-1" style="font-size: 11px; font-weight: 600; color: var(--muted);" data-i18n="filterRoleLabel">角色</span>
+              <button type="button" class="tdg-filter-pill is-active" data-role="ALL" data-i18n="roleAll">全部</button>
+              <button type="button" class="tdg-filter-pill" data-role="SHIPPER" data-i18n="roleShipper">发货人 (Shipper)</button>
+              <button type="button" class="tdg-filter-pill" data-role="CONSIGNEE" data-i18n="roleConsignee">收货人 (Consignee)</button>
+              <button type="button" class="tdg-filter-pill" data-role="NOTIFY_PARTY" data-i18n="roleNotify">通知人 (Notify Party)</button>
+            </div>
+
+            <div class="flex items-center gap-3 ml-auto">
+              <span id="matchSummary" class="tdg-mono" style="font-size: var(--text-xs); color: var(--muted);">共命中 12 条</span>
+              <button id="resetFiltersBtn" type="button" class="tdg-btn-ghost hidden" style="color: var(--accent); font-weight: 500; height: 26px; padding: 0 8px;">
+                <i class="ph ph-arrow-counter-clockwise" style="font-size: 13px;"></i>
+                <span data-i18n="clearFilters">清空筛选</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table / Empty / No-Match Body -->
+        <div id="panelTable" role="tabpanel">
+          <!-- Responsive Table Wrapper -->
+          <div id="tableScrollWrap" class="overflow-x-auto">
+            <table class="tdg-table" aria-live="polite">
+              <thead id="tableHead"></thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- No Match State -->
+          <div id="noMatchPanel" class="hidden py-14 px-6 text-center">
+            <div class="w-11 h-11 mx-auto mb-3 flex items-center justify-center" style="background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--muted);">
+              <i class="ph ph-funnel-x" style="font-size: 22px;"></i>
+            </div>
+            <div class="font-semibold" style="font-size: var(--text-lg); color: var(--fg);" data-i18n="noMatchTitle">未找到匹配的基线记录</div>
+            <p class="mt-1 mb-4 mx-auto" style="font-size: var(--text-sm); color: var(--muted); max-width: 420px;" data-i18n="noMatchDesc">
+              当前关键词或筛选条件下无命中条目，可调整搜索词或一键重置筛选条件。
+            </p>
+            <button id="noMatchResetBtn" type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm">
+              <i class="ph ph-arrow-counter-clockwise" style="font-size: 14px;"></i>
+              <span data-i18n="clearFilters">清空筛选</span>
+            </button>
+          </div>
+
+          <!-- Zero-Cold-Start Empty State (only shown if current tab total = 0) -->
+          <div id="emptyTabPanel" class="hidden py-16 px-6 text-center">
+            <div class="w-12 h-12 mx-auto mb-3.5 flex items-center justify-center" style="background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--fg-2);">
+              <i class="ph ph-files" style="font-size: 24px;"></i>
+            </div>
+            <div id="emptyTabTitle" class="font-semibold" style="font-size: var(--text-lg); color: var(--fg);"></div>
+            <p id="emptyTabDesc" class="mt-1.5 mb-5 mx-auto" style="font-size: var(--text-sm); color: var(--fg-2); max-width: 520px;"></p>
+            <div class="flex items-center justify-center gap-3 flex-wrap">
+              <a href="阶段1_审单工作流_新建审单与上传瞬检.html" class="tdg-btn tdg-btn-primary">
+                <i class="ph ph-file-plus" style="font-size: 16px;"></i>
+                <span data-i18n="emptyPrimaryCta">去审一票并自动沉淀</span>
+              </a>
+              <button id="emptyManualAddBtn" type="button" class="tdg-btn tdg-btn-secondary">
+                <i class="ph ph-plus" style="font-size: 16px;"></i>
+                <span id="emptySecondaryCtaText"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pagination Footer (20 / page) -->
+        <div id="paginationBar" class="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-top: 1px solid var(--border-soft); background: var(--surface-warm);">
+          <div id="paginationInfo" class="tdg-mono" style="font-size: var(--text-xs); color: var(--muted);">显示第 1–12 条，共 12 条 · 每页 20 条</div>
+          <div class="flex items-center gap-1.5" id="paginationControls"></div>
+        </div>
+      </section>
+
+      <!-- Archival Privacy & Disclaimer Footer -->
+      <footer class="mt-6 pt-4 flex flex-col md:flex-row md:items-center justify-between gap-2.5" style="border-top: 1px solid var(--border-soft); font-size: var(--text-xs); color: var(--muted);">
+        <div class="flex items-start gap-2">
+          <i class="ph ph-lock-simple flex-shrink-0 mt-0.5" style="font-size: 14px; color: var(--fg-2);"></i>
+          <span data-i18n="privacyFooter">本主数据库仅保存脱敏的抬头与 HS 编码合规基线，不含客户单价与订单金额；清理审单原件不会删除已沉淀主数据。</span>
+        </div>
+        <div class="tdg-mono flex-shrink-0" data-i18n="shortcutHint">Esc 关闭抽屉 · Ctrl+Enter 快捷保存</div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 6. Right Slide-Over Drawer (Add / Edit Party or HS Code) -->
+  <div id="drawerBackdrop" class="tdg-backdrop" aria-hidden="true"></div>
+  <aside id="formDrawer" class="tdg-drawer tdg-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+    <!-- Drawer Header -->
+    <div class="px-6 py-4 flex items-center justify-between gap-3" style="border-bottom: 1px solid var(--border);">
+      <div>
+        <h2 id="drawerTitle" class="m-0 font-semibold" style="font-size: var(--text-lg); line-height: var(--leading-tight); color: var(--fg);">新增标准抬头</h2>
+        <p id="drawerSubtitle" class="m-0 mt-1" style="font-size: var(--text-xs); color: var(--muted);">写入当前工作区主数据基线，用于后续单证字符级防漂移核对。</p>
+      </div>
+      <button id="drawerCloseBtn" type="button" class="tdg-btn-ghost" aria-label="Close drawer" style="width: 32px; height: 32px; padding: 0;">
+        <i class="ph ph-x" style="font-size: 18px;"></i>
+      </button>
+    </div>
+
+    <!-- Unsaved Changes Guard Banner (In-drawer, non-blocking) -->
+    <div id="dirtyGuardBar" class="hidden px-6 py-3 flex items-center justify-between gap-3" style="background: color-mix(in oklab, var(--warn), var(--surface) 92%); border-bottom: 1px solid color-mix(in oklab, var(--warn), transparent 72%);">
+      <div class="flex items-center gap-2" style="font-size: var(--text-xs); color: var(--warn); font-weight: 500;">
+        <i class="ph ph-warning" style="font-size: 15px; flex-shrink: 0;"></i>
+        <span data-i18n="dirtyGuardMsg">表单存在未保存修改，确定放弃当前草稿吗？</span>
+      </div>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button id="dirtyKeepBtn" type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" style="height: 26px; font-size: var(--text-xs);" data-i18n="dirtyKeep">继续编辑</button>
+        <button id="dirtyDiscardBtn" type="button" class="tdg-btn tdg-btn-danger tdg-btn-sm" style="height: 26px; font-size: var(--text-xs);" data-i18n="dirtyDiscard">放弃修改</button>
+      </div>
+    </div>
+
+    <!-- Drawer Scrollable Form Body -->
+    <form id="masterForm" class="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5" novalidate>
+      <!-- Edit Mode Read-Only Origin Provenance Strip -->
+      <div id="drawerProvenance" class="hidden p-3 flex items-center justify-between gap-2 flex-wrap" style="background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--text-xs);">
+        <div class="flex items-center gap-2" style="color: var(--fg-2);">
+          <i id="provenanceIcon" class="ph ph-arrows-clockwise" style="font-size: 14px; color: var(--accent);"></i>
+          <span id="provenanceText"></span>
+        </div>
+        <a id="provenanceLink" href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-audit-link hidden">
+          <span id="provenanceAuditCode"></span>
+          <i class="ph ph-arrow-up-right" style="font-size: 11px;"></i>
+        </a>
+      </div>
+
+      <!-- Form-Level Uniqueness / Server Error Box -->
+      <div id="formGlobalError" class="hidden p-3 flex items-start gap-2.5" style="background: color-mix(in oklab, var(--danger), var(--surface) 93%); border: 1px solid color-mix(in oklab, var(--danger), transparent 68%); border-radius: var(--radius-md); font-size: var(--text-xs); color: var(--danger);">
+        <i class="ph ph-warning-circle flex-shrink-0 mt-0.5" style="font-size: 16px;"></i>
+        <span id="formGlobalErrorText"></span>
+      </div>
+
+      <!-- PARTY FIELDS -->
+      <div id="partyFieldsGroup" class="flex flex-col gap-4">
+        <!-- Role Type -->
+        <div>
+          <label class="block font-medium mb-1.5" style="font-size: var(--text-sm); color: var(--fg);">
+            <span data-i18n="fieldRoleLabel">角色类型</span>
+            <span style="color: var(--danger);"> *</span>
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="roleRadioGroup" role="radiogroup" aria-label="Party Role">
+            <label class="tdg-role-option" data-role-opt="SHIPPER">
+              <input type="radio" name="party_role" value="SHIPPER" class="sr-only" />
+              <span class="font-semibold" style="font-size: var(--text-sm); color: var(--fg);" data-i18n="optShipperTitle">发货人</span>
+              <span class="tdg-mono" style="font-size: 11px; color: var(--muted);">Shipper</span>
+            </label>
+            <label class="tdg-role-option" data-role-opt="CONSIGNEE">
+              <input type="radio" name="party_role" value="CONSIGNEE" class="sr-only" />
+              <span class="font-semibold" style="font-size: var(--text-sm); color: var(--fg);" data-i18n="optConsigneeTitle">收货人</span>
+              <span class="tdg-mono" style="font-size: 11px; color: var(--muted);">Consignee</span>
+            </label>
+            <label class="tdg-role-option" data-role-opt="NOTIFY_PARTY">
+              <input type="radio" name="party_role" value="NOTIFY_PARTY" class="sr-only" />
+              <span class="font-semibold" style="font-size: var(--text-sm); color: var(--fg);" data-i18n="optNotifyTitle">通知人</span>
+              <span class="tdg-mono" style="font-size: 11px; color: var(--muted);">Notify Party</span>
+            </label>
+          </div>
+          <div id="err_party_role" class="tdg-field-error hidden"></div>
+        </div>
+
+        <!-- Legal Company Name -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="f_company_name" class="font-medium" style="font-size: var(--text-sm); color: var(--fg);">
+              <span data-i18n="fieldCompanyLabel">公司法定全称</span>
+              <span style="color: var(--danger);"> *</span>
+            </label>
+            <span id="cnt_company_name" class="tdg-mono" style="font-size: 11px; color: var(--muted);">0 / 200</span>
+          </div>
+          <input id="f_company_name" name="company_name" type="text" class="tdg-input tdg-mono" style="font-size: var(--text-sm);" maxlength="220" placeholder="ACME IMPORTS PRIVATE LIMITED" />
+          <div id="err_company_name" class="tdg-field-error hidden"></div>
+          <div class="tdg-field-help" data-i18n="fieldCompanyHelp">严格区分公司后缀与拼写（如 Pvt Ltd vs Private Limited），将直接用于 R23/R24/R25 字符比对。</div>
+        </div>
+
+        <!-- Standard Address -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="f_address" class="font-medium" style="font-size: var(--text-sm); color: var(--fg);">
+              <span data-i18n="fieldAddressLabel">标准地址</span>
+              <span style="color: var(--danger);"> *</span>
+            </label>
+            <span id="cnt_address" class="tdg-mono" style="font-size: 11px; color: var(--muted);">0 / 500</span>
+          </div>
+          <textarea id="f_address" name="address" rows="3" class="tdg-input tdg-textarea tdg-mono" style="font-size: var(--text-sm);" maxlength="520" placeholder="UNIT 402, NARIMAN POINT BUSINESS TOWER,&#10;MAHARASHTRA, MUMBAI 400021, INDIA"></textarea>
+          <div id="err_address" class="tdg-field-error hidden"></div>
+          <div class="tdg-field-help" data-i18n="fieldAddressHelp">支持按提单（B/L）标准格式换行，用于检测门牌、城市及邮编漂移。</div>
+        </div>
+
+        <!-- Contact / Tax ID -->
+        <div>
+          <label for="f_contact_info" class="block font-medium mb-1.5" style="font-size: var(--text-sm); color: var(--fg);">
+            <span data-i18n="fieldContactLabel">联系方式 / 税号参考</span>
+            <span class="ml-1 font-normal" style="font-size: var(--text-xs); color: var(--muted);" data-i18n="optionalTag">选填</span>
+          </label>
+          <input id="f_contact_info" name="contact_info" type="text" class="tdg-input" maxlength="220" placeholder="联系人、电话、邮箱或 EORI / GSTIN / Tax ID" />
+          <div id="err_contact_info" class="tdg-field-error hidden"></div>
+        </div>
+
+        <!-- Internal Alias / Note -->
+        <div>
+          <label for="f_alias_note" class="block font-medium mb-1.5" style="font-size: var(--text-sm); color: var(--fg);">
+            <span data-i18n="fieldAliasLabel">内部简称 / 助记备注</span>
+            <span class="ml-1 font-normal" style="font-size: var(--text-xs); color: var(--muted);" data-i18n="optionalTag">选填</span>
+          </label>
+          <input id="f_alias_note" name="alias_note" type="text" class="tdg-input" maxlength="120" placeholder="如：印度孟买核心老客（仅用于内部检索，不参与单据字符比对）" />
+          <div id="err_alias_note" class="tdg-field-error hidden"></div>
+        </div>
+      </div>
+
+      <!-- HS CODE FIELDS -->
+      <div id="hsFieldsGroup" class="hidden flex flex-col gap-4">
+        <!-- HS Code -->
+        <div>
+          <label for="f_hs_code" class="block font-medium mb-1.5" style="font-size: var(--text-sm); color: var(--fg);">
+            <span data-i18n="fieldHsLabel">标准 HS 编码</span>
+            <span style="color: var(--danger);"> *</span>
+          </label>
+          <input id="f_hs_code" name="hs_code" type="text" class="tdg-input tdg-mono font-semibold" style="letter-spacing: 0.04em;" placeholder="如 8504409990 或 8504.40.9990" />
+          <!-- Live Normalization Preview -->
+          <div id="hsNormPreview" class="hidden mt-1.5 px-2.5 py-1.5 flex items-center justify-between gap-2" style="background: color-mix(in oklab, var(--success), var(--surface) 93%); border: 1px solid color-mix(in oklab, var(--success), transparent 72%); border-radius: var(--radius-sm); font-size: var(--text-xs); color: var(--success);">
+            <span class="flex items-center gap-1.5">
+              <i class="ph ph-check-circle" style="font-size: 14px;"></i>
+              <span id="hsNormText"></span>
+            </span>
+            <span id="hsNormDigits" class="tdg-mono font-semibold"></span>
+          </div>
+          <div id="err_hs_code" class="tdg-field-error hidden"></div>
+          <div class="tdg-field-help" data-i18n="fieldHsHelp">粘贴时自动去除点号、短横线与空格，严格按 6–10 位纯数字校验（对齐规则 R13）。</div>
+        </div>
+
+        <!-- English Commodity Description -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="f_description_en" class="font-medium" style="font-size: var(--text-sm); color: var(--fg);">
+              <span data-i18n="fieldDescEnLabel">英文货描参考</span>
+              <span style="color: var(--danger);"> *</span>
+            </label>
+            <span id="cnt_description_en" class="tdg-mono" style="font-size: 11px; color: var(--muted);">0 / 300</span>
+          </div>
+          <textarea id="f_description_en" name="description_en" rows="3" class="tdg-input tdg-textarea tdg-mono" style="font-size: var(--text-sm);" maxlength="320" placeholder="STATIC CONVERTERS / INDUSTRIAL DC POWER ADAPTER 24V 5A"></textarea>
+          <div id="err_description_en" class="tdg-field-error hidden"></div>
+          <div class="tdg-field-help" data-i18n="fieldDescEnHelp">用于发票、箱单与提单品名核对参考（辅助 R19 货描一致性复核）。</div>
+        </div>
+
+        <!-- Chinese Commodity Name / Note -->
+        <div>
+          <label for="f_description_zh" class="block font-medium mb-1.5" style="font-size: var(--text-sm); color: var(--fg);">
+            <span data-i18n="fieldDescZhLabel">中文品名 / 备注</span>
+            <span class="ml-1 font-normal" style="font-size: var(--text-xs); color: var(--muted);" data-i18n="optionalTag">选填</span>
+          </label>
+          <input id="f_description_zh" name="description_zh" type="text" class="tdg-input" maxlength="160" placeholder="如：工业开关电源适配器（欧美常规货）" />
+          <div id="err_description_zh" class="tdg-field-error hidden"></div>
+        </div>
+
+        <!-- Default Unit -->
+        <div>
+          <label for="f_default_unit" class="block font-medium mb-1.5" style="font-size: var(--text-sm); color: var(--fg);">
+            <span data-i18n="fieldUnitLabel">常用计量单位</span>
+            <span class="ml-1 font-normal" style="font-size: var(--text-xs); color: var(--muted);" data-i18n="optionalTag">选填</span>
+          </label>
+          <input id="f_default_unit" name="default_unit" type="text" class="tdg-input tdg-mono" style="text-transform: uppercase;" maxlength="24" placeholder="PCS / SETS / KG / CTNS" />
+          <div class="mt-2 flex items-center gap-1.5 flex-wrap">
+            <span style="font-size: 11px; color: var(--muted);" data-i18n="quickUnitLabel">常用快填：</span>
+            <button type="button" class="tdg-unit-chip" data-unit="PCS">PCS</button>
+            <button type="button" class="tdg-unit-chip" data-unit="SETS">SETS</button>
+            <button type="button" class="tdg-unit-chip" data-unit="KG">KG</button>
+            <button type="button" class="tdg-unit-chip" data-unit="CTNS">CTNS</button>
+            <button type="button" class="tdg-unit-chip" data-unit="ROLLS">ROLLS</button>
+          </div>
+          <div id="err_default_unit" class="tdg-field-error hidden"></div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Drawer Sticky Footer -->
+    <div class="px-6 py-4 flex items-center justify-between gap-3" style="border-top: 1px solid var(--border); background: var(--surface-warm);">
+      <span class="tdg-mono hidden sm:inline" style="font-size: 11px; color: var(--muted);">Ctrl+Enter</span>
+      <div class="flex items-center gap-2.5 ml-auto">
+        <button id="drawerCancelBtn" type="button" class="tdg-btn tdg-btn-secondary" data-i18n="btnCancel">取消</button>
+        <button id="drawerSubmitBtn" type="submit" form="masterForm" class="tdg-btn tdg-btn-primary">
+          <i class="ph ph-check" style="font-size: 15px;"></i>
+          <span id="drawerSubmitText">保存抬头</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 7. Centered Secondary Confirmation Modal (Delete) -->
+  <div id="deleteBackdrop" class="tdg-backdrop" aria-hidden="true" style="z-index: 75;"></div>
+  <div id="deleteModal" class="tdg-modal-wrap" role="alertdialog" aria-modal="true" aria-labelledby="deleteModalTitle" aria-hidden="true">
+    <div class="tdg-modal-card">
+      <div class="p-6">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 flex items-center justify-center flex-shrink-0" style="background: color-mix(in oklab, var(--danger), transparent 90%); border: 1px solid color-mix(in oklab, var(--danger), transparent 72%); border-radius: var(--radius-md); color: var(--danger);">
+            <i class="ph ph-warning-circle" style="font-size: 22px;"></i>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 id="deleteModalTitle" class="m-0 font-semibold" style="font-size: var(--text-lg); line-height: var(--leading-tight); color: var(--fg);">确认删除该标准抬头？</h3>
+            <p class="mt-1.5 mb-0" style="font-size: var(--text-sm); color: var(--fg-2);" data-i18n="deleteImpactMsg">
+              删除后，后续新建审单将不再自动挂载该基线；已完成的审单报告与 180 天存证记录不受影响。此操作不可撤销。
+            </p>
+          </div>
+        </div>
+
+        <!-- Echo Target Summary -->
+        <div class="mt-4 p-3.5" style="background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-md);">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="deleteTargetTag" class="tdg-badge tdg-badge-neutral">CONSIGNEE</span>
+            <span id="deleteTargetSource" class="tdg-mono" style="font-size: 11px; color: var(--muted);"></span>
+          </div>
+          <div id="deleteTargetPrimary" class="tdg-mono font-semibold break-words" style="font-size: var(--text-sm); color: var(--fg);"></div>
+          <div id="deleteTargetSecondary" class="mt-1 tdg-clamp-2" style="font-size: var(--text-xs); color: var(--fg-2);"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 flex items-center justify-end gap-2.5" style="border-top: 1px solid var(--border); background: var(--surface-warm);">
+        <button id="deleteCancelBtn" type="button" class="tdg-btn tdg-btn-secondary" data-i18n="btnCancel">取消</button>
+        <button id="deleteConfirmBtn" type="button" class="tdg-btn tdg-btn-danger-solid">
+          <i class="ph ph-trash" style="font-size: 15px;"></i>
+          <span id="deleteConfirmText" data-i18n="btnConfirmDelete">确认删除</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightweight Toast Feedback -->
+  <div id="toast" class="tdg-toast" role="status" aria-live="polite" data-tone="success">
+    <i id="toastIcon" class="ph ph-check-circle" style="font-size: 18px; color: var(--success); flex-shrink: 0;"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===== Internationalization Dictionary (ZH default with dual trade terms / EN full English) ===== */
+      const I18N = {
+        zh: {
+          docTitle: '客户抬头与 HS 编码库 · TradeDocGuard',
+          navSection: '工作台模块',
+          navAudits: '审单任务台',
+          navMasters: '客户抬头主数据',
+          navSettings: '配额与隐私设置',
+          workspaceLabel: '当前工作区',
+          workspaceName: '深圳臻远进出口',
+          crumbParent: '主数据资产',
+          crumbCurrent: '客户抬头与 HS 编码库',
+          quotaText: '本月剩余 <strong class="tdg-mono" style="color: var(--fg);">36 / 40</strong> 票',
+          menuSettings: '配额与隐私设置',
+          menuAudits: '审单任务台',
+          menuLogout: '退出登录',
+          pageTitle: '客户抬头与 HS 编码库',
+          zeroQuotaBadge: '零票次消耗',
+          pageSubtitle: '集中维护审单自动沉淀与手工录入的标准抬头及高频 HS 编码，新建审单时一键挂载对照 R13 / R23–R25，持续拦截跨票抬头漂移与错码。',
+          btnNewAuditBaseline: '用主数据新建审单',
+          btnAddParty: '新增标准抬头',
+          btnAddHs: '新增 HS 编码',
+          kpiPartiesLabel: '标准抬头基线',
+          kpiPartiesUnit: '条已归档',
+          kpiHsLabel: '高频 HS 编码',
+          kpiHsUnit: '条有效编码',
+          kpiHsSub: '6–10 位纯数字格式校验 (R13)',
+          kpiFlywheelLabel: '审单自动沉淀占比',
+          kpiFlywheelSub: '来自历史审单台一键沉淀飞轮',
+          kpiRulesLabel: '联动对照规则',
+          kpiRulesSub: '跨票防抬头后缀/邮编漂移与错码',
+          tabPartiesLabel: '标准抬头库 (Shipper / Consignee / Notify Party)',
+          tabHsLabel: '高频 HS 编码库',
+          searchPartyPh: '搜索公司全称、内部简称、地址、联系方式或来源票号…',
+          searchHsPh: '搜索 6–10 位 HS 编码、英文货描、中文品名或来源票号…',
+          filterSourceLabel: '来源',
+          sourceAll: '全部来源',
+          sourceAuto: '审单自动沉淀',
+          sourceManual: '手工录入',
+          filterRoleLabel: '角色',
+          roleAll: '全部',
+          roleShipper: '发货人 (Shipper)',
+          roleConsignee: '收货人 (Consignee)',
+          roleNotify: '通知人 (Notify Party)',
+          clearFilters: '清空筛选',
+          thRole: '角色类型',
+          thCompany: '公司法定全称 / 内部简称',
+          thAddress: '标准地址',
+          thContact: '联系方式 / 税号',
+          thSource: '来源标识',
+          thUpdated: '最近更新',
+          thActions: '操作',
+          thHsCode: '标准 HS 编码',
+          thDescEn: '英文货描参考',
+          thDescZh: '中文品名 / 备注',
+          thUnit: '常用单位',
+          srcAutoPrefix: '审单自动沉淀',
+          srcManualLabel: '手工录入',
+          actionEdit: '编辑',
+          actionDelete: '删除',
+          noMatchTitle: '未找到匹配的基线记录',
+          noMatchDesc: '当前关键词或筛选条件下无命中条目，可调整搜索词或一键重置筛选条件。',
+          emptyPartyTitle: '还没有标准抬头——无需手工从零建档',
+          emptyPartyDesc: '完成任意一票单证预检后，可一键将核对无误的发货人、收货人与通知人抬头沉淀入库，下票自动对照防漂移；也可以现在手工录入常用客户抬头。',
+          emptyHsTitle: '还没有高频 HS 编码记录',
+          emptyHsDesc: '完成审单后可一键沉淀本票涉及的 6–10 位 HS 编码与货描，也可以直接手工录入常出货品编码。',
+          emptyPrimaryCta: '去审一票并自动沉淀',
+          emptyPartySecondaryCta: '手工新增标准抬头',
+          emptyHsSecondaryCta: '手工新增 HS 编码',
+          privacyFooter: '本主数据库仅保存脱敏的抬头与 HS 编码合规基线，不含客户单价与订单金额；清理审单原件不会删除已沉淀主数据。',
+          shortcutHint: 'Esc 关闭抽屉 · Ctrl+Enter 快捷保存',
+          drawerAddPartyTitle: '新增标准抬头',
+          drawerEditPartyTitle: '编辑标准抬头',
+          drawerAddHsTitle: '新增 HS 编码',
+          drawerEditHsTitle: '编辑 HS 编码',
+          drawerPartySub: '写入当前工作区抬头真值库，新建审单时自动用于 R23 / R24 / R25 防漂移比对。',
+          drawerHsSub: '写入当前工作区高频货品编码库，严格执行 6–10 位数字格式规范（R13）。',
+          provAuto: '来源：审单自动沉淀 · 修订将保留原溯源票号',
+          provManual: '来源：手工录入 · 工作区人工维护基线',
+          dirtyGuardMsg: '表单存在未保存修改，确定放弃当前草稿吗？',
+          dirtyKeep: '继续编辑',
+          dirtyDiscard: '放弃修改',
+          fieldRoleLabel: '角色类型',
+          optShipperTitle: '发货人',
+          optConsigneeTitle: '收货人',
+          optNotifyTitle: '通知人',
+          fieldCompanyLabel: '公司法定全称',
+          fieldCompanyPh: '请输入单证标准公司全称，如 ACME IMPORTS PRIVATE LIMITED',
+          fieldCompanyHelp: '严格区分公司后缀与拼写（如 Pvt Ltd vs Private Limited），将直接用于 R23/R24/R25 字符比对。',
+          fieldAddressLabel: '标准地址',
+          fieldAddressPh: '请输入完整街道、城市、邮编及国家/地区，支持按提单常用格式换行',
+          fieldAddressHelp: '支持按提单（B/L）标准格式换行，用于检测门牌、城市及邮编漂移。',
+          fieldContactLabel: '联系方式 / 税号参考',
+          fieldContactPh: '选填：联系人、电话、邮箱或 EORI / GSTIN / Tax ID',
+          fieldAliasLabel: '内部简称 / 助记备注',
+          fieldAliasPh: '选填：如 印度孟买老客，仅用于内部检索，不参与单据字符比对',
+          optionalTag: '选填',
+          fieldHsLabel: '标准 HS 编码',
+          fieldHsPh: '请输入 6–10 位数字，如 8504409990 或 8504.40.9990',
+          fieldHsHelp: '粘贴时自动去除点号、短横线与空格，严格按 6–10 位纯数字校验（对齐规则 R13）。',
+          fieldDescEnLabel: '英文货描参考',
+          fieldDescEnPh: '请输入单证常用英文品名/货描，如 STATIC CONVERTERS / POWER ADAPTER',
+          fieldDescEnHelp: '用于发票、箱单与提单品名核对参考（辅助 R19 货描一致性复核）。',
+          fieldDescZhLabel: '中文品名 / 备注',
+          fieldDescZhPh: '选填：如 工业开关电源适配器（欧美常规货）',
+          fieldUnitLabel: '常用计量单位',
+          fieldUnitPh: '选填：如 PCS / SETS / KG / CTNS',
+          quickUnitLabel: '常用快填：',
+          btnCancel: '取消',
+          btnSaveParty: '保存抬头',
+          btnSaveHs: '保存 HS 编码',
+          btnSaving: '保存中…',
+          deletePartyTitle: '确认删除该标准抬头？',
+          deleteHsTitle: '确认删除该 HS 编码？',
+          deleteImpactMsg: '删除后，后续新建审单将不再自动挂载该基线；已完成的审单报告与 180 天存证记录不受影响。此操作不可撤销。',
+          btnConfirmDelete: '确认删除',
+          btnDeleting: '删除中…',
+          prevPage: '上一页',
+          nextPage: '下一页',
+          matchCount: (n) => `共命中 ${n} 条`,
+          pageSummary: (s, e, t) => `显示第 ${s}–${e} 条，共 ${t} 条 · 每页 20 条`,
+          hsNormOk: (norm) => `归一化标准编码：${norm}`,
+          hsNormLen: (len) => `${len} 位 · R13 通过`,
+          toastPartySaved: '标准抬头已保存并同步至工作区基线',
+          toastHsSaved: 'HS 编码已保存并同步至工作区基线',
+          toastPartyDeleted: '已删除该标准抬头',
+          toastHsDeleted: '已删除该 HS 编码',
+          toastCopied: (val) => `已复制：${val}`,
+          errRoleReq: '请选择抬头角色类型（发货人 / 收货人 / 通知人）',
+          errCompReq: '请输入公司法定全称',
+          errCompInvalid: '请输入有效的公司全称（至少 2 个有效字符，不可为纯数字或纯符号）',
+          errCompLong: '公司名称不能超过 200 个字符',
+          errCompChars: '公司名称包含不支持的特殊符号（如 < >），请清理后重试',
+          errCompDup: '该角色下已存在同名标准抬头，请直接编辑已有记录避免重复基线',
+          errAddrReq: '请输入标准通讯/注册地址',
+          errAddrShort: '地址信息过短，请补充街道、城市、邮编或国家（至少 5 个字符）',
+          errAddrLong: '地址长度不能超过 500 个字符',
+          errAddrChars: '地址包含不支持的特殊符号（如 < >），请清理后重试',
+          errMetaInvalid: '输入内容超出长度限制或包含不支持的特殊字符',
+          errHsReq: '请输入 HS 编码',
+          errHsChars: 'HS 编码仅允许数字及点号/短横线/空格分隔，请删除字母或非法符号',
+          errHsLen: (len) => `HS 编码去点后须为 6–10 位纯数字（当前 ${len} 位）`,
+          errHsDup: '工作区已存在该 HS 编码记录，请直接编辑已有条目',
+          errDescEnReq: '请输入英文货描参考',
+          errDescEnShort: '英文货描至少需要 2 个有效字符',
+          errDescEnLong: '英文货描不能超过 300 个字符',
+          errDescEnChars: '英文货描包含不支持的特殊符号（如 < >），请清理后重试',
+          errDescZhInvalid: '中文品名不能超过 150 个字符且不得包含特殊标签符号',
+          errUnitInvalid: '计量单位格式不正确（仅允许字母、数字与 /，示例：PCS、KG、SETS）'
+        },
+        en: {
+          docTitle: 'Master Parties & HS Codes · TradeDocGuard',
+          navSection: 'WORKBENCH',
+          navAudits: 'Audit Tasks',
+          navMasters: 'Master Data',
+          navSettings: 'Quota & Privacy',
+          workspaceLabel: 'WORKSPACE',
+          workspaceName: 'Apex Export Co., Ltd.',
+          crumbParent: 'Master Assets',
+          crumbCurrent: 'Parties & HS Codes',
+          quotaText: '<strong class="tdg-mono" style="color: var(--fg);">36 / 40</strong> audits left',
+          menuSettings: 'Quota & Privacy',
+          menuAudits: 'Audit Tasks',
+          menuLogout: 'Sign Out',
+          pageTitle: 'Master Parties & HS Code Library',
+          zeroQuotaBadge: '0 QUOTA COST',
+          pageSubtitle: 'Maintain auto-promoted and manual Shipper / Consignee / Notify Party baselines and frequent HS codes. Attach to new audits for R13 / R23–R25 drift checks.',
+          btnNewAuditBaseline: 'New Audit with Master Baseline',
+          btnAddParty: 'Add Party',
+          btnAddHs: 'Add HS Code',
+          kpiPartiesLabel: 'STANDARD PARTIES',
+          kpiPartiesUnit: 'records',
+          kpiHsLabel: 'FREQUENT HS CODES',
+          kpiHsUnit: 'verified codes',
+          kpiHsSub: 'Strict 6–10 digit R13 format guard',
+          kpiFlywheelLabel: 'AUTO-PROMOTED RATIO',
+          kpiFlywheelSub: 'Zero-cold-start flywheel from audits',
+          kpiRulesLabel: 'LINKED RULES',
+          kpiRulesSub: 'Stops cross-shipment suffix & code drift',
+          tabPartiesLabel: 'Standard Parties',
+          tabHsLabel: 'Frequent HS Codes',
+          searchPartyPh: 'Search legal name, alias, address, tax ID, or source invoice…',
+          searchHsPh: 'Search 6–10 digit HS code, English/Chinese description, or invoice…',
+          filterSourceLabel: 'SOURCE',
+          sourceAll: 'All Sources',
+          sourceAuto: 'Auto-Promoted',
+          sourceManual: 'Manual',
+          filterRoleLabel: 'ROLE',
+          roleAll: 'All Roles',
+          roleShipper: 'Shipper',
+          roleConsignee: 'Consignee',
+          roleNotify: 'Notify Party',
+          clearFilters: 'Clear Filters',
+          thRole: 'ROLE',
+          thCompany: 'LEGAL ENTITY / ALIAS',
+          thAddress: 'STANDARD ADDRESS',
+          thContact: 'CONTACT / TAX ID',
+          thSource: 'ORIGIN SOURCE',
+          thUpdated: 'UPDATED',
+          thActions: 'ACTIONS',
+          thHsCode: 'HS CODE',
+          thDescEn: 'ENGLISH DESCRIPTION',
+          thDescZh: 'CHINESE NAME / NOTE',
+          thUnit: 'UNIT',
+          srcAutoPrefix: 'Auto-Promoted from',
+          srcManualLabel: 'Manual',
+          actionEdit: 'Edit',
+          actionDelete: 'Delete',
+          noMatchTitle: 'No matching master records',
+          noMatchDesc: 'No entries match your current keyword or filter criteria. Adjust search terms or reset filters.',
+          emptyPartyTitle: 'No standard parties yet — zero manual setup required',
+          emptyPartyDesc: 'Complete any shipment audit and promote verified Shipper, Consignee, and Notify Party baselines in one click, or add your first party manually now.',
+          emptyHsTitle: 'No frequent HS codes yet',
+          emptyHsDesc: 'Promote verified 6–10 digit HS codes directly from completed audits, or manually register your recurring export commodities.',
+          emptyPrimaryCta: 'Run an Audit & Auto-Promote',
+          emptyPartySecondaryCta: 'Add First Party Manually',
+          emptyHsSecondaryCta: 'Add First HS Code Manually',
+          privacyFooter: 'Stores desensitized party & HS compliance baselines only — zero unit prices or invoice values. Wiping source PDFs never deletes promoted master assets.',
+          shortcutHint: 'Esc to close · Ctrl+Enter to save',
+          drawerAddPartyTitle: 'Add Standard Party',
+          drawerEditPartyTitle: 'Edit Standard Party',
+          drawerAddHsTitle: 'Add HS Code',
+          drawerEditHsTitle: 'Edit HS Code',
+          drawerPartySub: 'Saved to workspace baseline for deterministic R23 / R24 / R25 party drift verification.',
+          drawerHsSub: 'Saved to workspace commodity baseline with strict 6–10 digit R13 numeric validation.',
+          provAuto: 'Origin: Auto-Promoted · Editing preserves source audit link',
+          provManual: 'Origin: Manual · Maintained directly in workspace',
+          dirtyGuardMsg: 'You have unsaved changes. Discard this draft?',
+          dirtyKeep: 'Keep Editing',
+          dirtyDiscard: 'Discard',
+          fieldRoleLabel: 'Party Role',
+          optShipperTitle: 'Shipper',
+          optConsigneeTitle: 'Consignee',
+          optNotifyTitle: 'Notify Party',
+          fieldCompanyLabel: 'Legal Company Name',
+          fieldCompanyPh: 'e.g. ACME IMPORTS PRIVATE LIMITED',
+          fieldCompanyHelp: 'Suffixes & exact spelling (e.g. Pvt Ltd vs Private Limited) are matched verbatim by R23/R24/R25.',
+          fieldAddressLabel: 'Standard Address',
+          fieldAddressPh: 'Street, city, postal code, and country (multi-line B/L format supported)',
+          fieldAddressHelp: 'Supports Bill of Lading line breaks for street and postal drift checks.',
+          fieldContactLabel: 'Contact / Tax ID Reference',
+          fieldContactPh: 'Optional: Contact person, email, phone, or EORI / GSTIN / EIN',
+          fieldAliasLabel: 'Internal Alias / Note',
+          fieldAliasPh: 'Optional: Internal nickname for quick search (excluded from document diff)',
+          optionalTag: 'Optional',
+          fieldHsLabel: 'Standard HS Code',
+          fieldHsPh: '6–10 digits, e.g. 8504409990 or 8504.40.9990',
+          fieldHsHelp: 'Dots, hyphens, and spaces are stripped automatically; must be 6–10 pure digits (Rule R13).',
+          fieldDescEnLabel: 'English Commodity Description',
+          fieldDescEnPh: 'e.g. STATIC CONVERTERS / INDUSTRIAL DC POWER ADAPTER 24V 5A',
+          fieldDescEnHelp: 'Reference description for CI / PL / B/L cross-document consistency (R19).',
+          fieldDescZhLabel: 'Chinese Name / Internal Note',
+          fieldDescZhPh: 'Optional: Chinese commodity name or declaration reminder',
+          fieldUnitLabel: 'Default Unit of Measure',
+          fieldUnitPh: 'Optional: PCS / SETS / KG / CTNS',
+          quickUnitLabel: 'Quick fill:',
+          btnCancel: 'Cancel',
+          btnSaveParty: 'Save Party',
+          btnSaveHs: 'Save HS Code',
+          btnSaving: 'Saving…',
+          deletePartyTitle: 'Delete this Standard Party?',
+          deleteHsTitle: 'Delete this HS Code?',
+          deleteImpactMsg: 'Future audits will no longer attach this baseline. Completed audit reports and 180-day evidence records remain untouched. This action cannot be undone.',
+          btnConfirmDelete: 'Confirm Delete',
+          btnDeleting: 'Deleting…',
+          prevPage: 'Previous',
+          nextPage: 'Next',
+          matchCount: (n) => `${n} matched`,
+          pageSummary: (s, e, t) => `Showing ${s}–${e} of ${t} · 20 per page`,
+          hsNormOk: (norm) => `Normalized code: ${norm}`,
+          hsNormLen: (len) => `${len} digits · R13 Valid`,
+          toastPartySaved: 'Standard party saved to workspace baseline',
+          toastHsSaved: 'HS code saved to workspace baseline',
+          toastPartyDeleted: 'Standard party deleted',
+          toastHsDeleted: 'HS code deleted',
+          toastCopied: (val) => `Copied: ${val}`,
+          errRoleReq: 'Please select a party role (Shipper / Consignee / Notify Party)',
+          errCompReq: 'Please enter the legal company name',
+          errCompInvalid: 'Enter a valid company name (min 2 chars, not pure numbers or symbols)',
+          errCompLong: 'Company name cannot exceed 200 characters',
+          errCompChars: 'Company name contains unsupported characters (such as < or >)',
+          errCompDup: 'A party with this role and legal name already exists in this workspace',
+          errAddrReq: 'Please enter the standard address',
+          errAddrShort: 'Address is too short — include street, city, postal code, or country (min 5 chars)',
+          errAddrLong: 'Address cannot exceed 500 characters',
+          errAddrChars: 'Address contains unsupported characters (such as < or >)',
+          errMetaInvalid: 'Input exceeds max length or contains unsupported characters',
+          errHsReq: 'Please enter an HS code',
+          errHsChars: 'HS code allows only digits and dot/hyphen/space separators',
+          errHsLen: (len) => `Normalized HS code must be 6–10 pure digits (currently ${len})`,
+          errHsDup: 'This normalized HS code already exists in your workspace',
+          errDescEnReq: 'Please enter an English commodity description',
+          errDescEnShort: 'English description must be at least 2 characters',
+          errDescEnLong: 'English description cannot exceed 300 characters',
+          errDescEnChars: 'English description contains unsupported characters (such as < or >)',
+          errDescZhInvalid: 'Chinese name must be ≤ 150 chars without markup tags',
+          errUnitInvalid: 'Invalid unit format (letters, digits, and / only, e.g. PCS, KG, SETS)'
+        }
+      };
+
+      /* ===== Initial Mock Datasets (12 Standard Parties + 12 Frequent HS Codes) ===== */
+      const state = {
+        lang: 'zh',
+        activeTab: 'parties', // 'parties' | 'hs'
+        searchQuery: '',
+        roleFilter: 'ALL',
+        sourceFilter: 'ALL',
+        page: 1,
+        pageSize: 20,
+        drawerOpen: false,
+        drawerMode: 'add', // 'add' | 'edit'
+        drawerEntity: 'parties', // 'parties' | 'hs'
+        editingId: null,
+        initialSnapshot: '',
+        pendingDelete: null, // { entity, id }
+        parties: [
+          {
+            id: 'PTY-101',
+            party_role: 'CONSIGNEE',
+            company_name: 'ACME IMPORTS PRIVATE LIMITED',
+            address: 'UNIT 402, NARIMAN POINT BUSINESS TOWER,\nMAHARASHTRA, MUMBAI 400021, INDIA',
+            contact_info: 'Rajesh Mehta · GSTIN 27AAACA4819Q1Z2',
+            alias_note: '印度孟买核心老客 · 防 Pvt Ltd 漂移',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-001',
+            updated_at: '2026-12-14 16:20'
+          },
+          {
+            id: 'PTY-102',
+            party_role: 'SHIPPER',
+            company_name: 'SHENZHEN APEX PRECISION ELECTRONICS CO., LTD.',
+            address: 'BLDG 6, HI-TECH INDUSTRIAL PARK, NANSHAN DISTRICT,\nSHENZHEN 518057, GUANGDONG, CHINA',
+            contact_info: 'Lin Chen · USCI 91440300MA5F28K41X',
+            alias_note: '深圳总公司出口标准抬头',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-001',
+            updated_at: '2026-12-14 16:20'
+          },
+          {
+            id: 'PTY-103',
+            party_role: 'NOTIFY_PARTY',
+            company_name: 'DECCAN PORT CLEARANCE & LOGISTICS PVT LTD',
+            address: '3RD FLOOR, JAWAHARLAL NEHRU PORT COMPLEX,\nNAVI MUMBAI 400707, INDIA',
+            contact_info: 'ops@deccanclear.in · +91-22-4891-2204',
+            alias_note: '孟买 Nhava Sheva 指定清关行',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-001',
+            updated_at: '2026-12-14 16:18'
+          },
+          {
+            id: 'PTY-104',
+            party_role: 'CONSIGNEE',
+            company_name: 'HAMBURG NORDIC DISTRIBUTION GMBH',
+            address: 'AM SANDTORKAI 54, HAFENCITY,\n20457 HAMBURG, GERMANY',
+            contact_info: 'EORI DE48291038472 · docs@nordic-dist.de',
+            alias_note: '德国汉堡工业电源分销商',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-002',
+            updated_at: '2026-12-13 18:05'
+          },
+          {
+            id: 'PTY-105',
+            party_role: 'CONSIGNEE',
+            company_name: 'PACIFIC CREST INDUSTRIAL SUPPLY LLC',
+            address: '2480 E CARSON STREET, SUITE 310,\nLONG BEACH, CA 90810, UNITED STATES',
+            contact_info: 'EIN 84-2910485 · imports@pacificcrest.us',
+            alias_note: '美西长滩港直采客户',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-003',
+            updated_at: '2026-12-12 14:42'
+          },
+          {
+            id: 'PTY-106',
+            party_role: 'SHIPPER',
+            company_name: 'DONGGUAN HUACHENG INTELLIGENT ENERGY CO., LTD.',
+            address: 'NO. 18 SONGSHAN LAKE INDUSTRIAL RD,\nDONGGUAN 523808, GUANGDONG, CHINA',
+            contact_info: 'Zhou Wei · +86-769-8221-9034',
+            alias_note: '东莞华诚储能电池合作工厂',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-004',
+            updated_at: '2026-12-11 11:30'
+          },
+          {
+            id: 'PTY-107',
+            party_role: 'NOTIFY_PARTY',
+            company_name: 'ROTTERDAM EUROGATE CUSTOMS BROKERAGE B.V.',
+            address: 'WAALHAVEN ZUIDZIJDE 42,\n3089 JH ROTTERDAM, NETHERLANDS',
+            contact_info: 'EORI NL819402751B01 · customs@eurogate-rtm.nl',
+            alias_note: '鹿特丹欧洲清关指定代理',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-005',
+            updated_at: '2026-12-10 09:50'
+          },
+          {
+            id: 'PTY-108',
+            party_role: 'CONSIGNEE',
+            company_name: 'AL-NOOR ELECTROMECHANICAL TRADING L.L.C.',
+            address: 'WAREHOUSE S-14, JEBEL ALI FREE ZONE,\nP.O. BOX 261842, DUBAI, U.A.E.',
+            contact_info: 'TRN 100482917300003 · procurement@alnoor-uae.ae',
+            alias_note: '迪拜杰贝阿里照明老客',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-09 17:15'
+          },
+          {
+            id: 'PTY-109',
+            party_role: 'SHIPPER',
+            company_name: 'NINGBO BRIGHTWAY LED LIGHTING MANUFACTURING CO., LTD.',
+            address: 'NO. 209 BINHAI 4TH ROAD, HANGZHOU BAY NEW ZONE,\nNINGBO 315336, ZHEJIANG, CHINA',
+            contact_info: 'export@brightway-led.cn · +86-574-8630-4112',
+            alias_note: '宁波亮途工矿灯协作厂',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-006',
+            updated_at: '2026-12-08 15:08'
+          },
+          {
+            id: 'PTY-110',
+            party_role: 'CONSIGNEE',
+            company_name: 'SOUTHERN CROSS AUTOMATION PTY LTD',
+            address: '14 DANDENONG INDUSTRIAL ESTATE,\nMELBOURNE, VIC 3175, AUSTRALIA',
+            contact_info: 'ABN 62 148 903 214 · import@sc-auto.com.au',
+            alias_note: '墨尔本工控配电客户',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-06 10:22'
+          },
+          {
+            id: 'PTY-111',
+            party_role: 'NOTIFY_PARTY',
+            company_name: 'WEST COAST FREIGHT FORWARDING INC.',
+            address: '19401 S MAIN STREET, SUITE 201,\nGARDENA, CA 90248, UNITED STATES',
+            contact_info: 'FMC No. 024918 · arrival@wcff-logistics.com',
+            alias_note: '美西长滩指定目的港代理',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-007',
+            updated_at: '2026-12-04 16:40'
+          },
+          {
+            id: 'PTY-112',
+            party_role: 'SHIPPER',
+            company_name: 'SUZHOU VANGUARD INDUSTRIAL COMPONENTS CO., LTD.',
+            address: 'NO. 88 XINGLONG STREET, SUZHOU INDUSTRIAL PARK,\nSUZHOU 215126, JIANGSU, CHINA',
+            contact_info: 'USCI 91320594MA1X92P87K · trade@vanguard-sz.cn',
+            alias_note: '苏州先锋精密紧固件厂',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-02 13:10'
+          }
+        ],
+        hsCodes: [
+          {
+            id: 'HS-201',
+            hs_code: '8504409990',
+            description_en: 'STATIC CONVERTERS / INDUSTRIAL DC POWER ADAPTER 24V 5A',
+            description_zh: '工业直流开关电源适配器（欧美常规货）',
+            default_unit: 'PCS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-001',
+            updated_at: '2026-12-14 16:20'
+          },
+          {
+            id: 'HS-202',
+            hs_code: '8507600090',
+            description_en: 'LITHIUM-ION ACCUMULATORS / RECHARGEABLE BATTERY PACK 48V',
+            description_zh: '48V 磷酸铁锂储能电池组（附 UN38.3）',
+            default_unit: 'SETS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-002',
+            updated_at: '2026-12-13 18:05'
+          },
+          {
+            id: 'HS-203',
+            hs_code: '9405429000',
+            description_en: 'LED INDUSTRIAL HIGH BAY LIGHT FIXTURE 150W IP65',
+            description_zh: 'LED 工业工矿照明灯具 150W',
+            default_unit: 'PCS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-006',
+            updated_at: '2026-12-12 14:40'
+          },
+          {
+            id: 'HS-204',
+            hs_code: '8544422100',
+            description_en: 'SHIELDED COPPER DATA CABLE WITH CONNECTORS <=80V',
+            description_zh: '带接头屏蔽铜芯工业数据线缆',
+            default_unit: 'PCS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-003',
+            updated_at: '2026-12-11 11:30'
+          },
+          {
+            id: 'HS-205',
+            hs_code: '8414599099',
+            description_en: 'BRUSHLESS DC AXIAL COOLING FAN 120MM FOR CABINET',
+            description_zh: '机柜用直流无刷轴流散热风扇',
+            default_unit: 'PCS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-004',
+            updated_at: '2026-12-10 09:52'
+          },
+          {
+            id: 'HS-206',
+            hs_code: '7318150090',
+            description_en: 'STAINLESS STEEL HEXAGON SOCKET HEAD CAP SCREWS M8',
+            description_zh: '304 不锈钢内六角圆柱头紧固螺钉',
+            default_unit: 'KG',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-09 16:45'
+          },
+          {
+            id: 'HS-207',
+            hs_code: '8517629900',
+            description_en: 'INDUSTRIAL ETHERNET GATEWAY MODULE 8-PORT DIN-RAIL',
+            description_zh: '工业级导轨式 8 口以太网网关模块',
+            default_unit: 'SETS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-005',
+            updated_at: '2026-12-08 15:12'
+          },
+          {
+            id: 'HS-208',
+            hs_code: '3926909090',
+            description_en: 'INJECTION MOLDED ABS WATERPROOF JUNCTION ENCLOSURE',
+            description_zh: 'ABS 注塑防水接线控制盒外壳',
+            default_unit: 'CTNS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-007',
+            updated_at: '2026-12-07 10:15'
+          },
+          {
+            id: 'HS-209',
+            hs_code: '90303390',
+            description_en: 'DIGITAL PANEL MULTIMETER WITHOUT RECORDING DEVICE',
+            description_zh: '数显式工业配电盘电压电流表',
+            default_unit: 'PCS',
+            source_type: 'AUDIT_AUTO',
+            source_audit_no: 'INV-2026-008',
+            updated_at: '2026-12-05 17:30'
+          },
+          {
+            id: 'HS-210',
+            hs_code: '85369090',
+            description_en: 'DIN-RAIL TERMINAL BLOCK CONNECTORS <=1000V',
+            description_zh: '导轨式工业接线端子排（≤1000V）',
+            default_unit: 'PCS',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-04 14:05'
+          },
+          {
+            id: 'HS-211',
+            hs_code: '84834090',
+            description_en: 'PRECISION PLANETARY GEARBOX REDUCER RATIO 10:1',
+            description_zh: '精密行星齿轮减速机（10:1 速比）',
+            default_unit: 'SETS',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-03 09:40'
+          },
+          {
+            id: 'HS-212',
+            hs_code: '850440',
+            description_en: 'STATIC CONVERTERS / GENERAL EXPORT 6-DIGIT BASELINE',
+            description_zh: '静止式变流器（国际通用 6 位编码基线）',
+            default_unit: 'PCS',
+            source_type: 'MANUAL',
+            source_audit_no: null,
+            updated_at: '2026-12-01 11:20'
+          }
+        ]
+      };
+
+      /* ===== Utilities ===== */
+      const $ = (id) => document.getElementById(id);
+
+      function t(key, ...args) {
+        const val = I18N[state.lang][key];
+        return typeof val === 'function' ? val(...args) : val;
+      }
+
+      function escapeHtml(str) {
+        if (str == null) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function nowStamp() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function normalizeCompanyKey(name) {
+        return name.trim().replace(/\s+/g, ' ').toUpperCase();
+      }
+
+      function normalizeHsCode(raw) {
+        return raw.replace(/[\.\-\s]/g, '');
+      }
+
+      function hasForbiddenMarkup(str) {
+        return /[<>]/.test(str) || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(str);
+      }
+
+      function roleDisplay(role) {
+        if (role === 'SHIPPER') return t('roleShipper');
+        if (role === 'CONSIGNEE') return t('roleConsignee');
+        return t('roleNotify');
+      }
+
+      function roleIcon(role) {
+        if (role === 'SHIPPER') return 'ph-export';
+        if (role === 'CONSIGNEE') return 'ph-package';
+        return 'ph-bell-ringing';
+      }
+
+      /* ===== Toast System ===== */
+      let toastTimer = null;
+      function showToast(message, tone = 'success') {
+        const el = $('toast');
+        const icon = $('toastIcon');
+        const text = $('toastText');
+        el.dataset.tone = tone;
+        text.textContent = message;
+        if (tone === 'info') {
+          icon.className = 'ph ph-info';
+          icon.style.color = 'var(--accent)';
+        } else if (tone === 'warn') {
+          icon.className = 'ph ph-warning';
+          icon.style.color = 'var(--warn)';
+        } else {
+          icon.className = 'ph ph-check-circle';
+          icon.style.color = 'var(--success)';
+        }
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('is-visible');
+        }, 2500);
+      }
+
+      /* ===== Copy Helper ===== */
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(t('toastCopied', text), 'info');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(t('toastCopied', text), 'info');
+      }
+
+      /* ===== Filtering & Pagination ===== */
+      function getFilteredList() {
+        const q = state.searchQuery.trim().toLowerCase();
+        const qDigits = normalizeHsCode(state.searchQuery.trim());
+        const src = state.sourceFilter;
+
+        if (state.activeTab === 'parties') {
+          return state.parties.filter((item) => {
+            if (state.roleFilter !== 'ALL' && item.party_role !== state.roleFilter) return false;
+            if (src !== 'ALL' && item.source_type !== src) return false;
+            if (q) {
+              const hay = [
+                item.company_name,
+                item.alias_note || '',
+                item.address || '',
+                item.contact_info || '',
+                item.source_audit_no || ''
+              ].join(' ').toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+        } else {
+          return state.hsCodes.filter((item) => {
+            if (src !== 'ALL' && item.source_type !== src) return false;
+            if (q) {
+              const hay = [
+                item.hs_code,
+                item.description_en || '',
+                item.description_zh || '',
+                item.default_unit || '',
+                item.source_audit_no || ''
+              ].join(' ').toLowerCase();
+              const digitMatch = qDigits.length >= 2 && item.hs_code.includes(qDigits);
+              if (!hay.includes(q) && !digitMatch) return false;
+            }
+            return true;
+          });
+        }
+      }
+
+      /* ===== Render Metrics & Tabs ===== */
+      function renderSummaryAndTabs() {
+        const pTotal = state.parties.length;
+        const hTotal = state.hsCodes.length;
+        const shippers = state.parties.filter((p) => p.party_role === 'SHIPPER').length;
+        const consignees = state.parties.filter((p) => p.party_role === 'CONSIGNEE').length;
+        const notifies = state.parties.filter((p) => p.party_role === 'NOTIFY_PARTY').length;
+
+        const allTotal = pTotal + hTotal;
+        const autoCount =
+          state.parties.filter((p) => p.source_type === 'AUDIT_AUTO').length +
+          state.hsCodes.filter((h) => h.source_type === 'AUDIT_AUTO').length;
+        const autoPct = allTotal ? Math.round((autoCount / allTotal) * 100) : 0;
+
+        $('kpiPartyCount').textContent = pTotal;
+        $('kpiPartyBreakdown').textContent = `${shippers} Shipper · ${consignees} Consignee · ${notifies} Notify`;
+        $('kpiHsCount').textContent = hTotal;
+        $('kpiAutoRatio').textContent = `${autoPct}%`;
+        $('kpiAutoFraction').textContent = `${autoCount} / ${allTotal}`;
+
+        $('tabPartiesCount').textContent = pTotal;
+        $('tabHsCount').textContent = hTotal;
+
+        const isParties = state.activeTab === 'parties';
+        $('tabParties').classList.toggle('is-active', isParties);
+        $('tabParties').setAttribute('aria-selected', String(isParties));
+        $('tabHs').classList.toggle('is-active', !isParties);
+        $('tabHs').setAttribute('aria-selected', String(!isParties));
+
+        $('primaryAddBtnText').textContent = isParties ? t('btnAddParty') : t('btnAddHs');
+        $('searchInput').placeholder = isParties ? t('searchPartyPh') : t('searchHsPh');
+        $('roleFilterWrap').classList.toggle('hidden', !isParties);
+      }
+
+      /* ===== Render Source Cell HTML ===== */
+      function renderSourceHtml(item) {
+        if (item.source_type === 'AUDIT_AUTO') {
+          const auditNo = escapeHtml(item.source_audit_no || 'INV-2026-001');
+          return `
+            <div class="tdg-source-wrap">
+              <span class="tdg-source-chip" data-source="AUDIT_AUTO">
+                <i class="ph ph-arrows-clockwise" style="font-size: 12px; color: var(--accent);"></i>
+                <span>${escapeHtml(t('srcAutoPrefix'))}</span>
+              </span>
+              <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-audit-link" data-audit="${auditNo}" title="${escapeHtml(t('srcAutoPrefix'))} ${auditNo}">
+                <span>${auditNo}</span>
+                <i class="ph ph-arrow-up-right" style="font-size: 11px;"></i>
+              </a>
+            </div>
+          `;
+        }
+        return `
+          <div class="tdg-source-wrap">
+            <span class="tdg-source-chip" data-source="MANUAL">
+              <i class="ph ph-pencil-simple-line" style="font-size: 12px; color: var(--muted);"></i>
+              <span>${escapeHtml(t('srcManualLabel'))}</span>
+            </span>
+          </div>
+        `;
+      }
+
+      function renderTimestampHtml(ts) {
+        const parts = String(ts || '').split(' ');
+        const datePart = escapeHtml(parts[0] || '');
+        const timePart = escapeHtml(parts[1] || '');
+        return `
+          <div class="tdg-mono" style="font-size: var(--text-xs); color: var(--fg-2); line-height: 1.35; white-space: nowrap;">${datePart}</div>
+          ${timePart ? `<div class="tdg-mono" style="font-size: 11px; color: var(--muted); line-height: 1.35;">${timePart}</div>` : ''}
+        `;
+      }
+
+      /* ===== Render Table & States ===== */
+      function renderTable() {
+        renderSummaryAndTabs();
+
+        const totalInTab = state.activeTab === 'parties' ? state.parties.length : state.hsCodes.length;
+        const hasFilters =
+          state.searchQuery.trim().length > 0 ||
+          state.sourceFilter !== 'ALL' ||
+          (state.activeTab === 'parties' && state.roleFilter !== 'ALL');
+
+        $('clearSearchBtn').classList.toggle('hidden', state.searchQuery.length === 0);
+        $('resetFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+        // Toolbar hidden only if tab has 0 total records
+        $('filterToolbar').classList.toggle('hidden', totalInTab === 0);
+
+        if (totalInTab === 0) {
+          $('tableScrollWrap').classList.add('hidden');
+          $('noMatchPanel').classList.add('hidden');
+          $('paginationBar').classList.add('hidden');
+          $('emptyTabPanel').classList.remove('hidden');
+
+          const isParties = state.activeTab === 'parties';
+          $('emptyTabTitle').textContent = isParties ? t('emptyPartyTitle') : t('emptyHsTitle');
+          $('emptyTabDesc').textContent = isParties ? t('emptyPartyDesc') : t('emptyHsDesc');
+          $('emptySecondaryCtaText').textContent = isParties ? t('emptyPartySecondaryCta') : t('emptyHsSecondaryCta');
+          return;
+        }
+
+        $('emptyTabPanel').classList.add('hidden');
+        const filtered = getFilteredList();
+        $('matchSummary').textContent = t('matchCount', filtered.length);
+
+        if (filtered.length === 0) {
+          $('tableScrollWrap').classList.add('hidden');
+          $('paginationBar').classList.add('hidden');
+          $('noMatchPanel').classList.remove('hidden');
+          return;
+        }
+
+        $('noMatchPanel').classList.add('hidden');
+        $('tableScrollWrap').classList.remove('hidden');
+        $('paginationBar').classList.remove('hidden');
+
+        // Clamp page bounds
+        const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        const startIdx = (state.page - 1) * state.pageSize;
+        const pageItems = filtered.slice(startIdx, startIdx + state.pageSize);
+
+        if (state.activeTab === 'parties') {
+          $('tableHead').innerHTML = `
+            <tr>
+              <th style="width: 126px;">${escapeHtml(t('thRole'))}</th>
+              <th style="min-width: 200px;">${escapeHtml(t('thCompany'))}</th>
+              <th style="min-width: 170px;">${escapeHtml(t('thAddress'))}</th>
+              <th style="min-width: 132px;">${escapeHtml(t('thContact'))}</th>
+              <th style="width: 132px;">${escapeHtml(t('thSource'))}</th>
+              <th style="width: 92px;">${escapeHtml(t('thUpdated'))}</th>
+              <th style="width: 96px; text-align: right;">${escapeHtml(t('thActions'))}</th>
+            </tr>
+          `;
+
+          $('tableBody').innerHTML = pageItems.map((item) => {
+            const addrLines = escapeHtml(item.address).replace(/\n/g, '<br/>');
+            const aliasHtml = item.alias_note
+              ? `<div class="mt-1" style="font-size: var(--text-xs); color: var(--muted);">${escapeHtml(item.alias_note)}</div>`
+              : '';
+            const contactHtml = item.contact_info
+              ? `<div class="tdg-clamp-2" style="color: var(--fg-2); font-size: var(--text-xs); line-height: 1.45;" title="${escapeHtml(item.contact_info)}">${escapeHtml(item.contact_info)}</div>`
+              : `<span style="color: var(--muted);">—</span>`;
+
+            return `
+              <tr>
+                <td>
+                  <span class="tdg-role-tag" data-role="${escapeHtml(item.party_role)}">
+                    <i class="ph ${roleIcon(item.party_role)}" style="font-size: 13px;"></i>
+                    <span>${escapeHtml(roleDisplay(item.party_role))}</span>
+                  </span>
+                </td>
+                <td>
+                  <div class="flex items-start gap-1">
+                    <span class="tdg-mono font-semibold" style="font-size: var(--text-xs); color: var(--fg); line-height: 1.45;">${escapeHtml(item.company_name)}</span>
+                    <button type="button" class="tdg-copy-btn" data-copy="${escapeHtml(item.company_name)}" title="Copy">
+                      <i class="ph ph-copy" style="font-size: 13px;"></i>
+                    </button>
+                  </div>
+                  ${aliasHtml}
+                </td>
+                <td>
+                  <div class="tdg-clamp-2" style="font-size: var(--text-xs); color: var(--fg-2); line-height: 1.45;" title="${escapeHtml(item.address)}">${addrLines}</div>
+                </td>
+                <td>${contactHtml}</td>
+                <td>${renderSourceHtml(item)}</td>
+                <td>${renderTimestampHtml(item.updated_at)}</td>
+                <td style="text-align: right; white-space: nowrap;">
+                  <div class="inline-flex items-center justify-end gap-0.5">
+                    <button type="button" class="tdg-btn tdg-btn-ghost" data-action="edit" data-entity="parties" data-id="${escapeHtml(item.id)}">
+                      <span>${escapeHtml(t('actionEdit'))}</span>
+                    </button>
+                    <button type="button" class="tdg-btn tdg-btn-ghost-danger" data-action="delete" data-entity="parties" data-id="${escapeHtml(item.id)}">
+                      <span>${escapeHtml(t('actionDelete'))}</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        } else {
+          $('tableHead').innerHTML = `
+            <tr>
+              <th style="width: 144px;">${escapeHtml(t('thHsCode'))}</th>
+              <th style="min-width: 210px;">${escapeHtml(t('thDescEn'))}</th>
+              <th style="min-width: 155px;">${escapeHtml(t('thDescZh'))}</th>
+              <th style="width: 72px;">${escapeHtml(t('thUnit'))}</th>
+              <th style="width: 132px;">${escapeHtml(t('thSource'))}</th>
+              <th style="width: 92px;">${escapeHtml(t('thUpdated'))}</th>
+              <th style="width: 96px; text-align: right;">${escapeHtml(t('thActions'))}</th>
+            </tr>
+          `;
+
+          $('tableBody').innerHTML = pageItems.map((item) => {
+            const zhHtml = item.description_zh
+              ? `<span style="color: var(--fg-2); font-size: var(--text-xs);">${escapeHtml(item.description_zh)}</span>`
+              : `<span style="color: var(--muted);">—</span>`;
+            const unitHtml = item.default_unit
+              ? `<span class="tdg-badge tdg-badge-neutral">${escapeHtml(item.default_unit)}</span>`
+              : `<span style="color: var(--muted);">—</span>`;
+
+            return `
+              <tr>
+                <td>
+                  <div class="flex items-center gap-1">
+                    <span class="tdg-mono font-semibold" style="font-size: var(--text-base); color: var(--fg); letter-spacing: 0.03em;">${escapeHtml(item.hs_code)}</span>
+                    <button type="button" class="tdg-copy-btn" data-copy="${escapeHtml(item.hs_code)}" title="Copy">
+                      <i class="ph ph-copy" style="font-size: 13px;"></i>
+                    </button>
+                  </div>
+                  <div class="tdg-mono mt-0.5" style="font-size: 11px; color: var(--muted);">${item.hs_code.length} digits · R13</div>
+                </td>
+                <td>
+                  <div class="tdg-mono tdg-clamp-2" style="font-size: var(--text-xs); color: var(--fg); line-height: 1.5;" title="${escapeHtml(item.description_en)}">${escapeHtml(item.description_en)}</div>
+                </td>
+                <td>${zhHtml}</td>
+                <td>${unitHtml}</td>
+                <td>${renderSourceHtml(item)}</td>
+                <td>${renderTimestampHtml(item.updated_at)}</td>
+                <td style="text-align: right; white-space: nowrap;">
+                  <div class="inline-flex items-center justify-end gap-0.5">
+                    <button type="button" class="tdg-btn tdg-btn-ghost" data-action="edit" data-entity="hs" data-id="${escapeHtml(item.id)}">
+                      <span>${escapeHtml(t('actionEdit'))}</span>
+                    </button>
+                    <button type="button" class="tdg-btn tdg-btn-ghost-danger" data-action="delete" data-entity="hs" data-id="${escapeHtml(item.id)}">
+                      <span>${escapeHtml(t('actionDelete'))}</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        // Pagination footer
+        const fromNum = startIdx + 1;
+        const toNum = startIdx + pageItems.length;
+        $('paginationInfo').textContent = t('pageSummary', fromNum, toNum, filtered.length);
+
+        const controls = [];
+        controls.push(`
+          <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" data-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''}>
+            <i class="ph ph-caret-left" style="font-size: 13px;"></i>
+            <span>${escapeHtml(t('prevPage'))}</span>
+          </button>
+        `);
+        for (let p = 1; p <= totalPages; p++) {
+          const isCur = p === state.page;
+          controls.push(`
+            <button type="button" class="tdg-btn tdg-btn-sm tdg-mono ${isCur ? 'tdg-btn-primary' : 'tdg-btn-secondary'}" style="min-width: 30px; padding: 0 8px;" data-page="${p}" aria-current="${isCur ? 'page' : 'false'}">${p}</button>
+          `);
+        }
+        controls.push(`
+          <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" data-page="${state.page + 1}" ${state.page >= totalPages ? 'disabled' : ''}>
+            <span>${escapeHtml(t('nextPage'))}</span>
+            <i class="ph ph-caret-right" style="font-size: 13px;"></i>
+          </button>
+        `);
+        $('paginationControls').innerHTML = controls.join('');
+      }
+
+      /* ===== Apply Language to Static DOM ===== */
+      function applyLanguage() {
+        document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+        document.title = t('docTitle');
+
+        $('langZhBtn').classList.toggle('is-active', state.lang === 'zh');
+        $('langEnBtn').classList.toggle('is-active', state.lang === 'en');
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (key === 'quotaText') {
+            el.innerHTML = t(key);
+          } else {
+            el.textContent = t(key);
+          }
+        });
+
+        // Update input placeholders in drawer
+        $('f_company_name').placeholder = t('fieldCompanyPh');
+        $('f_address').placeholder = t('fieldAddressPh');
+        $('f_contact_info').placeholder = t('fieldContactPh');
+        $('f_alias_note').placeholder = t('fieldAliasPh');
+        $('f_hs_code').placeholder = t('fieldHsPh');
+        $('f_description_en').placeholder = t('fieldDescEnPh');
+        $('f_description_zh').placeholder = t('fieldDescZhPh');
+        $('f_default_unit').placeholder = t('fieldUnitPh');
+
+        if (state.drawerOpen) {
+          updateDrawerHeaderCopy();
+          updateHsNormPreview();
+        }
+        renderTable();
+      }
+
+      /* ===== Right Slide-Over Drawer Logic ===== */
+      function getFormSnapshot() {
+        if (state.drawerEntity === 'parties') {
+          const roleEl = document.querySelector('input[name="party_role"]:checked');
+          return JSON.stringify({
+            party_role: roleEl ? roleEl.value : '',
+            company_name: $('f_company_name').value,
+            address: $('f_address').value,
+            contact_info: $('f_contact_info').value,
+            alias_note: $('f_alias_note').value
+          });
+        }
+        return JSON.stringify({
+          hs_code: $('f_hs_code').value,
+          description_en: $('f_description_en').value,
+          description_zh: $('f_description_zh').value,
+          default_unit: $('f_default_unit').value
+        });
+      }
+
+      function isDrawerDirty() {
+        return state.drawerOpen && getFormSnapshot() !== state.initialSnapshot;
+      }
+
+      function syncRoleRadioVisuals() {
+        document.querySelectorAll('#roleRadioGroup .tdg-role-option').forEach((label) => {
+          const input = label.querySelector('input');
+          label.classList.toggle('is-selected', Boolean(input && input.checked));
+        });
+      }
+
+      function updateCharCounters() {
+        $('cnt_company_name').textContent = `${$('f_company_name').value.trim().length} / 200`;
+        $('cnt_address').textContent = `${$('f_address').value.trim().length} / 500`;
+        $('cnt_description_en').textContent = `${$('f_description_en').value.trim().length} / 300`;
+      }
+
+      function clearAllFieldErrors() {
+        $('formGlobalError').classList.add('hidden');
+        document.querySelectorAll('.tdg-field-error').forEach((el) => {
+          el.classList.add('hidden');
+          el.innerHTML = '';
+        });
+        document.querySelectorAll('#masterForm .tdg-input').forEach((inp) => {
+          inp.removeAttribute('aria-invalid');
+        });
+      }
+
+      function setFieldError(fieldKey, message) {
+        const errEl = $(`err_${fieldKey}`);
+        const inpEl = $(`f_${fieldKey}`);
+        if (errEl) {
+          if (message) {
+            errEl.innerHTML = `<i class="ph ph-warning-circle flex-shrink-0 mt-0.5" style="font-size: 13px;"></i><span>${escapeHtml(message)}</span>`;
+            errEl.classList.remove('hidden');
+          } else {
+            errEl.innerHTML = '';
+            errEl.classList.add('hidden');
+          }
+        }
+        if (inpEl) {
+          if (message) inpEl.setAttribute('aria-invalid', 'true');
+          else inpEl.removeAttribute('aria-invalid');
+        }
+      }
+
+      function updateHsNormPreview() {
+        const raw = $('f_hs_code').value.trim();
+        const preview = $('hsNormPreview');
+        if (!raw) {
+          preview.classList.add('hidden');
+          return;
+        }
+        const cleaned = normalizeHsCode(raw);
+        if (/^[0-9]{6,10}$/.test(cleaned) && /^[0-9.\-\s]+$/.test(raw)) {
+          $('hsNormText').textContent = t('hsNormOk', cleaned);
+          $('hsNormDigits').textContent = t('hsNormLen', cleaned.length);
+          preview.classList.remove('hidden');
+        } else {
+          preview.classList.add('hidden');
+        }
+      }
+
+      function validateSingleField(fieldKey) {
+        if (fieldKey === 'party_role') {
+          const checked = document.querySelector('input[name="party_role"]:checked');
+          if (!checked) {
+            setFieldError('party_role', t('errRoleReq'));
+            return false;
+          }
+          setFieldError('party_role', '');
+          return true;
+        }
+
+        if (fieldKey === 'company_name') {
+          const v = $('f_company_name').value.trim();
+          if (!v) { setFieldError('company_name', t('errCompReq')); return false; }
+          if (hasForbiddenMarkup(v)) { setFieldError('company_name', t('errCompChars')); return false; }
+          if (v.length > 200) { setFieldError('company_name', t('errCompLong')); return false; }
+          const hasLetterOrCjk = /[A-Za-z\u4e00-\u9fff]/.test(v);
+          if (v.length < 2 || !hasLetterOrCjk) {
+            setFieldError('company_name', t('errCompInvalid'));
+            return false;
+          }
+          setFieldError('company_name', '');
+          return true;
+        }
+
+        if (fieldKey === 'address') {
+          const v = $('f_address').value.trim();
+          if (!v) { setFieldError('address', t('errAddrReq')); return false; }
+          if (hasForbiddenMarkup(v)) { setFieldError('address', t('errAddrChars')); return false; }
+          if (v.length < 5) { setFieldError('address', t('errAddrShort')); return false; }
+          if (v.length > 500) { setFieldError('address', t('errAddrLong')); return false; }
+          setFieldError('address', '');
+          return true;
+        }
+
+        if (fieldKey === 'contact_info') {
+          const v = $('f_contact_info').value.trim();
+          if (v && (v.length > 200 || hasForbiddenMarkup(v))) {
+            setFieldError('contact_info', t('errMetaInvalid'));
+            return false;
+          }
+          setFieldError('contact_info', '');
+          return true;
+        }
+
+        if (fieldKey === 'alias_note') {
+          const v = $('f_alias_note').value.trim();
+          if (v && (v.length > 100 || hasForbiddenMarkup(v))) {
+            setFieldError('alias_note', t('errMetaInvalid'));
+            return false;
+          }
+          setFieldError('alias_note', '');
+          return true;
+        }
+
+        if (fieldKey === 'hs_code') {
+          const raw = $('f_hs_code').value.trim();
+          updateHsNormPreview();
+          if (!raw) { setFieldError('hs_code', t('errHsReq')); return false; }
+          if (!/^[0-9.\-\s]+$/.test(raw)) {
+            setFieldError('hs_code', t('errHsChars'));
+            return false;
+          }
+          const cleaned = normalizeHsCode(raw);
+          if (cleaned.length < 6 || cleaned.length > 10) {
+            setFieldError('hs_code', t('errHsLen', cleaned.length));
+            return false;
+          }
+          setFieldError('hs_code', '');
+          return true;
+        }
+
+        if (fieldKey === 'description_en') {
+          const v = $('f_description_en').value.trim();
+          if (!v) { setFieldError('description_en', t('errDescEnReq')); return false; }
+          if (hasForbiddenMarkup(v)) { setFieldError('description_en', t('errDescEnChars')); return false; }
+          if (v.length < 2) { setFieldError('description_en', t('errDescEnShort')); return false; }
+          if (v.length > 300) { setFieldError('description_en', t('errDescEnLong')); return false; }
+          setFieldError('description_en', '');
+          return true;
+        }
+
+        if (fieldKey === 'description_zh') {
+          const v = $('f_description_zh').value.trim();
+          if (v && (v.length > 150 || hasForbiddenMarkup(v))) {
+            setFieldError('description_zh', t('errDescZhInvalid'));
+            return false;
+          }
+          setFieldError('description_zh', '');
+          return true;
+        }
+
+        if (fieldKey === 'default_unit') {
+          const v = $('f_default_unit').value.trim();
+          if (v && (v.length > 20 || !/^[A-Za-z0-9\/]+$/.test(v))) {
+            setFieldError('default_unit', t('errUnitInvalid'));
+            return false;
+          }
+          setFieldError('default_unit', '');
+          return true;
+        }
+
+        return true;
+      }
+
+      function updateDrawerHeaderCopy() {
+        const isParties = state.drawerEntity === 'parties';
+        const isEdit = state.drawerMode === 'edit';
+        $('drawerTitle').textContent = isParties
+          ? (isEdit ? t('drawerEditPartyTitle') : t('drawerAddPartyTitle'))
+          : (isEdit ? t('drawerEditHsTitle') : t('drawerAddHsTitle'));
+        $('drawerSubtitle').textContent = isParties ? t('drawerPartySub') : t('drawerHsSub');
+        $('drawerSubmitText').textContent = isParties ? t('btnSaveParty') : t('btnSaveHs');
+
+        if (isEdit) {
+          const list = isParties ? state.parties : state.hsCodes;
+          const record = list.find((x) => x.id === state.editingId);
+          if (record) {
+            const prov = $('drawerProvenance');
+            prov.classList.remove('hidden');
+            if (record.source_type === 'AUDIT_AUTO') {
+              $('provenanceIcon').className = 'ph ph-arrows-clockwise';
+              $('provenanceIcon').style.color = 'var(--accent)';
+              $('provenanceText').textContent = t('provAuto');
+              $('provenanceAuditCode').textContent = record.source_audit_no || 'INV-2026-001';
+              $('provenanceLink').classList.remove('hidden');
+            } else {
+              $('provenanceIcon').className = 'ph ph-pencil-simple-line';
+              $('provenanceIcon').style.color = 'var(--muted)';
+              $('provenanceText').textContent = t('provManual');
+              $('provenanceLink').classList.add('hidden');
+            }
+          }
+        } else {
+          $('drawerProvenance').classList.add('hidden');
+        }
+      }
+
+      function openDrawer(mode, entity, recordId = null) {
+        state.drawerMode = mode;
+        state.drawerEntity = entity;
+        state.editingId = recordId;
+        state.drawerOpen = true;
+
+        $('dirtyGuardBar').classList.add('hidden');
+        clearAllFieldErrors();
+
+        const isParties = entity === 'parties';
+        $('partyFieldsGroup').classList.toggle('hidden', !isParties);
+        $('hsFieldsGroup').classList.toggle('hidden', isParties);
+
+        if (isParties) {
+          document.querySelectorAll('input[name="party_role"]').forEach((r) => { r.checked = false; });
+          if (mode === 'edit' && recordId) {
+            const rec = state.parties.find((p) => p.id === recordId);
+            if (rec) {
+              const radio = document.querySelector(`input[name="party_role"][value="${rec.party_role}"]`);
+              if (radio) radio.checked = true;
+              $('f_company_name').value = rec.company_name;
+              $('f_address').value = rec.address;
+              $('f_contact_info').value = rec.contact_info || '';
+              $('f_alias_note').value = rec.alias_note || '';
+            }
+          } else {
+            $('f_company_name').value = '';
+            $('f_address').value = '';
+            $('f_contact_info').value = '';
+            $('f_alias_note').value = '';
+          }
+          syncRoleRadioVisuals();
+        } else {
+          if (mode === 'edit' && recordId) {
+            const rec = state.hsCodes.find((h) => h.id === recordId);
+            if (rec) {
+              $('f_hs_code').value = rec.hs_code;
+              $('f_description_en').value = rec.description_en;
+              $('f_description_zh').value = rec.description_zh || '';
+              $('f_default_unit').value = rec.default_unit || '';
+            }
+          } else {
+            $('f_hs_code').value = '';
+            $('f_description_en').value = '';
+            $('f_description_zh').value = '';
+            $('f_default_unit').value = '';
+          }
+          updateHsNormPreview();
+        }
+
+        updateDrawerHeaderCopy();
+        updateCharCounters();
+        state.initialSnapshot = getFormSnapshot();
+
+        $('drawerBackdrop').classList.add('is-open');
+        $('formDrawer').classList.add('is-open');
+        $('formDrawer').setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+
+        setTimeout(() => {
+          if (isParties) $('f_company_name').focus();
+          else $('f_hs_code').focus();
+        }, 120);
+      }
+
+      function requestCloseDrawer(force = false) {
+        if (!state.drawerOpen) return;
+        if (!force && isDrawerDirty()) {
+          $('dirtyGuardBar').classList.remove('hidden');
+          return;
+        }
+        state.drawerOpen = false;
+        $('dirtyGuardBar').classList.add('hidden');
+        $('drawerBackdrop').classList.remove('is-open');
+        $('formDrawer').classList.remove('is-open');
+        $('formDrawer').setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+      }
+
+      function submitMasterForm(e) {
+        if (e) e.preventDefault();
+        $('formGlobalError').classList.add('hidden');
+
+        const isParties = state.drawerEntity === 'parties';
+        const fields = isParties
+          ? ['party_role', 'company_name', 'address', 'contact_info', 'alias_note']
+          : ['hs_code', 'description_en', 'description_zh', 'default_unit'];
+
+        let firstInvalid = null;
+        fields.forEach((key) => {
+          const ok = validateSingleField(key);
+          if (!ok && !firstInvalid) firstInvalid = key;
+        });
+
+        if (firstInvalid) {
+          const targetInp = $(`f_${firstInvalid}`);
+          if (targetInp) targetInp.focus();
+          return;
+        }
+
+        // Uniqueness checks inside workspace
+        if (isParties) {
+          const role = document.querySelector('input[name="party_role"]:checked').value;
+          const compClean = $('f_company_name').value.trim().replace(/\s+/g, ' ');
+          const compKey = normalizeCompanyKey(compClean);
+          const dup = state.parties.find(
+            (p) => p.id !== state.editingId && p.party_role === role && normalizeCompanyKey(p.company_name) === compKey
+          );
+          if (dup) {
+            $('formGlobalErrorText').textContent = t('errCompDup');
+            $('formGlobalError').classList.remove('hidden');
+            $('f_company_name').setAttribute('aria-invalid', 'true');
+            $('f_company_name').focus();
+            return;
+          }
+        } else {
+          const hsClean = normalizeHsCode($('f_hs_code').value.trim());
+          const dup = state.hsCodes.find((h) => h.id !== state.editingId && h.hs_code === hsClean);
+          if (dup) {
+            $('formGlobalErrorText').textContent = t('errHsDup');
+            $('formGlobalError').classList.remove('hidden');
+            $('f_hs_code').setAttribute('aria-invalid', 'true');
+            $('f_hs_code').focus();
+            return;
+          }
+        }
+
+        // Anti-double-submit state
+        const submitBtn = $('drawerSubmitBtn');
+        submitBtn.disabled = true;
+        $('drawerSubmitText').textContent = t('btnSaving');
+
+        setTimeout(() => {
+          const stamp = nowStamp();
+          if (isParties) {
+            const role = document.querySelector('input[name="party_role"]:checked').value;
+            const company_name = $('f_company_name').value.trim().replace(/\s+/g, ' ');
+            const address = $('f_address').value.trim().replace(/\n{3,}/g, '\n\n');
+            const contact_info = $('f_contact_info').value.trim();
+            const alias_note = $('f_alias_note').value.trim();
+
+            if (state.drawerMode === 'edit' && state.editingId) {
+              const idx = state.parties.findIndex((p) => p.id === state.editingId);
+              if (idx !== -1) {
+                state.parties[idx] = {
+                  ...state.parties[idx],
+                  party_role: role,
+                  company_name,
+                  address,
+                  contact_info,
+                  alias_note,
+                  updated_at: stamp
+                };
+              }
+            } else {
+              state.parties.unshift({
+                id: 'PTY-' + Date.now().toString().slice(-4),
+                party_role: role,
+                company_name,
+                address,
+                contact_info,
+                alias_note,
+                source_type: 'MANUAL',
+                source_audit_no: null,
+                updated_at: stamp
+              });
+            }
+          } else {
+            const hs_code = normalizeHsCode($('f_hs_code').value.trim());
+            const description_en = $('f_description_en').value.trim();
+            const description_zh = $('f_description_zh').value.trim();
+            const default_unit = $('f_default_unit').value.trim().toUpperCase();
+
+            if (state.drawerMode === 'edit' && state.editingId) {
+              const idx = state.hsCodes.findIndex((h) => h.id === state.editingId);
+              if (idx !== -1) {
+                state.hsCodes[idx] = {
+                  ...state.hsCodes[idx],
+                  hs_code,
+                  description_en,
+                  description_zh,
+                  default_unit,
+                  updated_at: stamp
+                };
+              }
+            } else {
+              state.hsCodes.unshift({
+                id: 'HS-' + Date.now().toString().slice(-4),
+                hs_code,
+                description_en,
+                description_zh,
+                default_unit,
+                source_type: 'MANUAL',
+                source_audit_no: null,
+                updated_at: stamp
+              });
+            }
+          }
+
+          submitBtn.disabled = false;
+          requestCloseDrawer(true);
+          renderTable();
+          showToast(isParties ? t('toastPartySaved') : t('toastHsSaved'), 'success');
+        }, 220);
+      }
+
+      /* ===== Delete Confirmation Modal Logic (Non-Optimistic) ===== */
+      function openDeleteModal(entity, id) {
+        const list = entity === 'parties' ? state.parties : state.hsCodes;
+        const item = list.find((x) => x.id === id);
+        if (!item) return;
+
+        state.pendingDelete = { entity, id };
+
+        if (entity === 'parties') {
+          $('deleteModalTitle').textContent = t('deletePartyTitle');
+          $('deleteTargetTag').textContent = roleDisplay(item.party_role);
+          $('deleteTargetPrimary').textContent = item.company_name;
+          $('deleteTargetSecondary').textContent = item.address.replace(/\n/g, ' ');
+        } else {
+          $('deleteModalTitle').textContent = t('deleteHsTitle');
+          $('deleteTargetTag').textContent = `HS · ${item.hs_code.length} DIGITS`;
+          $('deleteTargetPrimary').textContent = item.hs_code;
+          $('deleteTargetSecondary').textContent = item.description_en;
+        }
+
+        $('deleteTargetSource').textContent =
+          item.source_type === 'AUDIT_AUTO'
+            ? `${t('srcAutoPrefix')} ${item.source_audit_no}`
+            : t('srcManualLabel');
+
+        $('deleteConfirmBtn').disabled = false;
+        $('deleteConfirmText').textContent = t('btnConfirmDelete');
+
+        $('deleteBackdrop').classList.add('is-open');
+        $('deleteModal').classList.add('is-open');
+        $('deleteModal').setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDeleteModal() {
+        state.pendingDelete = null;
+        $('deleteBackdrop').classList.remove('is-open');
+        $('deleteModal').classList.remove('is-open');
+        $('deleteModal').setAttribute('aria-hidden', 'true');
+        if (!state.drawerOpen) document.body.style.overflow = '';
+      }
+
+      function executeConfirmedDelete() {
+        if (!state.pendingDelete) return;
+        const { entity, id } = state.pendingDelete;
+
+        // Non-optimistic: keep row untouched until simulated server ACK
+        $('deleteConfirmBtn').disabled = true;
+        $('deleteConfirmText').textContent = t('btnDeleting');
+
+        setTimeout(() => {
+          if (entity === 'parties') {
+            state.parties = state.parties.filter((p) => p.id !== id);
+          } else {
+            state.hsCodes = state.hsCodes.filter((h) => h.id !== id);
+          }
+          closeDeleteModal();
+          renderTable();
+          showToast(entity === 'parties' ? t('toastPartyDeleted') : t('toastHsDeleted'), 'success');
+        }, 260);
+      }
+
+      /* ===== Event Bindings ===== */
+      // Language Toggle
+      $('langEnBtn').addEventListener('click', () => {
+        if (state.lang !== 'en') { state.lang = 'en'; applyLanguage(); }
+      });
+      $('langZhBtn').addEventListener('click', () => {
+        if (state.lang !== 'zh') { state.lang = 'zh'; applyLanguage(); }
+      });
+
+      // Mobile Sidebar
+      function setMobileNav(open) {
+        $('sidebar').classList.toggle('is-open', open);
+        $('mobileNavBackdrop').classList.toggle('is-open', open);
+      }
+      $('openSidebarBtn').addEventListener('click', () => setMobileNav(true));
+      $('closeSidebarBtn').addEventListener('click', () => setMobileNav(false));
+      $('mobileNavBackdrop').addEventListener('click', () => setMobileNav(false));
+
+      // User Dropdown
+      $('userMenuBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dd = $('userDropdown');
+        const next = !dd.classList.contains('is-open');
+        dd.classList.toggle('is-open', next);
+        $('userMenuBtn').setAttribute('aria-expanded', String(next));
+      });
+      document.addEventListener('click', () => {
+        $('userDropdown').classList.remove('is-open');
+        $('userMenuBtn').setAttribute('aria-expanded', 'false');
+      });
+
+      // Tabs
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextTab = btn.getAttribute('data-tab');
+          if (state.activeTab === nextTab) return;
+          state.activeTab = nextTab;
+          state.page = 1;
+          renderTable();
+        });
+      });
+
+      // Search Input (with light debounce + Enter instant trigger)
+      let searchDebounce = null;
+      $('searchInput').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        state.page = 1;
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(renderTable, 120);
+      });
+      $('searchInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          clearTimeout(searchDebounce);
+          state.searchQuery = e.target.value;
+          state.page = 1;
+          renderTable();
+        }
+      });
+      $('clearSearchBtn').addEventListener('click', () => {
+        $('searchInput').value = '';
+        state.searchQuery = '';
+        state.page = 1;
+        renderTable();
+        $('searchInput').focus();
+      });
+
+      // Source Filter Pills
+      $('sourcePills').addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-source]');
+        if (!pill) return;
+        state.sourceFilter = pill.getAttribute('data-source');
+        state.page = 1;
+        $('sourcePills').querySelectorAll('[data-source]').forEach((b) => {
+          b.classList.toggle('is-active', b === pill);
+        });
+        renderTable();
+      });
+
+      // Role Filter Pills
+      $('roleFilterWrap').addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-role]');
+        if (!pill) return;
+        state.roleFilter = pill.getAttribute('data-role');
+        state.page = 1;
+        $('roleFilterWrap').querySelectorAll('[data-role]').forEach((b) => {
+          b.classList.toggle('is-active', b === pill);
+        });
+        renderTable();
+      });
+
+      // Clear All Filters
+      function resetAllFilters() {
+        state.searchQuery = '';
+        state.roleFilter = 'ALL';
+        state.sourceFilter = 'ALL';
+        state.page = 1;
+        $('searchInput').value = '';
+        $('sourcePills').querySelectorAll('[data-source]').forEach((b) => {
+          b.classList.toggle('is-active', b.getAttribute('data-source') === 'ALL');
+        });
+        $('roleFilterWrap').querySelectorAll('[data-role]').forEach((b) => {
+          b.classList.toggle('is-active', b.getAttribute('data-role') === 'ALL');
+        });
+        renderTable();
+      }
+      $('resetFiltersBtn').addEventListener('click', resetAllFilters);
+      $('noMatchResetBtn').addEventListener('click', resetAllFilters);
+
+      // Primary Add & Empty Add
+      $('primaryAddBtn').addEventListener('click', () => openDrawer('add', state.activeTab));
+      $('emptyManualAddBtn').addEventListener('click', () => openDrawer('add', state.activeTab));
+
+      // Table Delegated Actions (Edit / Delete / Copy)
+      $('tableBody').addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy]');
+        if (copyBtn) {
+          copyText(copyBtn.getAttribute('data-copy'));
+          return;
+        }
+        const actBtn = e.target.closest('[data-action]');
+        if (!actBtn) return;
+        const action = actBtn.getAttribute('data-action');
+        const entity = actBtn.getAttribute('data-entity');
+        const id = actBtn.getAttribute('data-id');
+        if (action === 'edit') openDrawer('edit', entity, id);
+        if (action === 'delete') openDeleteModal(entity, id);
+      });
+
+      // Pagination Clicks
+      $('paginationControls').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-page]');
+        if (!btn || btn.disabled) return;
+        const nextPage = Number(btn.getAttribute('data-page'));
+        if (!Number.isNaN(nextPage) && nextPage >= 1) {
+          state.page = nextPage;
+          renderTable();
+        }
+      });
+
+      // Drawer Interactions & Blur Validation
+      $('drawerCloseBtn').addEventListener('click', () => requestCloseDrawer(false));
+      $('drawerCancelBtn').addEventListener('click', () => requestCloseDrawer(false));
+      $('drawerBackdrop').addEventListener('click', () => requestCloseDrawer(false));
+      $('dirtyKeepBtn').addEventListener('click', () => $('dirtyGuardBar').classList.add('hidden'));
+      $('dirtyDiscardBtn').addEventListener('click', () => requestCloseDrawer(true));
+
+      document.querySelectorAll('input[name="party_role"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          syncRoleRadioVisuals();
+          validateSingleField('party_role');
+        });
+      });
+
+      ['company_name', 'address', 'contact_info', 'alias_note', 'hs_code', 'description_en', 'description_zh', 'default_unit'].forEach((key) => {
+        const el = $(`f_${key}`);
+        if (!el) return;
+        el.addEventListener('blur', () => validateSingleField(key));
+        el.addEventListener('input', () => {
+          updateCharCounters();
+          if (key === 'hs_code') updateHsNormPreview();
+          if (el.getAttribute('aria-invalid') === 'true') validateSingleField(key);
+        });
+      });
+
+      // Quick-fill Unit Chips
+      document.querySelectorAll('.tdg-unit-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          $('f_default_unit').value = chip.getAttribute('data-unit');
+          validateSingleField('default_unit');
+        });
+      });
+
+      $('masterForm').addEventListener('submit', submitMasterForm);
+
+      // Delete Modal Events
+      $('deleteCancelBtn').addEventListener('click', closeDeleteModal);
+      $('deleteBackdrop').addEventListener('click', closeDeleteModal);
+      $('deleteConfirmBtn').addEventListener('click', executeConfirmedDelete);
+
+      // Global Keyboard Shortcuts (Esc & Ctrl+Enter)
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (state.pendingDelete) {
+            closeDeleteModal();
+          } else if (state.drawerOpen) {
+            requestCloseDrawer(false);
+          } else {
+            setMobileNav(false);
+          }
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && state.drawerOpen) {
+          e.preventDefault();
+          submitMasterForm();
+        }
+      });
+
+      // Initialize from URL query (?tab=hs)
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') === 'hs') {
+        state.activeTab = 'hs';
+      }
+
+      applyLanguage();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+:root {
+  /* ─── Surface (5 levels) ─── */
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --surface-warm: #f2f0ea;
+  --surface-raised: var(--surface);
+  --surface-overlay: var(--surface);
+
+  /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+  --fg: #141923;
+  --fg-2: #334155;
+  --muted: #525f75;
+  --meta: var(--muted);
+
+  /* ─── Border (2 levels) ─── */
+  --border: #d9d6ce;
+  --border-soft: #e8e5de;
+
+  /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+  --accent: #0b4f6c;
+  --accent-on: #ffffff;
+  --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+  --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+  /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+  --success: #15803d;
+  --warn: #9a3412;
+  --danger: #b91c1c;
+
+  /* ─── Typography — fonts ─── */
+  --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* ─── Type scale ─── */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --text-4xl: 44px;
+
+  /* ─── Leading & Tracking ─── */
+  --leading-body: 1.6;
+  --leading-tight: 1.2;
+  --tracking-display: -0.025em;
+
+  /* ─── Spacing (4px base) ─── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* ─── Section rhythm ─── */
+  --section-y-desktop: 64px;
+  --section-y-tablet: 48px;
+  --section-y-phone: 32px;
+
+  /* ─── Radius (Crisp Archival Instrument) ─── */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 9999px;
+
+  /* ─── Surface elevation ─── */
+  --elev-flat: none;
+  --elev-ring: 0 0 0 1px var(--border);
+  --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+  --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+  /* ─── Focus ─── */
+  --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+  /* ─── Motion (Restrained Color-Response Physics) ─── */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ─── Layout ─── */
+  --container-max: 1280px;
+  --container-gutter-desktop: 32px;
+  --container-gutter-tablet: 24px;
+  --container-gutter-phone: 16px;
+}

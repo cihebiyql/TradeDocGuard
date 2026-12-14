@@ -1,0 +1,3059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TradeDocGuard — Deterministic 30-Rule Pre-Shipment Document Check</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* ===== 从 tokens.css 粘贴 ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--fg);
+      overflow-x: hidden;
+    }
+
+    .tdg-container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin-left: auto;
+      margin-right: auto;
+      padding-left: var(--container-gutter-phone);
+      padding-right: var(--container-gutter-phone);
+    }
+    @media (min-width: 768px) {
+      .tdg-container {
+        padding-left: var(--container-gutter-tablet);
+        padding-right: var(--container-gutter-tablet);
+      }
+    }
+    @media (min-width: 1024px) {
+      .tdg-container {
+        padding-left: var(--container-gutter-desktop);
+        padding-right: var(--container-gutter-desktop);
+      }
+    }
+
+    .tdg-section {
+      padding-top: var(--section-y-phone);
+      padding-bottom: var(--section-y-phone);
+      scroll-margin-top: 72px;
+    }
+    @media (min-width: 768px) {
+      .tdg-section {
+        padding-top: var(--section-y-tablet);
+        padding-bottom: var(--section-y-tablet);
+      }
+    }
+    @media (min-width: 1024px) {
+      .tdg-section {
+        padding-top: var(--section-y-desktop);
+        padding-bottom: var(--section-y-desktop);
+      }
+    }
+
+    /* Typography helpers */
+    .tdg-mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .tdg-caps {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .tdg-hero-title {
+      font-family: var(--font-display);
+      font-size: 30px;
+      line-height: 1.16;
+      letter-spacing: var(--tracking-display);
+      font-weight: 700;
+      color: var(--fg);
+    }
+    @media (min-width: 768px) {
+      .tdg-hero-title {
+        font-size: 38px;
+      }
+    }
+    @media (min-width: 1280px) {
+      .tdg-hero-title {
+        font-size: var(--text-4xl);
+      }
+    }
+    .tdg-section-title {
+      font-family: var(--font-display);
+      font-size: var(--text-2xl);
+      line-height: var(--leading-tight);
+      letter-spacing: -0.015em;
+      font-weight: 700;
+      color: var(--fg);
+    }
+    @media (min-width: 768px) {
+      .tdg-section-title {
+        font-size: var(--text-3xl);
+      }
+    }
+
+    /* ===== DESIGN.md §6 Core Component CSS ===== */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn-lg {
+      height: 44px;
+      padding: 0 var(--space-5);
+      font-weight: 600;
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-ghost {
+      background: transparent;
+      color: var(--fg-2);
+      border-color: transparent;
+    }
+    .tdg-btn-ghost:hover:not(:disabled) {
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+
+    /* 2. 不符点审计卡片（色彩响应型 + 左侧语义色标） */
+    .tdg-finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      text-align: left;
+      width: 100%;
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-finding-card:hover {
+      border-color: var(--accent);
+      border-left-color: var(--danger);
+      background: color-mix(in oklab, var(--accent), var(--surface) 97%);
+    }
+    .tdg-finding-card[aria-pressed="true"] {
+      border-color: var(--fg);
+      border-left-color: var(--danger);
+      background: color-mix(in oklab, var(--danger), var(--surface) 97%);
+    }
+    .tdg-finding-card:active {
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+    }
+    .tdg-finding-card:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-finding-card[data-severity="warn"] {
+      border-left-color: var(--warn);
+    }
+    .tdg-finding-card[data-severity="pass"] {
+      border-left-color: var(--success);
+    }
+
+    /* 3. 表单输入框 */
+    .tdg-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-textarea {
+      width: 100%;
+      min-height: 78px;
+      padding: var(--space-2) var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      resize: vertical;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-input:hover:not(:disabled),
+    .tdg-textarea:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible,
+    .tdg-textarea:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input[aria-invalid="true"],
+    .tdg-textarea[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+    .tdg-input:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    /* 4. 语义状态与规则等宽徽章 */
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+    .tdg-badge-neutral {
+      color: var(--fg);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .tdg-badge-ink {
+      color: var(--surface);
+      background: var(--fg);
+      border: 1px solid var(--fg);
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+
+    /* 5. 设计签名组件：字符级 Diff 胶囊 & 原文朱砂红定位框 */
+    .tdg-diff-del {
+      font-family: var(--font-mono);
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 88%);
+      text-decoration: line-through;
+      padding: 1px var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-diff-ins {
+      font-family: var(--font-mono);
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 88%);
+      padding: 1px var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-evidence-box {
+      border: 2px solid var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-radius: var(--radius-sm);
+      transition: box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-evidence-box:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger), transparent 80%);
+    }
+
+    /* ===== DESIGN.md §7 Motion CSS ===== */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes tdgEvidencePulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger), transparent 55%); }
+      100% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--danger), transparent 100%); }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-evidence-box[data-active="true"] {
+      animation: tdgEvidencePulse var(--motion-base) var(--ease-standard) 1;
+    }
+    .tdg-drawer-panel {
+      transition: opacity var(--motion-base) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-evidence-box[data-active="true"],
+      .tdg-btn,
+      .tdg-finding-card,
+      .tdg-drawer-panel,
+      .tdg-card,
+      .tdg-tab,
+      .tdg-nav-link {
+        animation: none;
+        transition: none;
+      }
+      html { scroll-behavior: auto; }
+    }
+
+    /* ===== Archival Surface & Structural Helpers ===== */
+    .tdg-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in oklab, var(--bg), transparent 6%);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .tdg-nav-link {
+      font-size: var(--text-base);
+      font-weight: 500;
+      color: var(--fg-2);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-sm);
+      transition: color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-nav-link:hover {
+      color: var(--fg);
+      background: var(--surface-warm);
+    }
+    .tdg-nav-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-card-raised {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-card-warm {
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    /* Segmented Controls (Neutral Precision Track) */
+    .tdg-segmented {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      gap: 2px;
+    }
+    .tdg-seg-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-seg-btn:hover {
+      color: var(--fg);
+    }
+    .tdg-seg-btn[aria-pressed="true"] {
+      color: var(--fg);
+      background: var(--surface);
+      border-color: var(--border);
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-seg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Filter Tabs */
+    .tdg-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--fg-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-tab:hover {
+      border-color: var(--fg-2);
+      color: var(--fg);
+      background: var(--surface-warm);
+    }
+    .tdg-tab[aria-selected="true"] {
+      background: var(--fg);
+      color: var(--surface);
+      border-color: var(--fg);
+    }
+    .tdg-tab[aria-selected="true"] .tdg-tab-count {
+      background: color-mix(in oklab, var(--surface), transparent 82%);
+      color: var(--surface);
+    }
+    .tdg-tab:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-tab-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-warm);
+      color: var(--muted);
+    }
+
+    /* Billing Region Switcher */
+    .tdg-region-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--fg-2);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-region-tab:hover {
+      color: var(--fg);
+    }
+    .tdg-region-tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-region-tab:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Specimen Calibration Ruler & Paper Facsimile */
+    .tdg-ruler-x {
+      background-image: repeating-linear-gradient(
+        to right,
+        var(--border) 0px,
+        var(--border) 1px,
+        transparent 1px,
+        transparent 16px
+      );
+      height: 18px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--surface-warm);
+    }
+    .tdg-paper-sheet {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--elev-raised);
+    }
+
+    /* Section divider hairline */
+    .tdg-divider {
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* Quick Preset Chip */
+    .tdg-chip {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--fg-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-chip:hover {
+      border-color: var(--fg);
+      color: var(--fg);
+    }
+    .tdg-chip[aria-pressed="true"] {
+      background: var(--fg);
+      color: var(--surface);
+      border-color: var(--fg);
+    }
+    .tdg-chip:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Rule Table Row Hover */
+    .tdg-rule-row {
+      border-bottom: 1px solid var(--border-soft);
+      transition: background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-rule-row:last-child {
+      border-bottom: none;
+    }
+    .tdg-rule-row:hover {
+      background: color-mix(in oklab, var(--surface-warm), transparent 45%);
+    }
+
+    /* Radio Card inside Modal */
+    .tdg-radio-card {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-radio-card:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+    }
+    .tdg-radio-card[data-checked="true"] {
+      border-color: var(--fg);
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 45%);
+    }
+
+    /* Modal Backdrop */
+    .tdg-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: color-mix(in oklab, var(--fg), transparent 52%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+    }
+    .tdg-modal-backdrop.hidden,
+    #pricingUsdGrid.hidden,
+    #pricingCnyGrid.hidden,
+    #invoiceForm.hidden,
+    #invoiceReceipt.hidden {
+      display: none !important;
+    }
+    .tdg-modal-panel {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+    }
+    .tdg-modal-panel-wide {
+      max-width: 720px;
+    }
+
+    /* Pricing Featured Plan Card */
+    .tdg-plan-featured {
+      border: 1.5px solid var(--fg);
+      box-shadow: var(--elev-raised);
+    }
+
+    /* Color text helpers strictly via tokens */
+    .text-fg { color: var(--fg); }
+    .text-fg-2 { color: var(--fg-2); }
+    .text-muted { color: var(--muted); }
+    .text-danger { color: var(--danger); }
+    .text-warn { color: var(--warn); }
+    .text-success { color: var(--success); }
+    .text-accent { color: var(--accent); }
+    .bg-surface { background-color: var(--surface); }
+    .bg-warm { background-color: var(--surface-warm); }
+    .bg-canvas { background-color: var(--bg); }
+    .border-hair { border-color: var(--border); }
+    .border-soft { border-color: var(--border-soft); }
+  </style>
+</head>
+<body id="top">
+
+  <!-- =====================================================================
+       SECTION 1: STICKY GLOBAL TOP NAVIGATION
+       ===================================================================== -->
+  <header class="tdg-header" role="banner">
+    <div class="tdg-container flex items-center justify-between h-[60px] gap-3">
+      <!-- Brand Identity -->
+      <a href="#top" class="flex items-center gap-2.5 focus-visible:outline-none rounded" aria-label="TradeDocGuard Home">
+        <span class="w-8 h-8 rounded-[6px] border border-hair bg-surface flex items-center justify-center shrink-0" style="box-shadow: var(--elev-raised);">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="15" height="15" rx="2" stroke="var(--fg)" stroke-width="1.5"/>
+            <line x1="5.5" y1="6.5" x2="11.5" y2="6.5" stroke="var(--fg)" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="5.5" y1="10" x2="14.5" y2="10" stroke="var(--muted)" stroke-width="1.2" stroke-linecap="round"/>
+            <rect x="8.5" y="12" width="6.5" height="3.2" rx="0.8" stroke="var(--danger)" stroke-width="1.4"/>
+          </svg>
+        </span>
+        <span class="font-bold text-[15px] tracking-[-0.015em] text-fg">TradeDocGuard</span>
+      </a>
+
+      <!-- Desktop Anchor Nav -->
+      <nav class="hidden lg:flex items-center gap-1" aria-label="Primary sections">
+        <a href="#why-deterministic" class="tdg-nav-link" data-i18n="nav.why">Why Deterministic</a>
+        <a href="#rules" class="tdg-nav-link" data-i18n="nav.rules">30 Rules</a>
+        <a href="#roi" class="tdg-nav-link" data-i18n="nav.roi">ROI</a>
+        <a href="#pricing" class="tdg-nav-link" data-i18n="nav.pricing">Pricing</a>
+      </nav>
+
+      <!-- Right Utility & Auth Controls -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <!-- Language Toggle (Decoupled from Billing Currency) -->
+        <div class="tdg-segmented" role="group" aria-label="Interface Language">
+          <button type="button" class="tdg-seg-btn" id="langBtnEn" aria-pressed="true" onclick="setLanguage('en')">EN</button>
+          <button type="button" class="tdg-seg-btn" id="langBtnZh" aria-pressed="false" onclick="setLanguage('zh-CN')">中文</button>
+        </div>
+
+        <!-- Workspace Quick Link (Desktop) -->
+        <a href="阶段1_审单工作流_审单任务列表.html" class="hidden xl:inline-flex tdg-btn tdg-btn-ghost px-2.5 text-[13px]" data-i18n="nav.workspace">
+          <i class="ph ph-folders text-[15px]" aria-hidden="true"></i>
+          <span>Go to Workspace</span>
+        </a>
+
+        <!-- Sign In (Desktop) -->
+        <a href="阶段1_账号门禁_登录与注册.html?mode=login" class="hidden md:inline-flex tdg-btn tdg-btn-secondary text-[13px]" data-i18n="nav.signin">Sign In</a>
+
+        <!-- Start Free Trial (Desktop Primary Accent #1) -->
+        <a href="阶段1_账号门禁_登录与注册.html?mode=register" class="hidden sm:inline-flex tdg-btn tdg-btn-primary text-[13px]" data-i18n="nav.startFree">Start Free Trial</a>
+
+        <!-- Mobile Menu Button -->
+        <button type="button" id="mobileMenuBtn" class="lg:hidden tdg-btn tdg-btn-secondary w-9 px-0" aria-label="Toggle Menu" aria-expanded="false" aria-controls="mobileDrawer">
+          <i class="ph ph-list text-[18px]" id="mobileMenuIcon" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobileDrawer" class="hidden lg:hidden border-t border-hair bg-surface">
+      <div class="tdg-container py-4 flex flex-col gap-2">
+        <a href="#why-deterministic" class="tdg-nav-link py-2" data-i18n="nav.why" onclick="closeMobileMenu()">Why Deterministic</a>
+        <a href="#rules" class="tdg-nav-link py-2" data-i18n="nav.rules" onclick="closeMobileMenu()">30 Rules</a>
+        <a href="#roi" class="tdg-nav-link py-2" data-i18n="nav.roi" onclick="closeMobileMenu()">ROI</a>
+        <a href="#pricing" class="tdg-nav-link py-2" data-i18n="nav.pricing" onclick="closeMobileMenu()">Pricing</a>
+        <a href="#security" class="tdg-nav-link py-2" data-i18n="nav.security" onclick="closeMobileMenu()">Security &amp; Legal</a>
+        <div class="pt-3 mt-1 border-t border-soft flex flex-col gap-2">
+          <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-btn tdg-btn-secondary w-full" data-i18n="nav.workspacePlain">Go to Workspace</a>
+          <div class="grid grid-cols-2 gap-2">
+            <a href="阶段1_账号门禁_登录与注册.html?mode=login" class="tdg-btn tdg-btn-secondary w-full" data-i18n="nav.signin">Sign In</a>
+            <a href="阶段1_账号门禁_登录与注册.html?mode=register" class="tdg-btn tdg-btn-primary w-full" data-i18n="nav.startFree">Start Free Trial</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================================================================
+         SECTION 2: HERO — DUAL-COLUMN BENTO & DESIGN SIGNATURE SPECIMEN
+         =================================================================== -->
+    <section class="pt-8 pb-12 lg:pt-12 lg:pb-16">
+      <div class="tdg-container">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+          <!-- Left Column: Sharp Value Proposition + CTAs + Security Bar -->
+          <div class="lg:col-span-5 flex flex-col gap-5 pt-1">
+            <div class="inline-flex items-center gap-2 self-start px-2.5 py-1 rounded-[4px] border border-hair bg-surface">
+              <span class="w-2 h-2 rounded-full" style="background-color: var(--danger);"></span>
+              <span class="tdg-mono tdg-caps text-fg" data-i18n="hero.eyebrow">30 DETERMINISTIC RULES · CI / PL / DRAFT B/L</span>
+            </div>
+
+            <h1 class="tdg-hero-title" data-i18n="hero.title">
+              Catch Fatal Trade Doc Discrepancies Before Loading.
+            </h1>
+
+            <p class="text-[15px] sm:text-[16px] text-fg-2 leading-[1.6]" data-i18n="hero.subtitle">
+              Drop your Commercial Invoice, Packing List, and Draft B/L (PDF or Excel). Pure-code decimal checks pinpoint arithmetic errors, weight inversions, carton gaps, and consignee typos to exact source coordinates in under 3 minutes.
+            </p>
+
+            <!-- Primary & Secondary CTAs -->
+            <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 pt-1">
+              <a id="heroDemoCta" href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-btn tdg-btn-primary tdg-btn-lg justify-center" onclick="handleDemoLaunch(event, this)">
+                <i class="ph ph-play-circle text-[18px]" aria-hidden="true"></i>
+                <span data-i18n="hero.primaryCta">Run Sample Trap Shipment (3s)</span>
+              </a>
+              <a href="阶段1_账号门禁_登录与注册.html?mode=register" class="tdg-btn tdg-btn-secondary tdg-btn-lg justify-center">
+                <i class="ph ph-upload-simple text-[17px]" aria-hidden="true"></i>
+                <span data-i18n="hero.secondaryCta">Upload Your Real Docs (2 Free Audits)</span>
+              </a>
+            </div>
+
+            <!-- Inline Security & Boundary Assurance Bar -->
+            <div class="tdg-card-warm p-4 mt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
+                <div class="flex items-start gap-2">
+                  <i class="ph ph-shield-check text-[17px] text-fg shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <div>
+                    <div class="font-semibold text-fg" data-i18n="hero.sec1Title">7-Day Original Deletion &amp; Field Wipe</div>
+                    <div class="text-muted text-[12px]" data-i18n="hero.sec1Desc">Configurable 24h–60d or instant 1-click erasure.</div>
+                  </div>
+                </div>
+                <div class="flex items-start gap-2">
+                  <i class="ph ph-calculator text-[17px] text-fg shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <div>
+                    <div class="font-semibold text-fg" data-i18n="hero.sec2Title">Zero LLM Arithmetic</div>
+                    <div class="text-muted text-[12px]" data-i18n="hero.sec2Desc">Pure Decimal code &amp; UCP 600 practical tolerances.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-3 pt-2.5 border-t border-hair flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted">
+                <span class="flex items-center gap-1.5">
+                  <i class="ph ph-lock-simple text-[14px]" aria-hidden="true"></i>
+                  <span data-i18n="hero.guestBoundary">Guest mode runs sanitized synthetic files only—no anonymous upload.</span>
+                </span>
+                <a href="#security" class="underline font-medium text-fg hover:text-accent" data-i18n="hero.legalLink">Legal Scope</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Interactive TradeDocGuard Design Signature Specimen -->
+          <div class="lg:col-span-7">
+            <div class="tdg-card-raised overflow-hidden">
+              <!-- Instrument Top Chrome -->
+              <div class="bg-warm px-4 py-2.5 border-b border-hair flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="tdg-mono text-[12px] font-semibold text-fg truncate" data-i18n="spec.packId">SHIPMENT #DEMO-2026-002</span>
+                  <span class="hidden sm:inline-block text-muted">·</span>
+                  <span class="hidden sm:inline-flex items-center gap-1.5 tdg-mono text-[11px] text-muted">
+                    <span>CI.pdf</span>
+                    <span>/</span>
+                    <span>PL.xlsx</span>
+                    <span>/</span>
+                    <span>Draft_BL.pdf</span>
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="tdg-badge tdg-badge-danger">
+                    <i class="ph-fill ph-warning-octagon text-[12px]" aria-hidden="true"></i>
+                    <span data-i18n="spec.p0Count">4 P0 CRITICAL</span>
+                  </span>
+                  <span class="tdg-badge tdg-badge-success">
+                    <i class="ph-fill ph-check-circle text-[12px]" aria-hidden="true"></i>
+                    <span data-i18n="spec.passCount">26 PASS</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Dual-Pane Signature Miniature (Left Findings + Right Source Paper Frame) -->
+              <div class="grid grid-cols-1 md:grid-cols-12">
+                <!-- Left Sub-pane: Findings with Rule Capsules & Char Diff -->
+                <div class="md:col-span-6 p-3.5 border-b md:border-b-0 md:border-r border-hair bg-canvas flex flex-col gap-2.5">
+                  <div class="flex items-center justify-between px-0.5">
+                    <span class="tdg-caps" data-i18n="spec.findingsHeader">PRE-SEEDED TRAP FINDINGS</span>
+                    <span class="tdg-mono text-[11px] text-muted" data-i18n="spec.clickHint">Click to inspect frame</span>
+                  </div>
+
+                  <!-- Trap 1: R24 (Default Active — Signature Pvt Ltd vs Private Limited Diff) -->
+                  <button type="button" class="tdg-finding-card" data-trap="R24" aria-pressed="true" onclick="selectTrap('R24')">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <span class="flex items-center gap-1.5">
+                        <span class="tdg-badge tdg-badge-danger">R24</span>
+                        <span class="tdg-mono text-[11px] font-semibold text-danger" data-i18n="badge.p0">P0 CRITICAL</span>
+                      </span>
+                      <span class="tdg-mono text-[11px] text-muted">Draft_BL · P1</span>
+                    </div>
+                    <div class="text-[13px] font-semibold text-fg mb-1.5" data-i18n="spec.r24Title">Consignee Suffix Drift (CI vs Draft B/L)</div>
+                    <div class="text-[12px] leading-[1.5] text-fg-2 bg-warm px-2 py-1.5 rounded-[4px] border border-soft tdg-mono">
+                      Apex Industrial <span class="tdg-diff-del">Pvt Ltd</span> <span class="text-muted">→</span> <span class="tdg-diff-ins">Private Limited</span>
+                    </div>
+                  </button>
+
+                  <!-- Trap 2: R01 -->
+                  <button type="button" class="tdg-finding-card" data-trap="R01" aria-pressed="false" onclick="selectTrap('R01')">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <span class="flex items-center gap-1.5">
+                        <span class="tdg-badge tdg-badge-danger">R01</span>
+                        <span class="tdg-mono text-[11px] font-semibold text-danger" data-i18n="badge.p0">P0 CRITICAL</span>
+                      </span>
+                      <span class="tdg-mono text-[11px] text-muted">CI.pdf · Row 2</span>
+                    </div>
+                    <div class="text-[13px] font-semibold text-fg mb-1" data-i18n="spec.r01Title">CI Line 2 Unit Price × Qty Mismatch</div>
+                    <div class="text-[12px] text-fg-2 tdg-mono">
+                      250 × $42.00 = <span class="tdg-diff-ins">$10,500.00</span> <span class="text-muted">vs</span> <span class="tdg-diff-del">$10,550.00</span>
+                    </div>
+                  </button>
+
+                  <!-- Trap 3: R14 & R09 Compact Pair -->
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button" class="tdg-finding-card p-2.5" data-trap="R14" aria-pressed="false" onclick="selectTrap('R14')">
+                      <div class="flex items-center justify-between gap-1 mb-1">
+                        <span class="tdg-badge tdg-badge-danger"><i class="ph-fill ph-warning-octagon text-[10px]" aria-hidden="true"></i>R14</span>
+                        <span class="tdg-mono text-[10px] font-semibold text-danger">P0</span>
+                      </div>
+                      <div class="text-[12px] font-semibold text-fg truncate" data-i18n="spec.r14Short">Carton Count Gap</div>
+                      <div class="text-[11px] tdg-mono text-muted mt-0.5">120 vs <span class="text-danger font-semibold">122 CTNS</span></div>
+                    </button>
+
+                    <button type="button" class="tdg-finding-card p-2.5" data-trap="R09" aria-pressed="false" onclick="selectTrap('R09')">
+                      <div class="flex items-center justify-between gap-1 mb-1">
+                        <span class="tdg-badge tdg-badge-danger"><i class="ph-fill ph-warning-octagon text-[10px]" aria-hidden="true"></i>R09</span>
+                        <span class="tdg-mono text-[10px] font-semibold text-danger">P0</span>
+                      </div>
+                      <div class="text-[12px] font-semibold text-fg truncate" data-i18n="spec.r09Short">N.W. &gt; G.W.</div>
+                      <div class="text-[11px] tdg-mono text-muted mt-0.5"><span class="text-danger font-semibold">420.5</span> &gt; 410.0 kg</div>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Right Sub-pane: Archival Document Evidence Facsimile with Vermilion Coordinate Box -->
+                <div class="md:col-span-6 bg-warm flex flex-col justify-between">
+                  <!-- Caliper Coordinate Ruler -->
+                  <div class="tdg-ruler-x px-3 flex items-center justify-between tdg-mono text-[10px] text-muted select-none">
+                    <span id="specimenFileLabel">DRAFT_BL_202604.PDF · PAGE 1 / 1</span>
+                    <span id="specimenCoordLabel">X:42 Y:118 mm</span>
+                  </div>
+
+                  <!-- Document Paper Sheet -->
+                  <div class="p-3.5 flex-1 flex items-center">
+                    <div id="specimenPaper" class="tdg-paper-sheet w-full p-3.5 text-[11px] leading-[1.45] text-fg">
+                      <!-- Rendered dynamically by JS for R24 / R01 / R14 / R09 -->
+                    </div>
+                  </div>
+
+                  <!-- Bottom Action Footer -->
+                  <div class="px-3.5 py-2.5 border-t border-hair bg-surface flex items-center justify-between gap-2 text-[12px]">
+                    <span class="text-muted truncate" data-i18n="spec.sanitizedNote">100% synthetic sanitized demo data</span>
+                    <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="inline-flex items-center gap-1 font-semibold text-fg hover:text-accent shrink-0" data-i18n="spec.openFull">
+                      <span>Open Full Workbench</span>
+                      <i class="ph ph-arrow-right text-[13px]" aria-hidden="true"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 3: WHY DETERMINISTIC (4-CARD BENTO CONTRAST)
+         =================================================================== -->
+    <section id="why-deterministic" class="tdg-section tdg-divider">
+      <div class="tdg-container">
+        <div class="max-w-2xl mb-8">
+          <div class="tdg-caps mb-2" data-i18n="why.eyebrow">ARCHITECTURE DISCIPLINE</div>
+          <h2 class="tdg-section-title mb-3" data-i18n="why.title">Why Trade Compliance Cannot Rely on General-Purpose LLM Prompts</h2>
+          <p class="text-fg-2 text-[15px]" data-i18n="why.subtitle">
+            Chat models guess totals and cite nothing. TradeDocGuard separates document extraction from deterministic code rules so every flag traces back to a verifiable coordinate.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <article class="tdg-card p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-9 h-9 rounded-[6px] bg-warm border border-hair flex items-center justify-center mb-3.5">
+                <i class="ph ph-math-operations text-[18px] text-fg" aria-hidden="true"></i>
+              </div>
+              <h3 class="text-[16px] font-semibold text-fg mb-2" data-i18n="why.c1Title">Pure Decimal Arithmetic</h3>
+              <p class="text-[13px] text-fg-2 leading-[1.6]" data-i18n="why.c1Desc">
+                All totals, line sums, weight conversions, and UCP 600 tolerances execute in deterministic Decimal code—eliminating LLM long-table summation drift.
+              </p>
+            </div>
+            <div class="pt-3 border-t border-soft tdg-mono text-[11px] text-muted" data-i18n="why.c1Meta">
+              TOLERANCE: ±0.02 LINE · ±0.50 KG
+            </div>
+          </article>
+
+          <article class="tdg-card p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-9 h-9 rounded-[6px] bg-warm border border-hair flex items-center justify-center mb-3.5">
+                <i class="ph ph-bounding-box text-[18px] text-danger" aria-hidden="true"></i>
+              </div>
+              <h3 class="text-[16px] font-semibold text-fg mb-2" data-i18n="why.c2Title">Vermilion Source Coordinates</h3>
+              <p class="text-[13px] text-fg-2 leading-[1.6]" data-i18n="why.c2Desc">
+                Click any discrepancy to snap directly to the exact PDF bounding box or Excel Sheet!Cell, clearly separating parser reads from source document typos.
+              </p>
+            </div>
+            <div class="pt-3 border-t border-soft tdg-mono text-[11px] text-muted" data-i18n="why.c2Meta">
+              PDF BBOX (X,Y) · XLSX SHEET!CELL
+            </div>
+          </article>
+
+          <article class="tdg-card p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-9 h-9 rounded-[6px] bg-warm border border-hair flex items-center justify-center mb-3.5">
+                <i class="ph ph-clipboard-text text-[18px] text-fg" aria-hidden="true"></i>
+              </div>
+              <h3 class="text-[16px] font-semibold text-fg mb-2" data-i18n="why.c3Title">Tri-State Correction Memos</h3>
+              <p class="text-[13px] text-fg-2 leading-[1.6]" data-i18n="why.c3Desc">
+                Copy structured EN, Chinese, or bilingual correction checklists for forwarders and factories in one click, and save verified consignees &amp; HS codes for next time.
+              </p>
+            </div>
+            <div class="pt-3 border-t border-soft tdg-mono text-[11px] text-muted" data-i18n="why.c3Meta">
+              EN / 中文 / BILINGUAL MEMO
+            </div>
+          </article>
+
+          <article class="tdg-card p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="w-9 h-9 rounded-[6px] bg-warm border border-hair flex items-center justify-center mb-3.5">
+                <i class="ph ph-eraser text-[18px] text-fg" aria-hidden="true"></i>
+              </div>
+              <h3 class="text-[16px] font-semibold text-fg mb-2" data-i18n="why.c4Title">Isolated Erasure Lifecycle</h3>
+              <p class="text-[13px] text-fg-2 leading-[1.6]" data-i18n="why.c4Desc">
+                Workspace-isolated storage with 7-day default original deletion, sensitive price/address field wipe, instant manual delete, and 180-day SHA-256 hash receipts.
+              </p>
+            </div>
+            <div class="pt-3 border-t border-soft tdg-mono text-[11px] text-muted" data-i18n="why.c4Meta">
+              7D AUTO-DELETE · SHA-256 RECEIPT
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 4: ROI & ERROR-COST COMPARISON BENTO
+         =================================================================== -->
+    <section id="roi" class="tdg-section tdg-divider">
+      <div class="tdg-container">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div class="max-w-2xl">
+            <div class="tdg-caps mb-2" data-i18n="roi.eyebrow">PAYBACK LEDGER</div>
+            <h2 class="tdg-section-title mb-2" data-i18n="roi.title">One Prevented B/L Amendment Pays for Months of Pre-Checks</h2>
+            <p class="text-fg-2 text-[15px]" data-i18n="roi.subtitle">
+              Compare routine export error charges against flat monthly protection. Numbers reflect documented freight forwarding and L/C banking fee ranges.
+            </p>
+          </div>
+          <div class="tdg-mono text-[12px] px-3 py-1.5 rounded-[6px] bg-warm border border-hair text-fg self-start md:self-auto" data-i18n="roi.benchmarkTag">
+            BENCHMARK: 1 ERROR VS $49/MO
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Left 7 Cols: Cost Ledger Bento -->
+          <div class="lg:col-span-7 tdg-card overflow-hidden flex flex-col justify-between">
+            <div>
+              <div class="px-5 py-3 bg-warm border-b border-hair flex items-center justify-between">
+                <span class="tdg-caps" data-i18n="roi.ledgerCol1">DOCUMENT DISCREPANCY EXPOSURE</span>
+                <span class="tdg-caps" data-i18n="roi.ledgerCol2">TYPICAL COST / TIME</span>
+              </div>
+
+              <div class="divide-y" style="border-color: var(--border-soft);">
+                <div class="px-5 py-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="font-semibold text-fg text-[14px]" data-i18n="roi.item1Title">B/L Amendment Fee</div>
+                    <div class="text-[12px] text-muted" data-i18n="roi.item1Desc">Carrier manifest correction after shipping instruction cut-off</div>
+                  </div>
+                  <div class="tdg-mono font-bold text-[16px] text-danger shrink-0">$100 – $300</div>
+                </div>
+
+                <div class="px-5 py-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="font-semibold text-fg text-[14px]" data-i18n="roi.item2Title">Destination Customs Hold &amp; Demurrage</div>
+                    <div class="text-[12px] text-muted" data-i18n="roi.item2Desc">Weight, carton, or consignee mismatch triggering port inspection</div>
+                  </div>
+                  <div class="tdg-mono font-bold text-[16px] text-danger shrink-0">$500 – $2,000+</div>
+                </div>
+
+                <div class="px-5 py-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="font-semibold text-fg text-[14px]" data-i18n="roi.item3Title">L/C Bank Discrepancy Deduction</div>
+                    <div class="text-[12px] text-muted" data-i18n="roi.item3Desc">Per presentation under UCP 600 document examination</div>
+                  </div>
+                  <div class="tdg-mono font-bold text-[16px] text-warn shrink-0">$50 – $300</div>
+                </div>
+
+                <div class="px-5 py-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="font-semibold text-fg text-[14px]" data-i18n="roi.item4Title">Manual Four-Window Cross-Check</div>
+                    <div class="text-[12px] text-muted" data-i18n="roi.item4Desc">Eye-scanning CI, PL, Draft B/L &amp; PO/L/C per shipment</div>
+                  </div>
+                  <div class="tdg-mono text-[14px] shrink-0 text-right">
+                    <span class="text-muted line-through">30–60 min</span>
+                    <span class="mx-1 text-muted">→</span>
+                    <span class="font-bold text-success">≤ 3 min</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Payback Highlight Bottom Strip -->
+            <div class="px-5 py-4 bg-warm border-t border-hair flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <i class="ph ph-scales text-[18px] text-fg shrink-0 mt-0.5" aria-hidden="true"></i>
+                <p class="text-[13px] font-medium text-fg" data-i18n="roi.conclusion">
+                  Intercepting just 1 B/L amendment or port hold per quarter covers 3–12 months of subscription.
+                </p>
+              </div>
+              <div class="tdg-mono text-[13px] font-bold text-fg px-2.5 py-1 rounded-[4px] bg-surface border border-hair shrink-0" id="roiCompareBadge">
+                vs $49 / mo
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 5 Cols: Interactive Monthly Payback Estimator -->
+          <div class="lg:col-span-5 tdg-card p-5 flex flex-col justify-between gap-5">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="tdg-caps" data-i18n="roi.calcTitle">MONTHLY WORKLOAD ESTIMATOR</span>
+                <i class="ph ph-sliders-horizontal text-[16px] text-muted" aria-hidden="true"></i>
+              </div>
+
+              <label for="shipmentInput" class="block text-[13px] font-medium text-fg mb-2" data-i18n="roi.inputLabel">
+                Monthly Shipments (1 – 1,000)
+              </label>
+
+              <div class="flex items-center gap-2">
+                <input id="shipmentInput" type="number" min="1" max="1000" value="20" class="tdg-input tdg-mono font-semibold text-[16px]" aria-describedby="shipmentError" oninput="updateRoiCalculator()" onblur="clampRoiInput()">
+                <div class="flex items-center gap-1.5 shrink-0" role="group" aria-label="Quick volume presets">
+                  <button type="button" class="tdg-chip" data-preset="10" aria-pressed="false" onclick="setRoiPreset(10)">10</button>
+                  <button type="button" class="tdg-chip" data-preset="40" aria-pressed="false" onclick="setRoiPreset(40)">40</button>
+                  <button type="button" class="tdg-chip" data-preset="150" aria-pressed="false" onclick="setRoiPreset(150)">150</button>
+                </div>
+              </div>
+              <p id="shipmentError" class="text-[12px] text-danger mt-1.5 min-h-[18px]" role="alert"></p>
+
+              <!-- Real-time Computed Ledger -->
+              <div class="mt-3 space-y-2.5">
+                <div class="p-3.5 rounded-[6px] bg-canvas border border-hair flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[12px] text-muted" data-i18n="roi.outHoursLabel">Est. Manual Review Time Saved / mo</div>
+                    <div class="text-[11px] text-muted mt-0.5" data-i18n="roi.outHoursSub">Conservative 30 min saved per shipment</div>
+                  </div>
+                  <div class="tdg-mono text-[22px] font-bold text-fg" id="roiHoursOut">10.0 hrs</div>
+                </div>
+
+                <div class="p-3.5 rounded-[6px] bg-canvas border border-hair flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[12px] text-muted" data-i18n="roi.outPlanLabel">Matched Plan (Active Billing Region)</div>
+                    <div class="text-[11px] text-muted mt-0.5" id="roiPlanQuotaOut">Up to 40 shipments · 2 seats</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-semibold text-fg text-[14px]" id="roiPlanNameOut">Exporter</div>
+                    <div class="tdg-mono text-[14px] font-bold text-fg" id="roiPlanPriceOut">$49/mo</div>
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-[6px] bg-warm border border-hair flex items-center justify-between gap-3">
+                  <div class="text-[12px] text-fg-2" data-i18n="roi.outRiskLabel">Single Demurrage Incident Covered</div>
+                  <div class="tdg-mono text-[14px] font-bold text-success" id="roiCoverMonths">10 – 40 mo</div>
+                </div>
+              </div>
+            </div>
+
+            <a href="#pricing" class="tdg-btn tdg-btn-secondary w-full" data-i18n="roi.viewPlansCta">
+              <span>Inspect Full Plan Details</span>
+              <i class="ph ph-arrow-down text-[15px]" aria-hidden="true"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 5: 30 DETERMINISTIC PRE-SHIPMENT RULES MATRIX
+         =================================================================== -->
+    <section id="rules" class="tdg-section tdg-divider">
+      <div class="tdg-container">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+          <div class="max-w-2xl">
+            <div class="tdg-caps mb-2" data-i18n="rules.eyebrow">OPEN SPECIFICATION · R01 – R30</div>
+            <h2 class="tdg-section-title mb-2" data-i18n="rules.title">All 30 Deterministic Pre-Shipment Rules, Disclosed</h2>
+            <p class="text-fg-2 text-[15px]" data-i18n="rules.subtitle">
+              No opaque AI scores. Inspect every decimal rule, tolerance threshold, and prerequisite below. Missing optional documents automatically mark <span class="tdg-mono text-fg font-medium">SKIPPED</span> with zero false alarms.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="tdg-badge tdg-badge-danger"><i class="ph-fill ph-warning-octagon text-[11px]" aria-hidden="true"></i> <span data-i18n="rules.legendP0">23 P0 CRITICAL</span></span>
+            <span class="tdg-badge tdg-badge-warn"><i class="ph-fill ph-warning text-[11px]" aria-hidden="true"></i> <span data-i18n="rules.legendP1">7 P1 WARNING</span></span>
+          </div>
+        </div>
+
+        <!-- 6 Interactive Filter Tabs (All + 5 Exact Rule Groups) -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-4" role="tablist" aria-label="Rule Categories">
+          <button type="button" role="tab" class="tdg-tab" data-group="all" aria-selected="true" onclick="filterRules('all')">
+            <span data-i18n="rules.tabAll">All Rules</span>
+            <span class="tdg-tab-count">30</span>
+          </button>
+          <button type="button" role="tab" class="tdg-tab" data-group="math" aria-selected="false" onclick="filterRules('math')">
+            <span data-i18n="rules.tabMath">Arithmetic R01–08</span>
+            <span class="tdg-tab-count">8</span>
+          </button>
+          <button type="button" role="tab" class="tdg-tab" data-group="physical" aria-selected="false" onclick="filterRules('physical')">
+            <span data-i18n="rules.tabPhysical">Physical R09–13</span>
+            <span class="tdg-tab-count">5</span>
+          </button>
+          <button type="button" role="tab" class="tdg-tab" data-group="cross_doc" aria-selected="false" onclick="filterRules('cross_doc')">
+            <span data-i18n="rules.tabCross">Cross-Doc R14–22</span>
+            <span class="tdg-tab-count">9</span>
+          </button>
+          <button type="button" role="tab" class="tdg-tab" data-group="entity_diff" aria-selected="false" onclick="filterRules('entity_diff')">
+            <span data-i18n="rules.tabEntity">Strict Entity Diff R23–26</span>
+            <span class="tdg-tab-count">4</span>
+          </button>
+          <button type="button" role="tab" class="tdg-tab" data-group="date_logic" aria-selected="false" onclick="filterRules('date_logic')">
+            <span data-i18n="rules.tabDate">Dates &amp; UCP 600 R27–30</span>
+            <span class="tdg-tab-count">4</span>
+          </button>
+        </div>
+
+        <!-- Rules Matrix Container -->
+        <div class="tdg-card overflow-hidden">
+          <!-- Table Header (Desktop) -->
+          <div class="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-warm border-b border-hair items-center">
+            <div class="md:col-span-1 tdg-caps" data-i18n="rules.colId">ID</div>
+            <div class="md:col-span-3 tdg-caps" data-i18n="rules.colName">RULE</div>
+            <div class="md:col-span-2 tdg-caps" data-i18n="rules.colSev">SEVERITY</div>
+            <div class="md:col-span-4 tdg-caps" data-i18n="rules.colLogic">DETERMINISTIC LOGIC &amp; TOLERANCE</div>
+            <div class="md:col-span-2 tdg-caps" data-i18n="rules.colScope">PREREQUISITE</div>
+          </div>
+
+          <!-- Dynamic 30 Rules List -->
+          <div id="rulesList" role="tabpanel" aria-live="polite"></div>
+
+          <!-- Mobile Expand/Collapse Bar (Visible only on small screens when All is active) -->
+          <div id="mobileRulesToggleWrap" class="hidden md:hidden p-3 bg-warm border-t border-hair text-center">
+            <button type="button" id="mobileRulesToggleBtn" class="tdg-btn tdg-btn-secondary w-full" onclick="toggleMobileRulesExpand()">
+              Show All 30 Rules
+            </button>
+          </div>
+        </div>
+
+        <!-- UCP 600 Practical Calibration & Anti-Noise Note -->
+        <div class="mt-4 tdg-card-warm p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <i class="ph ph-compass-tool text-[20px] text-warn shrink-0 mt-0.5" aria-hidden="true"></i>
+            <div class="text-[13px] text-fg-2 leading-[1.6]" data-i18n="rules.ucpNote">
+              <strong class="text-fg">UCP 600 Practical Calibration:</strong> <span class="tdg-mono text-fg font-semibold">R27</span> (Invoice Date after On-Board Date) is intentionally graded <span class="tdg-mono text-warn font-semibold">P1 WARNING (Waivable)</span> rather than P0 to prevent false rejections; <span class="tdg-mono text-fg font-semibold">R19</span> permits generic goods descriptions on Draft B/L; more than 5 hits on the same rule auto-collapse with a column-mapping calibration prompt.
+            </div>
+          </div>
+          <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-btn tdg-btn-secondary shrink-0 text-[13px]" data-i18n="rules.tryDemoCta">
+            <span>Test Rules on Trap Demo</span>
+            <i class="ph ph-arrow-right text-[14px]" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 6: TRANSPARENT DUAL-REGION PRICING (DECOUPLED FROM UI LANG)
+         =================================================================== -->
+    <section id="pricing" class="tdg-section tdg-divider">
+      <div class="tdg-container">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
+          <div class="max-w-2xl">
+            <div class="tdg-caps mb-2" data-i18n="pricing.eyebrow">TRANSPARENT METERING · TWO BILLING REGIONS</div>
+            <h2 class="tdg-section-title mb-2" data-i18n="pricing.title">Flat Monthly Plans, Separated by Billing Region</h2>
+            <p class="text-fg-2 text-[15px]" data-i18n="pricing.subtitle">
+              Start with unlimited sanitized demo runs, then sign up for 2 free real shipment audits—no credit card required.
+            </p>
+          </div>
+
+          <!-- Independent Billing Region Switcher -->
+          <div class="flex flex-col items-start lg:items-end gap-1.5">
+            <div class="tdg-segmented p-1" role="tablist" aria-label="Billing Region">
+              <button type="button" role="tab" id="regionBtnUsd" class="tdg-region-tab" aria-selected="true" onclick="setBillingRegion('usd')">
+                <i class="ph ph-globe text-[15px]" aria-hidden="true"></i>
+                <span data-i18n="pricing.regionUsd">International · USD (MoR)</span>
+              </button>
+              <button type="button" role="tab" id="regionBtnCny" class="tdg-region-tab" aria-selected="false" onclick="setBillingRegion('cny')">
+                <i class="ph ph-receipt text-[15px]" aria-hidden="true"></i>
+                <span data-i18n="pricing.regionCny">Mainland China · CNY (对公开票)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Explicit Language / Currency Decoupling Banner -->
+        <div class="mb-6 px-4 py-3 rounded-[6px] bg-surface border border-hair flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px]">
+          <div class="flex items-start sm:items-center gap-2 text-fg-2">
+            <i class="ph ph-info text-[16px] text-fg shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i>
+            <span data-i18n="pricing.decoupleNotice">
+              Billing currency is tied to your billing region and invoicing method. Switching top EN / 中文 UI language does not change pricing currency.
+            </span>
+          </div>
+          <span class="tdg-mono text-[11px] font-semibold text-fg bg-warm px-2 py-1 rounded-[4px] border border-hair shrink-0 self-start sm:self-auto" id="activeRegionPill">
+            ACTIVE: USD · PADDLE / LEMON SQUEEZY
+          </span>
+        </div>
+
+        <!-- Free Trial & Boss-Pay Forward Banner -->
+        <div class="mb-6 tdg-card-warm px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <span class="tdg-badge tdg-badge-ink mt-0.5" data-i18n="pricing.freeTag">FREE TRIAL</span>
+            <div class="text-[13px] text-fg-2">
+              <strong class="text-fg" data-i18n="pricing.freeTitle">2 Free Real Shipment Audits on Sign-Up</strong>
+              <span data-i18n="pricing.freeDesc"> — Up to 4 files / 30 pages / 20MB per file. Includes a Post-Audit Risk-Saved Summary Card and a one-click “Forward to Manager for Payment” approval link.</span>
+            </div>
+          </div>
+          <a href="阶段1_账号门禁_登录与注册.html?mode=register" class="tdg-btn tdg-btn-secondary shrink-0 text-[13px]" data-i18n="pricing.claimFreeBtn">
+            Claim 2 Free Audits
+          </a>
+        </div>
+
+        <!-- USD PLANS (3 Tiers) -->
+        <div id="pricingUsdGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <!-- Exporter $49 -->
+          <div class="tdg-card p-6 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-[18px] font-bold text-fg" data-i18n="plan.exporterName">Exporter</h3>
+                <span class="tdg-badge tdg-badge-neutral">USD · MoR</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span class="tdg-mono text-[32px] font-bold text-fg leading-none">$49</span>
+                <span class="text-[13px] text-muted" data-i18n="pricing.perMonth">/ month</span>
+              </div>
+              <p class="text-[13px] text-muted mb-5" data-i18n="plan.exporterDesc">For small export teams &amp; solo merchandisers shipping weekly.</p>
+
+              <ul class="space-y-2.5 text-[13px] text-fg-2 border-t border-soft pt-4">
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">40</strong> <span data-i18n="plan.shipmentsMo">shipments / month</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">2</strong> <span data-i18n="plan.seats">team seats included</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.l1l2_30">Unlimited L1 digital PDF/Excel + 30 L2 OCR pages/mo</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.all30">All 30 rules, red-box trace &amp; tri-state memos</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.lightFooter">Correction memos with light brand footer</span>
+                </li>
+              </ul>
+            </div>
+
+            <a href="阶段1_账号门禁_登录与注册.html?mode=register&region=usd&plan=exporter" class="tdg-btn tdg-btn-secondary w-full" data-i18n="plan.chooseExporter">
+              Start 2 Free Audits · Exporter
+            </a>
+          </div>
+
+          <!-- Forwarder $149 (Recommended — Primary Accent #2 in Pricing Viewport) -->
+          <div class="tdg-card tdg-plan-featured p-6 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-[18px] font-bold text-fg" data-i18n="plan.forwarderName">Forwarder</h3>
+                <span class="tdg-badge tdg-badge-ink" data-i18n="pricing.recommended">RECOMMENDED</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span class="tdg-mono text-[32px] font-bold text-fg leading-none">$149</span>
+                <span class="text-[13px] text-muted" data-i18n="pricing.perMonth">/ month</span>
+              </div>
+              <p class="text-[13px] text-muted mb-5" data-i18n="plan.forwarderDesc">For freight forwarders &amp; customs brokers auditing multi-client sets.</p>
+
+              <ul class="space-y-2.5 text-[13px] text-fg-2 border-t border-soft pt-4">
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">200</strong> <span data-i18n="plan.shipmentsMo">shipments / month</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">5</strong> <span data-i18n="plan.seatsExtra">seats (+$15/extra seat/mo)</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.l1l2_150">Unlimited L1 digital PDF/Excel + 150 L2 OCR pages/mo</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <strong class="text-fg" data-i18n="plan.whiteLabel">White-label correction memos (no footer)</strong>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.masterFlywheel">Shared Consignee &amp; HS Code master data library</span>
+                </li>
+              </ul>
+            </div>
+
+            <a href="阶段1_账号门禁_登录与注册.html?mode=register&region=usd&plan=forwarder" class="tdg-btn tdg-btn-primary w-full" data-i18n="plan.chooseForwarder">
+              Start 2 Free Audits · Forwarder
+            </a>
+          </div>
+
+          <!-- Enterprise $399 -->
+          <div class="tdg-card p-6 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-[18px] font-bold text-fg" data-i18n="plan.enterpriseName">Enterprise</h3>
+                <span class="tdg-badge tdg-badge-neutral">HIGH VOLUME</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span class="tdg-mono text-[32px] font-bold text-fg leading-none">$399</span>
+                <span class="text-[13px] text-muted" data-i18n="pricing.perMonth">/ month</span>
+              </div>
+              <p class="text-[13px] text-muted mb-5" data-i18n="plan.enterpriseDesc">For high-volume trade desks requiring dedicated layout mapping.</p>
+
+              <ul class="space-y-2.5 text-[13px] text-fg-2 border-t border-soft pt-4">
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">600</strong> <span data-i18n="plan.shipmentsMo">shipments / month</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">20</strong> <span data-i18n="plan.seats">team seats included</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.l1l2_500">Unlimited L1 digital PDF/Excel + 500 L2 OCR pages/mo</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <strong class="text-fg" data-i18n="plan.whiteLabel">White-label correction memos (no footer)</strong>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.dedicatedMapping">Priority supplier template mapping response</span>
+                </li>
+              </ul>
+            </div>
+
+            <a href="阶段1_账号门禁_登录与注册.html?mode=register&region=usd&plan=enterprise" class="tdg-btn tdg-btn-secondary w-full" data-i18n="plan.chooseEnterprise">
+              Start 2 Free Audits · Enterprise
+            </a>
+          </div>
+        </div>
+
+        <!-- CNY PLANS (2 Tiers — Mainland China Corporate Billing) -->
+        <div id="pricingCnyGrid" class="hidden grid grid-cols-1 md:grid-cols-2 gap-5 max-w-4xl mx-auto">
+          <!-- 外贸版 ¥299 -->
+          <div class="tdg-card p-6 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-[18px] font-bold text-fg" data-i18n="plan.cnExporterName">China Exporter (外贸版)</h3>
+                <span class="tdg-badge tdg-badge-neutral">CNY · 对公/专票</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span class="tdg-mono text-[32px] font-bold text-fg leading-none">¥299</span>
+                <span class="text-[13px] text-muted" data-i18n="pricing.perMonthCn">/ 月</span>
+              </div>
+              <p class="text-[13px] text-muted mb-5" data-i18n="plan.cnExporterDesc">For Mainland China export factories &amp; trading teams needing VAT invoicing.</p>
+
+              <ul class="space-y-2.5 text-[13px] text-fg-2 border-t border-soft pt-4">
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">40</strong> <span data-i18n="plan.shipmentsMo">shipments / month</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">2</strong> <span data-i18n="plan.seats">team seats included</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.l1l2_30">Unlimited L1 digital PDF/Excel + 30 L2 OCR pages/mo</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.all30">All 30 rules, red-box trace &amp; tri-state memos</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.cnInvoice">Corporate bank transfer, WeChat/Alipay &amp; VAT invoice</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <a href="阶段1_账号门禁_登录与注册.html?mode=register&region=cny&plan=cn_exporter" class="tdg-btn tdg-btn-secondary w-full" data-i18n="plan.cnFreeTrial">
+                Start 2 Free Audits
+              </a>
+              <button type="button" class="tdg-btn tdg-btn-ghost w-full border border-hair" onclick="openInvoiceModal('cn_exporter')" data-i18n="plan.bookInvoice">
+                <i class="ph ph-buildings text-[15px]" aria-hidden="true"></i>
+                <span>Book Corporate VAT Invoice</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 货代版 ¥899 (Recommended) -->
+          <div class="tdg-card tdg-plan-featured p-6 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-[18px] font-bold text-fg" data-i18n="plan.cnForwarderName">China Forwarder (货代版)</h3>
+                <span class="tdg-badge tdg-badge-ink" data-i18n="pricing.recommended">RECOMMENDED</span>
+              </div>
+              <div class="flex items-baseline gap-1 mb-2">
+                <span class="tdg-mono text-[32px] font-bold text-fg leading-none">¥899</span>
+                <span class="text-[13px] text-muted" data-i18n="pricing.perMonthCn">/ 月</span>
+              </div>
+              <p class="text-[13px] text-muted mb-5" data-i18n="plan.cnForwarderDesc">For domestic freight forwarders &amp; customs agencies with multi-desk teams.</p>
+
+              <ul class="space-y-2.5 text-[13px] text-fg-2 border-t border-soft pt-4">
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">200</strong> <span data-i18n="plan.shipmentsMo">shipments / month</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span><strong class="tdg-mono text-fg">5</strong> <span data-i18n="plan.seats">team seats included</span></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.l1l2_150">Unlimited L1 digital PDF/Excel + 150 L2 OCR pages/mo</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <strong class="text-fg" data-i18n="plan.whiteLabel">White-label correction memos (no footer)</strong>
+                </li>
+                <li class="flex items-start gap-2">
+                  <i class="ph ph-check text-[16px] text-success shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-i18n="plan.cnSpecialVat">Corporate bank transfer &amp; Special VAT Invoice (增值税专票)</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <a href="阶段1_账号门禁_登录与注册.html?mode=register&region=cny&plan=cn_forwarder" class="tdg-btn tdg-btn-primary w-full" data-i18n="plan.cnFreeTrial">
+                Start 2 Free Audits
+              </a>
+              <button type="button" class="tdg-btn tdg-btn-secondary w-full" onclick="openInvoiceModal('cn_forwarder')" data-i18n="plan.bookInvoice">
+                <i class="ph ph-buildings text-[15px]" aria-hidden="true"></i>
+                <span>Book Corporate VAT Invoice</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Transparent "1 Shipment" Metering Strip -->
+        <div class="mt-6 tdg-card p-5">
+          <div class="tdg-caps mb-3" data-i18n="metering.title">HOW “1 SHIPMENT” QUOTA IS METERED</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-[13px]">
+            <div>
+              <div class="font-semibold text-fg mb-1" data-i18n="metering.m1Title">Locked Initial Document Set</div>
+              <p class="text-muted leading-[1.55]" data-i18n="metering.m1Desc">1 shipment covers up to 4 files (CI, PL, Draft B/L, PO or L/C), ≤30 total pages, ≤20MB per file.</p>
+            </div>
+            <div>
+              <div class="font-semibold text-fg mb-1" data-i18n="metering.m2Title">Free Same-Shipment Re-Runs</div>
+              <p class="text-muted leading-[1.55]" data-i18n="metering.m2Desc">Calibrating column mapping or adjusting extracted fields and re-running all 30 rules never deducts extra quota.</p>
+            </div>
+            <div>
+              <div class="font-semibold text-fg mb-1" data-i18n="metering.m3Title">Rejected Files Cost Zero</div>
+              <p class="text-muted leading-[1.55]" data-i18n="metering.m3Desc">Password-locked, corrupted, or oversized files blocked during pre-flight inspection are never charged.</p>
+            </div>
+            <div>
+              <div class="font-semibold text-fg mb-1" data-i18n="metering.m4Title">80% Alert + 10% Grace Buffer</div>
+              <p class="text-muted leading-[1.55]" data-i18n="metering.m4Desc">Proactive usage alert at 80% plus a 10% overage buffer so vessel cut-off deadlines are never interrupted.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 7: DATA ERASURE LIFECYCLE & LEGAL DISCLAIMER
+         =================================================================== -->
+    <section id="security" class="tdg-section tdg-divider">
+      <div class="tdg-container">
+        <div class="max-w-2xl mb-7">
+          <div class="tdg-caps mb-2" data-i18n="sec.eyebrow">DATA CUSTODY &amp; COMPLIANCE GUARDRAIL</div>
+          <h2 class="tdg-section-title mb-2" data-i18n="sec.title">Built for Sensitive Pricing &amp; Clear Legal Boundaries</h2>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Data Lifecycle & Erasure Card -->
+          <div class="lg:col-span-6 tdg-card p-6 flex flex-col justify-between gap-5">
+            <div>
+              <div class="flex items-center gap-2 mb-3">
+                <i class="ph ph-shield-check text-[20px] text-success" aria-hidden="true"></i>
+                <h3 class="text-[17px] font-bold text-fg" data-i18n="sec.privacyTitle">Original Deletion &amp; Sensitive Field Wipe</h3>
+              </div>
+              <p class="text-[13px] text-fg-2 leading-[1.6] mb-5" data-i18n="sec.privacyIntro">
+                Commercial invoices contain supplier margins, unit prices, and buyer lists. Every workspace enforces automated retention expiry and immediate operator control.
+              </p>
+
+              <ol class="space-y-3 text-[13px]">
+                <li class="flex items-start gap-3">
+                  <span class="tdg-mono text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-warm border border-hair text-fg shrink-0 mt-0.5">01</span>
+                  <div>
+                    <div class="font-semibold text-fg" data-i18n="sec.step1Title">Default 7-Day Original Deletion (Configurable 24h / 7d / 30d / 60d)</div>
+                    <div class="text-muted" data-i18n="sec.step1Desc">Uploaded PDF and Excel originals are automatically deleted on schedule along with extracted unit prices, amounts, and buyer addresses.</div>
+                  </div>
+                </li>
+                <li class="flex items-start gap-3">
+                  <span class="tdg-mono text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-warm border border-hair text-fg shrink-0 mt-0.5">02</span>
+                  <div>
+                    <div class="font-semibold text-fg" data-i18n="sec.step2Title">Instant One-Click Wipe Inside Workbench</div>
+                    <div class="text-muted" data-i18n="sec.step2Desc">Operators can delete source originals immediately after exporting the correction memo—zero waiting period.</div>
+                  </div>
+                </li>
+                <li class="flex items-start gap-3">
+                  <span class="tdg-mono text-[11px] font-bold px-2 py-0.5 rounded-[4px] bg-warm border border-hair text-fg shrink-0 mt-0.5">03</span>
+                  <div>
+                    <div class="font-semibold text-fg" data-i18n="sec.step3Title">180-Day Redacted SHA-256 Audit Receipt</div>
+                    <div class="text-muted" data-i18n="sec.step3Desc">After erasure, only redacted rule pass/fail logs and file SHA-256 hashes remain for internal compliance traceability.</div>
+                  </div>
+                </li>
+              </ol>
+            </div>
+          </div>
+
+          <!-- Legal Disclaimer Card -->
+          <div class="lg:col-span-6 tdg-card p-6 flex flex-col justify-between gap-5" style="border-left: 3px solid var(--fg-2);">
+            <div>
+              <div class="flex items-center gap-2 mb-3">
+                <i class="ph ph-gavel text-[20px] text-fg" aria-hidden="true"></i>
+                <h3 class="text-[17px] font-bold text-fg" data-i18n="sec.legalTitle">Pre-Shipment Verification Guardrail — Legal Notice</h3>
+              </div>
+
+              <div class="p-4 rounded-[6px] bg-warm border border-hair text-[13px] text-fg leading-[1.65] mb-4" data-i18n="sec.legalQuote">
+                TradeDocGuard is a deterministic pre-shipment verification assistant based on 30 published rules. It does not constitute legal advice, customs clearance guarantee, or a substitute for bank UCP 600 document examination. Exported reference documents carry a visible DRAFT watermark and require final human verification prior to presentation or shipment. Liability is capped at the last 1 month of paid subscription fees per Terms of Service.
+              </div>
+
+              <ul class="space-y-2 text-[13px] text-fg-2">
+                <li class="flex items-center gap-2">
+                  <i class="ph ph-check-square text-[15px] text-fg shrink-0" aria-hidden="true"></i>
+                  <span data-i18n="sec.b1">Auxiliary guardrail only—final sign-off remains with the operator</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <i class="ph ph-check-square text-[15px] text-fg shrink-0" aria-hidden="true"></i>
+                  <span data-i18n="sec.b2">Exported reference PDFs carry a permanent DRAFT watermark</span>
+                </li>
+                <li class="flex items-center gap-2">
+                  <i class="ph ph-check-square text-[15px] text-fg shrink-0" aria-hidden="true"></i>
+                  <span data-i18n="sec.b3">Maximum liability capped at prior 1 month paid subscription fee</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="pt-3 border-t border-soft flex flex-wrap items-center justify-between gap-3">
+              <button type="button" class="tdg-btn tdg-btn-secondary text-[13px]" onclick="openLegalModal('disclaimer')" data-i18n="sec.readTermsBtn">
+                <i class="ph ph-file-text text-[15px]" aria-hidden="true"></i>
+                <span>Read Full Legal &amp; Erasure Terms</span>
+              </button>
+              <span class="tdg-mono text-[11px] text-muted">UCP 600 · ISBP 745 ALIGNED</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         SECTION 8: CLOSING CTA BAR
+         =================================================================== -->
+    <section class="pb-12 lg:pb-16">
+      <div class="tdg-container">
+        <div class="tdg-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="max-w-xl">
+            <div class="tdg-caps mb-1.5" data-i18n="cta.eyebrow">ZERO-RISK VERIFICATION</div>
+            <h2 class="text-[22px] sm:text-[26px] font-bold tracking-[-0.015em] text-fg leading-[1.25] mb-2" data-i18n="cta.title">
+              Verify the 4 pre-seeded document traps in 3 seconds—no account required.
+            </h2>
+            <p class="text-[14px] text-fg-2" data-i18n="cta.desc">
+              Experience red-box coordinate tracing on sanitized synthetic CI, PL, and Draft B/L files before uploading your own shipment set.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 shrink-0">
+            <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-btn tdg-btn-primary tdg-btn-lg justify-center" onclick="handleDemoLaunch(event, this)">
+              <i class="ph ph-play-circle text-[18px]" aria-hidden="true"></i>
+              <span data-i18n="hero.primaryCta">Run Sample Trap Shipment (3s)</span>
+            </a>
+            <a href="阶段1_账号门禁_登录与注册.html?mode=register" class="tdg-btn tdg-btn-secondary tdg-btn-lg justify-center" data-i18n="hero.secondaryCta">
+              Upload Your Real Docs (2 Free Audits)
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       FOOTER WITH EXPLICIT LEGAL DISCLAIMER
+       ===================================================================== -->
+  <footer class="border-t border-hair bg-warm py-10" role="contentinfo">
+    <div class="tdg-container">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-hair">
+        <div class="md:col-span-5">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-7 h-7 rounded-[4px] border border-hair bg-surface flex items-center justify-center">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <rect x="2.5" y="2.5" width="15" height="15" rx="2" stroke="var(--fg)" stroke-width="1.6"/>
+                <line x1="5.5" y1="6.5" x2="11.5" y2="6.5" stroke="var(--fg)" stroke-width="1.5" stroke-linecap="round"/>
+                <rect x="8.5" y="12" width="6.5" height="3.2" rx="0.8" stroke="var(--danger)" stroke-width="1.5"/>
+              </svg>
+            </span>
+            <span class="font-bold text-[15px] text-fg">TradeDocGuard</span>
+            <span class="tdg-mono text-[11px] text-muted px-1.5 py-0.5 rounded-[4px] border border-hair bg-surface">MVP v1.0</span>
+          </div>
+          <p class="text-[12px] text-muted leading-[1.6] max-w-md" data-i18n="footer.disclaimer">
+            Auxiliary Pre-Shipment Verification Guardrail: TradeDocGuard checks documents strictly against 30 published deterministic rules. It is not legal counsel and does not replace official bank UCP 600 examination or customs compliance verification. Built-in demo files contain 100% synthetic sanitized data.
+          </p>
+        </div>
+
+        <div class="md:col-span-4 flex flex-col gap-2 text-[13px]">
+          <div class="tdg-caps mb-1" data-i18n="footer.colProduct">NAVIGATION</div>
+          <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="text-fg-2 hover:text-fg" data-i18n="footer.linkDemo">Sample Trap Shipment Demo</a>
+          <a href="阶段1_审单工作流_审单任务列表.html" class="text-fg-2 hover:text-fg" data-i18n="footer.linkWorkspace">Go to Workspace (Audit List)</a>
+          <a href="阶段1_账号门禁_登录与注册.html?mode=login" class="text-fg-2 hover:text-fg" data-i18n="footer.linkSignIn">Sign In / Start Free Trial</a>
+        </div>
+
+        <div class="md:col-span-3 flex flex-col gap-2 text-[13px]">
+          <div class="tdg-caps mb-1" data-i18n="footer.colCompliance">LEGAL &amp; CONTACT</div>
+          <button type="button" class="text-left text-fg-2 hover:text-fg cursor-pointer" onclick="openLegalModal('disclaimer')" data-i18n="footer.linkLegal">Full Legal Disclaimer</button>
+          <button type="button" class="text-left text-fg-2 hover:text-fg cursor-pointer" onclick="openLegalModal('privacy')" data-i18n="footer.linkPrivacy">Data Erasure &amp; Privacy Policy</button>
+          <button type="button" class="text-left text-fg-2 hover:text-fg cursor-pointer" onclick="openLegalModal('terms')" data-i18n="footer.linkTerms">Terms of Service Summary</button>
+          <button type="button" id="copyEmailBtn" class="inline-flex items-center gap-1.5 text-left tdg-mono text-[12px] text-fg hover:text-accent mt-1 cursor-pointer" onclick="copySupportEmail()">
+            <i class="ph ph-copy text-[14px]" aria-hidden="true"></i>
+            <span id="copyEmailLabel">compliance@tradedocguard.com</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px] text-muted">
+        <span>© 2026 TradeDocGuard. <span data-i18n="footer.rights">All rights reserved.</span></span>
+        <span class="tdg-mono" data-i18n="footer.langCurrencyNote">UI language &amp; billing currency are strictly decoupled.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       MODAL A: MAINLAND CHINA CORPORATE VAT INVOICE BOOKING
+       ===================================================================== -->
+  <div id="invoiceModal" class="tdg-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle">
+    <div class="tdg-modal-panel p-6">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-soft">
+        <div>
+          <div class="tdg-caps mb-1" data-i18n="invModal.eyebrow">MAINLAND CHINA · CNY BILLING</div>
+          <h3 id="invoiceModalTitle" class="text-[19px] font-bold text-fg" data-i18n="invModal.title">Corporate Bank Transfer &amp; VAT Invoice Booking</h3>
+          <p class="text-[12px] text-muted mt-1" data-i18n="invModal.subtitle">Our corporate onboarding specialist will contact you within 1 business day.</p>
+        </div>
+        <button type="button" class="tdg-btn tdg-btn-ghost w-8 h-8 px-0 shrink-0" aria-label="Close modal" onclick="closeInvoiceModal()">
+          <i class="ph ph-x text-[18px]" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <!-- Form State -->
+      <form id="invoiceForm" class="mt-4 space-y-4" novalidate onsubmit="submitInvoiceForm(event)">
+        <div>
+          <label for="invCompany" class="block text-[13px] font-medium text-fg mb-1.5">
+            <span data-i18n="invModal.companyLabel">Legal Company Name</span> <span class="text-danger">*</span>
+          </label>
+          <input id="invCompany" type="text" maxlength="100" class="tdg-input" placeholder="e.g., Ningbo Precision Valve Import &amp; Export Co., Ltd." onblur="validateInvoiceField('company')">
+          <p id="errCompany" class="text-[12px] text-danger mt-1 hidden" role="alert"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="invContact" class="block text-[13px] font-medium text-fg mb-1.5">
+              <span data-i18n="invModal.contactLabel">Contact Name</span> <span class="text-danger">*</span>
+            </label>
+            <input id="invContact" type="text" maxlength="40" class="tdg-input" placeholder="Your name" onblur="validateInvoiceField('contact')">
+            <p id="errContact" class="text-[12px] text-danger mt-1 hidden" role="alert"></p>
+          </div>
+          <div>
+            <label for="invChannel" class="block text-[13px] font-medium text-fg mb-1.5">
+              <span data-i18n="invModal.channelLabel">Work Email or 11-Digit Mobile</span> <span class="text-danger">*</span>
+            </label>
+            <input id="invChannel" type="text" maxlength="80" class="tdg-input" placeholder="name@company.com / 138xxxx" onblur="validateInvoiceField('channel')">
+            <p id="errChannel" class="text-[12px] text-danger mt-1 hidden" role="alert"></p>
+          </div>
+        </div>
+
+        <!-- Plan Selection -->
+        <div>
+          <span class="block text-[13px] font-medium text-fg mb-1.5">
+            <span data-i18n="invModal.planLabel">Target Plan Tier (CNY)</span> <span class="text-danger">*</span>
+          </span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="tdg-radio-card" id="radioPlanExporter" data-checked="true">
+              <input type="radio" name="target_plan" value="cn_exporter" checked class="mt-0.5" onchange="syncRadioCards()">
+              <div class="text-[13px]">
+                <div class="font-semibold text-fg" data-i18n="invModal.planExporter">外贸版 · ¥299/月</div>
+                <div class="text-[12px] text-muted" data-i18n="invModal.planExporterSub">40 票/月 · 2 席位</div>
+              </div>
+            </label>
+            <label class="tdg-radio-card" id="radioPlanForwarder" data-checked="false">
+              <input type="radio" name="target_plan" value="cn_forwarder" class="mt-0.5" onchange="syncRadioCards()">
+              <div class="text-[13px]">
+                <div class="font-semibold text-fg" data-i18n="invModal.planForwarder">货代版 · ¥899/月</div>
+                <div class="text-[12px] text-muted" data-i18n="invModal.planForwarderSub">200 票/月 · 5 席位 · 去标白牌</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Invoice Type Selection -->
+        <div>
+          <span class="block text-[13px] font-medium text-fg mb-1.5">
+            <span data-i18n="invModal.invoiceTypeLabel">VAT Invoice Type</span> <span class="text-danger">*</span>
+          </span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="tdg-radio-card" id="radioVatSpecial" data-checked="true">
+              <input type="radio" name="invoice_type" value="vat_special" checked class="mt-0.5" onchange="syncRadioCards()">
+              <div class="text-[13px] font-medium text-fg" data-i18n="invModal.vatSpecial">增值税专用发票 (Special VAT)</div>
+            </label>
+            <label class="tdg-radio-card" id="radioVatNormal" data-checked="false">
+              <input type="radio" name="invoice_type" value="vat_normal" class="mt-0.5" onchange="syncRadioCards()">
+              <div class="text-[13px] font-medium text-fg" data-i18n="invModal.vatNormal">增值税普通发票 (General VAT)</div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Remark -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="invRemark" class="text-[13px] font-medium text-fg" data-i18n="invModal.remarkLabel">Additional Notes (Optional)</label>
+            <span id="remarkCounter" class="tdg-mono text-[11px] text-muted">0 / 300</span>
+          </div>
+          <textarea id="invRemark" maxlength="300" class="tdg-textarea" placeholder="Expected monthly volume, extra seats, or quarterly/annual billing preference..." oninput="updateRemarkCount()"></textarea>
+        </div>
+
+        <div class="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 border-t border-soft">
+          <button type="button" class="tdg-btn tdg-btn-secondary" onclick="closeInvoiceModal()" data-i18n="invModal.cancel">Cancel</button>
+          <button type="submit" id="invSubmitBtn" class="tdg-btn tdg-btn-primary" data-i18n="invModal.submit">Submit Booking Request</button>
+        </div>
+      </form>
+
+      <!-- Receipt View (Shown after valid submission) -->
+      <div id="invoiceReceipt" class="hidden mt-5 space-y-4">
+        <div class="p-4 rounded-[6px] border border-hair bg-warm">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="tdg-badge tdg-badge-success">
+              <i class="ph-fill ph-check-circle text-[12px]" aria-hidden="true"></i>
+              <span data-i18n="invModal.receiptBadge">BOOKING RECEIVED</span>
+            </span>
+            <span id="receiptCode" class="tdg-mono text-[12px] font-semibold text-fg">TDG-CN-2026-8419</span>
+          </div>
+          <p class="text-[13px] text-fg-2 leading-[1.6]" data-i18n="invModal.receiptDesc">
+            Your corporate bank transfer and VAT invoice request has been logged. Our specialist will email contract and bank account details within 1 business day.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-[6px] border border-hair bg-surface text-[13px] space-y-2">
+          <div class="flex justify-between gap-2">
+            <span class="text-muted" data-i18n="invModal.sumCompany">Company</span>
+            <span id="sumCompanyVal" class="font-medium text-fg text-right"></span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-muted" data-i18n="invModal.sumPlan">Plan &amp; Invoice</span>
+            <span id="sumPlanVal" class="font-medium text-fg text-right"></span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-muted" data-i18n="invModal.sumContact">Contact</span>
+            <span id="sumContactVal" class="tdg-mono text-[12px] text-fg text-right"></span>
+          </div>
+        </div>
+
+        <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <a href="阶段1_账号门禁_登录与注册.html?mode=register&region=cny" class="tdg-btn tdg-btn-primary" data-i18n="invModal.tryNowCta">
+            Start 2 Free Real Audits Now
+          </a>
+          <button type="button" class="tdg-btn tdg-btn-secondary" onclick="closeInvoiceModal()" data-i18n="invModal.done">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL B: LEGAL DISCLAIMER, DATA ERASURE & TERMS READER
+       ===================================================================== -->
+  <div id="legalModal" class="tdg-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+    <div class="tdg-modal-panel tdg-modal-panel-wide p-6">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-soft">
+        <div>
+          <div class="tdg-caps mb-1" data-i18n="legalModal.eyebrow">COMPLIANCE DOCUMENTATION</div>
+          <h3 id="legalModalTitle" class="text-[19px] font-bold text-fg" data-i18n="legalModal.title">Legal Scope, Data Erasure &amp; Terms Summary</h3>
+        </div>
+        <button type="button" class="tdg-btn tdg-btn-ghost w-8 h-8 px-0 shrink-0" aria-label="Close modal" onclick="closeLegalModal()">
+          <i class="ph ph-x text-[18px]" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="flex items-center gap-2 overflow-x-auto py-3 border-b border-soft" role="tablist">
+        <button type="button" role="tab" class="tdg-tab h-8 text-[12px]" data-legal-tab="disclaimer" aria-selected="true" onclick="switchLegalTab('disclaimer')" data-i18n="legalModal.tabDisclaimer">Legal Disclaimer</button>
+        <button type="button" role="tab" class="tdg-tab h-8 text-[12px]" data-legal-tab="privacy" aria-selected="false" onclick="switchLegalTab('privacy')" data-i18n="legalModal.tabPrivacy">Data Erasure Policy</button>
+        <button type="button" role="tab" class="tdg-tab h-8 text-[12px]" data-legal-tab="terms" aria-selected="false" onclick="switchLegalTab('terms')" data-i18n="legalModal.tabTerms">Terms Summary</button>
+      </div>
+
+      <div id="legalModalBody" class="py-4 text-[13px] text-fg-2 leading-[1.7] space-y-3 max-h-[54vh] overflow-y-auto">
+        <!-- Populated dynamically in active language -->
+      </div>
+
+      <div class="pt-4 border-t border-soft flex justify-end">
+        <button type="button" class="tdg-btn tdg-btn-primary" onclick="closeLegalModal()" data-i18n="legalModal.closeBtn">I Understand &amp; Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       INTERACTIVE SCRIPT (BILINGUAL I18N, DECOUPLED BILLING, 30 RULES, SPECIMEN, MODALS)
+       ===================================================================== -->
+  <script>
+    // ─── State ───
+    const state = {
+      lang: 'en',
+      region: 'usd',
+      ruleGroup: 'all',
+      mobileRulesExpanded: false,
+      activeTrap: 'R24',
+      legalTab: 'disclaimer',
+      lastModalTrigger: null
+    };
+
+    // ─── Full 30 Deterministic Rules Source of Truth (R01–R30) ───
+    const RULES_DATA = [
+      { id: 'R01', group: 'math', severity: 'P0', enName: 'Commercial Invoice (CI) Line Amount', zhName: '商业发票（CI）行金额核验', enLogic: 'Unit Price × Qty vs Line Total difference ≤ 0.02 (Decimal precision).', zhLogic: '单价 × 数量与行总价差值 ≤ 0.02（十进制精度）。', enScope: 'CI with line price/qty/total', zhScope: 'CI 含单价/数量/行总价' },
+      { id: 'R02', group: 'math', severity: 'P0', enName: 'Commercial Invoice (CI) Grand Total', zhName: '商业发票（CI）总额加总核验', enLogic: 'Sum(Line Totals) + Charges − Discounts vs Stated Total difference ≤ 0.05.', zhLogic: '各行合计 + 附加费 − 折扣与声明总额差值 ≤ 0.05。', enScope: 'CI with line items & total', zhScope: 'CI 含行明细与总计' },
+      { id: 'R03', group: 'math', severity: 'P0', enName: 'Packing List (PL) Total Cartons Sum', zhName: '装箱单（PL）总箱数加总核验', enLogic: 'Sum of line-level carton counts equals declared total cartons exactly.', zhLogic: '逐行箱数之和与声明总箱数严格相等。', enScope: 'PL with carton details', zhScope: 'PL 含明细箱数与总计' },
+      { id: 'R04', group: 'math', severity: 'P0', enName: 'Packing List (PL) Total Gross Weight', zhName: '装箱单（PL）总毛重加总核验', enLogic: 'Sum of line gross weights vs declared total gross weight ≤ 0.10.', zhLogic: '逐行毛重之和与声明总毛重差值 ≤ 0.10（兼容舍入）。', enScope: 'PL with line gross weights', zhScope: 'PL 含逐行毛重' },
+      { id: 'R05', group: 'math', severity: 'P0', enName: 'Packing List (PL) Total Net Weight', zhName: '装箱单（PL）总净重加总核验', enLogic: 'Sum of line net weights vs declared total net weight ≤ 0.10.', zhLogic: '逐行净重之和与声明总净重差值 ≤ 0.10（兼容舍入）。', enScope: 'PL with line net weights', zhScope: 'PL 含逐行净重' },
+      { id: 'R06', group: 'math', severity: 'P1', enName: 'Packing List (PL) Total Volume (CBM)', zhName: '装箱单（PL）总体积（CBM）加总核验', enLogic: 'Sum of line volumes vs declared total volume ≤ 0.05 CBM.', zhLogic: '逐行体积之和与声明总体积差值 ≤ 0.05 CBM。', enScope: 'PL with line CBM values', zhScope: 'PL 含逐行 CBM' },
+      { id: 'R07', group: 'math', severity: 'P0', enName: 'CI vs PL Total Quantity Reconciliation', zhName: 'CI 数量与 PL 总数量核验', enLogic: 'Normalized total unit quantity on CI equals PL total quantity strictly.', zhLogic: '同计量单位归一化后 CI 与 PL 总数量严格相等。', enScope: 'CI & PL both with quantities', zhScope: 'CI 与 PL 均有明细数量' },
+      { id: 'R08', group: 'math', severity: 'P0', enName: 'CI Total Within L/C or PO Ceiling', zhName: 'CI 总额不超 L/C 或 PO 上限', enLogic: 'CI total ≤ L/C or PO ceiling (0% default; ±10% when L/C states ABOUT).', zhLogic: '总额不超过上限（默认 0% 容差，L/C 标 ABOUT 可开 ±10%）。', enScope: 'Active when L/C or PO uploaded', zhScope: '仅上传 L/C 或 PO 时激活' },
+
+      { id: 'R09', group: 'physical', severity: 'P0', enName: 'Line Net Weight ≤ Gross Weight', zhName: '逐行净重不大于毛重', enLogic: 'Every item line must satisfy 0 < Net Weight ≤ Gross Weight.', zhLogic: '每行均须满足净重 ≤ 毛重且均大于 0。', enScope: 'PL or CI with line N.W./G.W.', zhScope: 'PL 或 CI 含行毛净重' },
+      { id: 'R10', group: 'physical', severity: 'P0', enName: 'Total Net Weight ≤ Total Gross Weight', zhName: '总净重不大于总毛重', enLogic: 'Document total net weight ≤ total gross weight across CI, PL, and Draft B/L.', zhLogic: '单内总净重 ≤ 总毛重（适用 CI / PL / Draft B/L）。', enScope: 'Any doc with total N.W./G.W.', zhScope: '任一单据含总毛净重' },
+      { id: 'R11', group: 'physical', severity: 'P0', enName: 'Positive Non-Zero Trade Figures', zhName: '正数与非零字段校验', enLogic: 'Qty, unit price, cartons, weights, and CBM cannot be negative or unexpected zero.', zhLogic: '数量、单价、箱数、毛净重与 CBM 不得为负或异常 0 值（非赠品行）。', enScope: 'All extracted numeric rows', zhScope: '全部已抽取数值行' },
+      { id: 'R12', group: 'physical', severity: 'P0', enName: 'ISO 4217 Currency Code Validity', zhName: 'ISO 4217 币种代码合法性', enLogic: 'Currency must match valid ISO 4217 codes (USD/EUR/CNY etc.) and stay unique per doc.', zhLogic: '须为有效 ISO 币种代码（USD/EUR/CNY 等）且单内唯一。', enScope: 'CI / L/C', zhScope: 'CI / L/C' },
+      { id: 'R13', group: 'physical', severity: 'P1', enName: 'Incoterms 2020 & HS Code Format', zhName: 'Incoterms 2020 与 HS 编码格式', enLogic: 'Trade term belongs to 11 official Incoterms 2020 rules; stripped HS code is 6–10 digits.', zhLogic: '贸易术语属 Incoterms 2020 11 项；HS 去点后为 6–10 位纯数字。', enScope: 'Active when fields present', zhScope: '存在对应字段时激活' },
+
+      { id: 'R14', group: 'cross_doc', severity: 'P0', enName: 'Cross-Doc Total Cartons / Packages', zhName: '跨单总箱数 / 件数一致', enLogic: 'CI, PL, and Draft B/L package counts match (distinguishes CTNS vs PALLETS units).', zhLogic: 'CI / PL / Draft B/L 总箱数一致（区分 CTNS/PALLETS 包装单位提示）。', enScope: '≥2 docs with package counts', zhScope: '至少 2 份单据含件数' },
+      { id: 'R15', group: 'cross_doc', severity: 'P0', enName: 'Cross-Doc Total Gross Weight', zhName: '跨单总毛重一致', enLogic: 'After kg/lbs normalization, pairwise total gross weight delta ≤ 0.50 kg.', zhLogic: '统一换算 kg/lbs 后两两总毛重差值 ≤ 0.50 kg。', enScope: '≥2 docs with gross weight', zhScope: '至少 2 份单据含总毛重' },
+      { id: 'R16', group: 'cross_doc', severity: 'P0', enName: 'Cross-Doc Total Net Weight', zhName: '跨单总净重一致', enLogic: 'Pairwise total net weight delta ≤ 0.50 kg (auto-skipped if B/L omits net weight).', zhLogic: '两两差值 ≤ 0.50 kg（提单未标净重自动跳过不误报）。', enScope: '≥2 docs with net weight', zhScope: '至少 2 份单据含总净重' },
+      { id: 'R17', group: 'cross_doc', severity: 'P1', enName: 'Cross-Doc Total Volume (CBM)', zhName: '跨单总体积（CBM）一致', enLogic: 'CI, PL, and Draft B/L total volume pairwise difference ≤ 0.05 CBM.', zhLogic: 'CI / PL / Draft B/L 总体积两两差值 ≤ 0.05 CBM。', enScope: '≥2 docs with CBM', zhScope: '至少 2 份单据含 CBM' },
+      { id: 'R18', group: 'cross_doc', severity: 'P0', enName: 'Port of Loading (POL) & Discharge (POD)', zhName: '起运港（POL）与目的港（POD）一致', enLogic: 'Normalized port/city names must match across all uploaded documents.', zhLogic: '归一化城市/港口名后各单港口一致，不同港口标红。', enScope: '≥2 docs with ports', zhScope: '至少 2 份单据含港口' },
+      { id: 'R19', group: 'cross_doc', severity: 'P1', enName: 'Goods Description (UCP 600 Practice)', zhName: '货描与品名一致性（UCP 600 实务版）', enLogic: 'CI & PL align line-by-line; B/L allows general description checked for keyword conflict only.', zhLogic: 'CI 与 PL 逐行对应；提单允许统称，仅核关键词不矛盾不误报。', enScope: 'CI + PL (+ optional B/L)', zhScope: 'CI + PL（及可选 B/L）' },
+      { id: 'R20', group: 'cross_doc', severity: 'P0', enName: 'Incoterms & Freight Term Consistency', zhName: '贸易术语与运费条款自洽', enLogic: 'Terms match across docs; flags FOB/EXW/FCA with PREPAID or CIF/CFR/CIP/DDP with COLLECT.', zhLogic: '各单术语一致；拦截 FOB/EXW/FCA 配 PREPAID 或 CIF/CFR/CIP/DDP 配 COLLECT。', enScope: '≥2 docs with terms/freight', zhScope: '至少 2 份单据含术语/运费' },
+      { id: 'R21', group: 'cross_doc', severity: 'P0', enName: 'Cross-Doc Currency Consistency', zhName: '币种跨单一致', enLogic: 'Commercial Invoice currency matches PO / L/C currency strictly.', zhLogic: 'CI 与 PO / L/C 币种严格一致。', enScope: 'Active when PO or L/C uploaded', zhScope: '上传 PO 或 L/C 时激活' },
+      { id: 'R22', group: 'cross_doc', severity: 'P1', enName: 'Shipping Marks & Cross-Reference Nos.', zhName: '麦头（Shipping Marks）与单号交叉引用', enLogic: 'Main shipping mark blocks align; PL and Draft B/L reference the exact CI number.', zhLogic: '各单麦头主体一致；PL / Draft B/L 引用发票号与 CI 编号一致。', enScope: 'Docs with marks or ref nos.', zhScope: '存在麦头或交叉编号' },
+
+      { id: 'R23', group: 'entity_diff', severity: 'P0', enName: 'Shipper Dual-Layer Character Diff', zhName: '发货人（Shipper）双层字符比对', enLogic: 'Strips 35-char B/L line-wrap noise while catching company name, suffix & street number edits.', zhLogic: '剥离提单 35 字符折行噪音，精准捕捉公司名/后缀/地址数字实质差异。', enScope: '≥2 docs with Shipper', zhScope: '至少 2 份单据含 Shipper' },
+      { id: 'R24', group: 'entity_diff', severity: 'P0', enName: 'Consignee Strict Character Diff', zhName: '收货人（Consignee）严格字符比对', enLogic: 'High-sensitivity diff catching Pvt Ltd vs Private Limited, postal code & door number drift.', zhLogic: '高敏捕捉 Pvt Ltd vs Private Limited、邮编与门牌号漂移并可对照主数据。', enScope: '≥2 docs with Consignee', zhScope: '至少 2 份单据含 Consignee' },
+      { id: 'R25', group: 'entity_diff', severity: 'P0', enName: 'Notify Party Strict Character Diff', zhName: '通知人（Notify Party）严格字符比对', enLogic: 'Verifies token parity across name, address & phone (normalizes SAME AS CONSIGNEE).', zhLogic: '名称、地址与联系方式词元一致（SAME AS CONSIGNEE 语义归一）。', enScope: '≥2 docs with Notify Party', zhScope: '至少 2 份单据含 Notify Party' },
+      { id: 'R26', group: 'entity_diff', severity: 'P0', enName: 'L/C Number & Reference Exact Parity', zhName: '信用证号（L/C No.）与单证编号一致', enLogic: 'Character-by-character check across all docs preventing 0/O and 1/I visual typos.', zhLogic: '全套单据引用 L/C 号逐字符一致（防 0/O、1/I 错打）。', enScope: 'L/C uploaded or L/C No. cited', zhScope: '上传 L/C 或含 L/C 号' },
+
+      { id: 'R27', group: 'date_logic', severity: 'P1-WAIVABLE', enName: 'Invoice Date vs On-Board Date Order', zhName: '发票日与装船日顺序提示', enLogic: 'If Invoice Date > On-Board Date, raises waivable P1 reminder to verify presentation period (UCP 600).', zhLogic: '若发票日晚于装船日标 P1 预警提醒复核交单期与效期（遵循 UCP 600 实务）。', enScope: 'CI & Draft B/L with dates', zhScope: 'CI 与 Draft B/L 含日期' },
+      { id: 'R28', group: 'date_logic', severity: 'P0', enName: 'On-Board Date ≤ L/C Latest Shipment', zhName: '装船日不晚于信用证最晚装运期', enLogic: 'On-Board Date ≤ L/C Latest Date of Shipment (late shipment causes direct bank refusal).', zhLogic: '装船日 ≤ L/C 最晚装运期（迟装直致银行拒付）。', enScope: 'Active when L/C uploaded', zhScope: '仅上传 L/C 时激活' },
+      { id: 'R29', group: 'date_logic', severity: 'P0', enName: 'Shipment & Presentation ≤ L/C Expiry', zhName: '装船日与交单期不超信用证效期', enLogic: 'On-Board ≤ Expiry and Presentation ≤ min(Expiry, On-Board + Presentation Period [default 21d]).', zhLogic: '装船日 ≤ 效期且交单日 ≤ min(效期, 装船日 + 交单期[默认 21 天])。', enScope: 'Active when L/C uploaded', zhScope: '仅上传 L/C 时激活' },
+      { id: 'R30', group: 'date_logic', severity: 'P1', enName: 'B/L Issue Date & Year Sanity Check', zhName: '提单签发日与跨年日期合理性', enLogic: 'B/L Issue Date ≥ On-Board Date (prevents ante-dated B/L); flags >30d future or wrong-year typos.', zhLogic: '提单签发日 ≥ 装船日（防预借）；拦截超未来 30 天或明显跨年错打年份。', enScope: 'Active when dates present', zhScope: '存在对应日期时激活' }
+    ];
+
+    // ─── I18N Dictionary (EN / 中文) ───
+    const I18N = {
+      en: {
+        'nav.why': 'Why Deterministic',
+        'nav.rules': '30 Rules',
+        'nav.roi': 'ROI',
+        'nav.pricing': 'Pricing',
+        'nav.security': 'Security & Legal',
+        'nav.workspace': 'Go to Workspace',
+        'nav.workspacePlain': 'Go to Workspace',
+        'nav.signin': 'Sign In',
+        'nav.startFree': 'Start Free Trial',
+        'hero.eyebrow': '30 DETERMINISTIC RULES · CI / PL / DRAFT B/L',
+        'hero.title': 'Catch Fatal Trade Doc Discrepancies Before Loading.',
+        'hero.subtitle': 'Drop your Commercial Invoice, Packing List, and Draft B/L (PDF or Excel). Pure-code decimal checks pinpoint arithmetic errors, weight inversions, carton gaps, and consignee typos to exact source coordinates in under 3 minutes.',
+        'hero.primaryCta': 'Run Sample Trap Shipment (3s)',
+        'hero.secondaryCta': 'Upload Your Real Docs (2 Free Audits)',
+        'hero.sec1Title': '7-Day Original Deletion & Field Wipe',
+        'hero.sec1Desc': 'Configurable 24h–60d or instant 1-click erasure.',
+        'hero.sec2Title': 'Zero LLM Arithmetic',
+        'hero.sec2Desc': 'Pure Decimal code & UCP 600 practical tolerances.',
+        'hero.guestBoundary': 'Guest mode runs sanitized synthetic files only—no anonymous upload.',
+        'hero.legalLink': 'Legal Scope',
+        'spec.packId': 'SHIPMENT #DEMO-2026-002',
+        'spec.p0Count': '4 P0 CRITICAL',
+        'spec.passCount': '26 PASS',
+        'spec.findingsHeader': 'PRE-SEEDED TRAP FINDINGS',
+        'spec.clickHint': 'Click to inspect frame',
+        'spec.r24Title': 'Consignee Suffix Drift (CI vs Draft B/L)',
+        'spec.r01Title': 'CI Line 2 Unit Price × Qty Mismatch',
+        'spec.r14Short': 'Carton Count Gap',
+        'spec.r09Short': 'N.W. > G.W.',
+        'spec.sanitizedNote': '100% synthetic sanitized demo data',
+        'spec.openFull': 'Open Full Workbench',
+        'badge.p0': 'P0 CRITICAL',
+        'badge.p1': 'P1 WARNING',
+        'badge.p1Waivable': 'P1 WARNING · WAIVABLE',
+        'why.eyebrow': 'ARCHITECTURE DISCIPLINE',
+        'why.title': 'Why Trade Compliance Cannot Rely on General-Purpose LLM Prompts',
+        'why.subtitle': 'Chat models guess totals and cite nothing. TradeDocGuard separates document extraction from deterministic code rules so every flag traces back to a verifiable coordinate.',
+        'why.c1Title': 'Pure Decimal Arithmetic',
+        'why.c1Desc': 'All totals, line sums, weight conversions, and UCP 600 tolerances execute in deterministic Decimal code—eliminating LLM long-table summation drift.',
+        'why.c1Meta': 'TOLERANCE: ±0.02 LINE · ±0.50 KG',
+        'why.c2Title': 'Vermilion Source Coordinates',
+        'why.c2Desc': 'Click any discrepancy to snap directly to the exact PDF bounding box or Excel Sheet!Cell, clearly separating parser reads from source document typos.',
+        'why.c2Meta': 'PDF BBOX (X,Y) · XLSX SHEET!CELL',
+        'why.c3Title': 'Tri-State Correction Memos',
+        'why.c3Desc': 'Copy structured EN, Chinese, or bilingual correction checklists for forwarders and factories in one click, and save verified consignees & HS codes for next time.',
+        'why.c3Meta': 'EN / 中文 / BILINGUAL MEMO',
+        'why.c4Title': 'Isolated Erasure Lifecycle',
+        'why.c4Desc': 'Workspace-isolated storage with 7-day default original deletion, sensitive price/address field wipe, instant manual delete, and 180-day SHA-256 hash receipts.',
+        'why.c4Meta': '7D AUTO-DELETE · SHA-256 RECEIPT',
+        'roi.eyebrow': 'PAYBACK LEDGER',
+        'roi.title': 'One Prevented B/L Amendment Pays for Months of Pre-Checks',
+        'roi.subtitle': 'Compare routine export error charges against flat monthly protection. Numbers reflect documented freight forwarding and L/C banking fee ranges.',
+        'roi.benchmarkTag': 'BENCHMARK: 1 ERROR VS $49/MO',
+        'roi.ledgerCol1': 'DOCUMENT DISCREPANCY EXPOSURE',
+        'roi.ledgerCol2': 'TYPICAL COST / TIME',
+        'roi.item1Title': 'B/L Amendment Fee',
+        'roi.item1Desc': 'Carrier manifest correction after shipping instruction cut-off',
+        'roi.item2Title': 'Destination Customs Hold & Demurrage',
+        'roi.item2Desc': 'Weight, carton, or consignee mismatch triggering port inspection',
+        'roi.item3Title': 'L/C Bank Discrepancy Deduction',
+        'roi.item3Desc': 'Per presentation under UCP 600 document examination',
+        'roi.item4Title': 'Manual Four-Window Cross-Check',
+        'roi.item4Desc': 'Eye-scanning CI, PL, Draft B/L & PO/L/C per shipment',
+        'roi.conclusion': 'Intercepting just 1 B/L amendment or port hold per quarter covers 3–12 months of subscription.',
+        'roi.calcTitle': 'MONTHLY WORKLOAD ESTIMATOR',
+        'roi.inputLabel': 'Monthly Shipments (1 – 1,000)',
+        'roi.outHoursLabel': 'Est. Manual Review Time Saved / mo',
+        'roi.outHoursSub': 'Conservative 30 min saved per shipment',
+        'roi.outPlanLabel': 'Matched Plan (Active Billing Region)',
+        'roi.outRiskLabel': 'Single Demurrage Incident Covered',
+        'roi.viewPlansCta': 'Inspect Full Plan Details',
+        'rules.eyebrow': 'OPEN SPECIFICATION · R01 – R30',
+        'rules.title': 'All 30 Deterministic Pre-Shipment Rules, Disclosed',
+        'rules.subtitle': 'No opaque AI scores. Inspect every decimal rule, tolerance threshold, and prerequisite below. Missing optional documents automatically mark <span class="tdg-mono text-fg font-semibold">SKIPPED</span> with zero false alarms.',
+        'rules.legendP0': '23 P0 CRITICAL',
+        'rules.legendP1': '7 P1 WARNING',
+        'rules.tabAll': 'All Rules',
+        'rules.tabMath': 'Arithmetic R01–08',
+        'rules.tabPhysical': 'Physical R09–13',
+        'rules.tabCross': 'Cross-Doc R14–22',
+        'rules.tabEntity': 'Strict Entity Diff R23–26',
+        'rules.tabDate': 'Dates & UCP 600 R27–30',
+        'rules.colId': 'ID',
+        'rules.colName': 'RULE',
+        'rules.colSev': 'SEVERITY',
+        'rules.colLogic': 'DETERMINISTIC LOGIC & TOLERANCE',
+        'rules.colScope': 'PREREQUISITE',
+        'rules.ucpNote': '<strong class="text-fg">UCP 600 Practical Calibration:</strong> <span class="tdg-mono text-fg font-semibold">R27</span> (Invoice Date after On-Board Date) is intentionally graded <span class="tdg-mono text-warn font-semibold">P1 WARNING (Waivable)</span> rather than P0 to prevent false rejections; <span class="tdg-mono text-fg font-semibold">R19</span> permits generic goods descriptions on Draft B/L; more than 5 hits on the same rule auto-collapse with a column-mapping calibration prompt.',
+        'rules.tryDemoCta': 'Test Rules on Trap Demo',
+        'pricing.eyebrow': 'TRANSPARENT METERING · TWO BILLING REGIONS',
+        'pricing.title': 'Flat Monthly Plans, Separated by Billing Region',
+        'pricing.subtitle': 'Start with unlimited sanitized demo runs, then sign up for 2 free real shipment audits—no credit card required.',
+        'pricing.regionUsd': 'International · USD (MoR)',
+        'pricing.regionCny': 'Mainland China · CNY (对公开票)',
+        'pricing.decoupleNotice': 'Billing currency is tied to your billing region and invoicing method. Switching top EN / 中文 UI language does not change pricing currency.',
+        'pricing.freeTag': 'FREE TRIAL',
+        'pricing.freeTitle': '2 Free Real Shipment Audits on Sign-Up',
+        'pricing.freeDesc': ' — Up to 4 files / 30 pages / 20MB per file. Includes a Post-Audit Risk-Saved Summary Card and a one-click “Forward to Manager for Payment” approval link.',
+        'pricing.claimFreeBtn': 'Claim 2 Free Audits',
+        'pricing.perMonth': '/ month',
+        'pricing.perMonthCn': '/ mo',
+        'pricing.recommended': 'RECOMMENDED',
+        'plan.exporterName': 'Exporter',
+        'plan.exporterDesc': 'For small export teams & solo merchandisers shipping weekly.',
+        'plan.forwarderName': 'Forwarder',
+        'plan.forwarderDesc': 'For freight forwarders & customs brokers auditing multi-client sets.',
+        'plan.enterpriseName': 'Enterprise',
+        'plan.enterpriseDesc': 'For high-volume trade desks requiring dedicated layout mapping.',
+        'plan.cnExporterName': 'China Exporter (外贸版)',
+        'plan.cnExporterDesc': 'For Mainland China export factories & trading teams needing VAT invoicing.',
+        'plan.cnForwarderName': 'China Forwarder (货代版)',
+        'plan.cnForwarderDesc': 'For domestic freight forwarders & customs agencies with multi-desk teams.',
+        'plan.shipmentsMo': 'shipments / month',
+        'plan.seats': 'team seats included',
+        'plan.seatsExtra': 'seats (+$15/extra seat/mo)',
+        'plan.l1l2_30': 'Unlimited L1 digital PDF/Excel + 30 L2 OCR pages/mo',
+        'plan.l1l2_150': 'Unlimited L1 digital PDF/Excel + 150 L2 OCR pages/mo',
+        'plan.l1l2_500': 'Unlimited L1 digital PDF/Excel + 500 L2 OCR pages/mo',
+        'plan.all30': 'All 30 rules, red-box trace & tri-state memos',
+        'plan.lightFooter': 'Correction memos with light brand footer',
+        'plan.whiteLabel': 'White-label correction memos (no footer)',
+        'plan.masterFlywheel': 'Shared Consignee & HS Code master data library',
+        'plan.dedicatedMapping': 'Priority supplier template mapping response',
+        'plan.cnInvoice': 'Corporate bank transfer, WeChat/Alipay & VAT invoice',
+        'plan.cnSpecialVat': 'Corporate bank transfer & Special VAT Invoice (增值税专票)',
+        'plan.chooseExporter': 'Start 2 Free Audits · Exporter',
+        'plan.chooseForwarder': 'Start 2 Free Audits · Forwarder',
+        'plan.chooseEnterprise': 'Start 2 Free Audits · Enterprise',
+        'plan.cnFreeTrial': 'Start 2 Free Audits',
+        'plan.bookInvoice': 'Book Corporate VAT Invoice',
+        'metering.title': 'HOW “1 SHIPMENT” QUOTA IS METERED',
+        'metering.m1Title': 'Locked Initial Document Set',
+        'metering.m1Desc': '1 shipment covers up to 4 files (CI, PL, Draft B/L, PO or L/C), ≤30 total pages, ≤20MB per file.',
+        'metering.m2Title': 'Free Same-Shipment Re-Runs',
+        'metering.m2Desc': 'Calibrating column mapping or adjusting extracted fields and re-running all 30 rules never deducts extra quota.',
+        'metering.m3Title': 'Rejected Files Cost Zero',
+        'metering.m3Desc': 'Password-locked, corrupted, or oversized files blocked during pre-flight inspection are never charged.',
+        'metering.m4Title': '80% Alert + 10% Grace Buffer',
+        'metering.m4Desc': 'Proactive usage alert at 80% plus a 10% overage buffer so vessel cut-off deadlines are never interrupted.',
+        'sec.eyebrow': 'DATA CUSTODY & COMPLIANCE GUARDRAIL',
+        'sec.title': 'Built for Sensitive Pricing & Clear Legal Boundaries',
+        'sec.privacyTitle': 'Original Deletion & Sensitive Field Wipe',
+        'sec.privacyIntro': 'Commercial invoices contain supplier margins, unit prices, and buyer lists. Every workspace enforces automated retention expiry and immediate operator control.',
+        'sec.step1Title': 'Default 7-Day Original Deletion (Configurable 24h / 7d / 30d / 60d)',
+        'sec.step1Desc': 'Uploaded PDF and Excel originals are automatically deleted on schedule along with extracted unit prices, amounts, and buyer addresses.',
+        'sec.step2Title': 'Instant One-Click Wipe Inside Workbench',
+        'sec.step2Desc': 'Operators can delete source originals immediately after exporting the correction memo—zero waiting period.',
+        'sec.step3Title': '180-Day Redacted SHA-256 Audit Receipt',
+        'sec.step3Desc': 'After erasure, only redacted rule pass/fail logs and file SHA-256 hashes remain for internal compliance traceability.',
+        'sec.legalTitle': 'Pre-Shipment Verification Guardrail — Legal Notice',
+        'sec.legalQuote': 'TradeDocGuard is a deterministic pre-shipment verification assistant based on 30 published rules. It does not constitute legal advice, customs clearance guarantee, or a substitute for bank UCP 600 document examination. Exported reference documents carry a visible DRAFT watermark and require final human verification prior to presentation or shipment. Liability is capped at the last 1 month of paid subscription fees per Terms of Service.',
+        'sec.b1': 'Auxiliary guardrail only—final sign-off remains with the operator',
+        'sec.b2': 'Exported reference PDFs carry a permanent DRAFT watermark',
+        'sec.b3': 'Maximum liability capped at prior 1 month paid subscription fee',
+        'sec.readTermsBtn': 'Read Full Legal & Erasure Terms',
+        'cta.eyebrow': 'ZERO-RISK VERIFICATION',
+        'cta.title': 'Verify the 4 pre-seeded document traps in 3 seconds—no account required.',
+        'cta.desc': 'Experience red-box coordinate tracing on sanitized synthetic CI, PL, and Draft B/L files before uploading your own shipment set.',
+        'footer.disclaimer': 'Auxiliary Pre-Shipment Verification Guardrail: TradeDocGuard checks documents strictly against 30 published deterministic rules. It is not legal counsel and does not replace official bank UCP 600 examination or customs compliance verification. Built-in demo files contain 100% synthetic sanitized data.',
+        'footer.colProduct': 'NAVIGATION',
+        'footer.linkDemo': 'Sample Trap Shipment Demo',
+        'footer.linkWorkspace': 'Go to Workspace (Audit List)',
+        'footer.linkSignIn': 'Sign In / Start Free Trial',
+        'footer.colCompliance': 'LEGAL & CONTACT',
+        'footer.linkLegal': 'Full Legal Disclaimer',
+        'footer.linkPrivacy': 'Data Erasure & Privacy Policy',
+        'footer.linkTerms': 'Terms of Service Summary',
+        'footer.rights': 'All rights reserved.',
+        'footer.langCurrencyNote': 'UI language & billing currency are strictly decoupled.',
+        'invModal.eyebrow': 'MAINLAND CHINA · CNY BILLING',
+        'invModal.title': 'Corporate Bank Transfer & VAT Invoice Booking',
+        'invModal.subtitle': 'Our corporate onboarding specialist will contact you within 1 business day.',
+        'invModal.companyLabel': 'Legal Company Name',
+        'invModal.contactLabel': 'Contact Name',
+        'invModal.channelLabel': 'Work Email or 11-Digit Mobile',
+        'invModal.planLabel': 'Target Plan Tier (CNY)',
+        'invModal.planExporter': 'China Exporter (外贸版) · ¥299/mo',
+        'invModal.planExporterSub': '40 shipments/mo · 2 seats',
+        'invModal.planForwarder': 'China Forwarder (货代版) · ¥899/mo',
+        'invModal.planForwarderSub': '200 shipments/mo · 5 seats · White-label',
+        'invModal.invoiceTypeLabel': 'VAT Invoice Type',
+        'invModal.vatSpecial': 'Special VAT Invoice (增值税专用发票)',
+        'invModal.vatNormal': 'General VAT Invoice (增值税普通发票)',
+        'invModal.remarkLabel': 'Additional Notes (Optional)',
+        'invModal.cancel': 'Cancel',
+        'invModal.submit': 'Submit Booking Request',
+        'invModal.receiptBadge': 'BOOKING RECEIVED',
+        'invModal.receiptDesc': 'Your corporate bank transfer and VAT invoice request has been logged. Our specialist will email contract and bank account details within 1 business day.',
+        'invModal.sumCompany': 'Company',
+        'invModal.sumPlan': 'Plan & Invoice',
+        'invModal.sumContact': 'Contact',
+        'invModal.tryNowCta': 'Start 2 Free Real Audits Now',
+        'invModal.done': 'Done',
+        'legalModal.eyebrow': 'COMPLIANCE DOCUMENTATION',
+        'legalModal.title': 'Legal Scope, Data Erasure & Terms Summary',
+        'legalModal.tabDisclaimer': 'Legal Disclaimer',
+        'legalModal.tabPrivacy': 'Data Erasure Policy',
+        'legalModal.tabTerms': 'Terms Summary',
+        'legalModal.closeBtn': 'I Understand & Close'
+      },
+      'zh-CN': {
+        'nav.why': '核心差异',
+        'nav.rules': '30 项规则',
+        'nav.roi': '回本账',
+        'nav.pricing': '定价',
+        'nav.security': '安全与免责',
+        'nav.workspace': '进入工作台',
+        'nav.workspacePlain': '进入工作台',
+        'nav.signin': '登录',
+        'nav.startFree': '免费注册试用',
+        'hero.eyebrow': '30 项确定性规则 · CI 发票 / PL 装箱单 / DRAFT B/L 提单草稿',
+        'hero.title': '装船截单前，用 30 项确定性预检锁死致命单证不符点。',
+        'hero.subtitle': '拖入同票商业发票（CI）、装箱单（PL）与提单草稿（Draft B/L）PDF/Excel。纯代码十进制引擎 3 分钟精准定位算术差、净毛重倒挂、箱数差与收货人字母漂移，直跳原文朱砂红坐标框。',
+        'hero.primaryCta': '一键试跑陷阱演示票 (3秒)',
+        'hero.secondaryCta': '上传真实单证（免费赠 2 票）',
+        'hero.sec1Title': '原件 7 天自动删除与敏感字段擦除',
+        'hero.sec1Desc': '可选 24h–60d 策略，审单台随时一键即删。',
+        'hero.sec2Title': '零大模型裸算（Zero LLM Arithmetic）',
+        'hero.sec2Desc': '纯代码十进制引擎与 UCP 600 实务容差。',
+        'hero.guestBoundary': '免登录仅运行脱敏合成样本，不开放匿名上传真实客户单证。',
+        'hero.legalLink': '法律免责边界',
+        'spec.packId': '脱敏演示票 #DEMO-2026-002',
+        'spec.p0Count': '4 项 P0 致命',
+        'spec.passCount': '26 项通过',
+        'spec.findingsHeader': '预埋 4 处外贸典型陷阱',
+        'spec.clickHint': '点击切换右侧红框',
+        'spec.r24Title': '收货人（Consignee）公司后缀漂移',
+        'spec.r01Title': '发票（CI）第 2 行单价×数量算术差',
+        'spec.r14Short': '跨单箱数差',
+        'spec.r09Short': '净重大于毛重',
+        'spec.sanitizedNote': '100% 合规脱敏合成数据 · 无真实客户信息',
+        'spec.openFull': '进入完整双栏审单台',
+        'badge.p0': 'P0 致命',
+        'badge.p1': 'P1 预警',
+        'badge.p1Waivable': 'P1 预警（可豁免）',
+        'why.eyebrow': '架构纪律 · 为什么不用通用大模型直审',
+        'why.title': '外贸单证审核容不得概率猜数，必须由确定性代码把关',
+        'why.subtitle': '通用大模型对长表加总易产生算术幻觉且无法回溯原件坐标。TradeDocGuard 将抽取与纯代码硬规则彻底隔离，每条红灯直指原文铁证。',
+        'why.c1Title': '纯代码十进制算术',
+        'why.c1Desc': '所有行金额、总额加总、kg/lbs 换算与 UCP 600 实务容差均由确定性十进制代码执行，杜绝大模型长表算术漂移。',
+        'why.c1Meta': '容差：行金额 ±0.02 · 毛重 ±0.50 KG',
+        'why.c2Title': '原文朱砂红坐标溯源',
+        'why.c2Desc': '点击任意不符点直跳原 PDF 坐标框或 Excel Sheet!Cell 单元格，双轨清晰区分解析误读与单据原件错漏。',
+        'why.c2Meta': 'PDF 坐标框 (X,Y) · XLSX 单元格',
+        'why.c3Title': '三态勘误单与主数据沉淀',
+        'why.c3Desc': '一键复制发给货代与工厂的英文 / 中文 / 双语《勘误清单》，审完顺手沉淀标准收货人抬头与 HS 编码库。',
+        'why.c3Meta': 'EN / 中文 / 双语勘误清单',
+        'why.c4Title': '租户隔离与可控数据擦除',
+        'why.c4Desc': '工作区严格隔离，原件默认 7 天定时删除并同步擦除单价、金额与客户地址明文，留存 180 天脱敏 SHA-256 存证。',
+        'why.c4Meta': '7天自动删原件 · SHA-256 哈希存证',
+        'roi.eyebrow': '外贸错单回本账',
+        'roi.title': '拦下 1 次提单改单或滞港查验，即可覆盖数月订阅费',
+        'roi.subtitle': '对照真实外贸出口单证错漏代价与月度订阅费，算清投入产出比。数据依据海运货代与银行信用证行业实务区间。',
+        'roi.benchmarkTag': '对比基准：1 次错单 VS $49/月',
+        'roi.ledgerCol1': '常见单证错漏实务代价',
+        'roi.ledgerCol2': '行业常见成本 / 耗时',
+        'roi.item1Title': '提单改单费（B/L Amendment Fee）',
+        'roi.item1Desc': '截单（SI Cut-off）后向船司申请更正舱单与提单信息',
+        'roi.item2Title': '目的港海关查验与滞港费（Demurrage）',
+        'roi.item2Desc': '毛净重、箱数或收货人名称不符触发查验扣货与堆存费',
+        'roi.item3Title': '信用证银行不符点扣费（L/C Discrepancy）',
+        'roi.item3Desc': 'UCP 600 交单审单发现不符点按次扣收费用',
+        'roi.item4Title': '单票人工四窗肉眼核对耗时',
+        'roi.item4Desc': '对照 CI、PL、Draft B/L 与 PO/L/C 逐项复核',
+        'roi.conclusion': '每季度只要拦下 1 次提单改单或目的港查验，即可覆盖 3–12 个月订阅费。',
+        'roi.calcTitle': '月度审单回本试算器',
+        'roi.inputLabel': '每月出运票数（1 – 1,000）',
+        'roi.outHoursLabel': '估算每月节省人工核单工时',
+        'roi.outHoursSub': '按每票保守节省 30 分钟核算',
+        'roi.outPlanLabel': '建议匹配套餐（随当前结算区同步）',
+        'roi.outRiskLabel': '拦下 1 次滞港查验可覆盖月数',
+        'roi.viewPlansCta': '查看完整双结算区定价',
+        'rules.eyebrow': '全量规则真源公开 · R01 – R30',
+        'rules.title': '30 项确定性出运前预检规则，全部摊开透明可查',
+        'rules.subtitle': '不做黑盒“AI 评分”。下方完整列出每条规则的十进制公式、实务容差与适用前提；缺失可选单据时自动标记 <span class="tdg-mono text-fg font-semibold">SKIPPED</span>，不产生误报噪音。',
+        'rules.legendP0': '23 项 P0 致命',
+        'rules.legendP1': '7 项 P1 预警',
+        'rules.tabAll': '全部规则',
+        'rules.tabMath': '单内算术 R01–08',
+        'rules.tabPhysical': '物理合规 R09–13',
+        'rules.tabCross': '跨单钩稽 R14–22',
+        'rules.tabEntity': '实体字符 Diff R23–26',
+        'rules.tabDate': '日期与 UCP 600 R27–30',
+        'rules.colId': '编号',
+        'rules.colName': '规则名称（中/EN双标）',
+        'rules.colSev': '默认级别',
+        'rules.colLogic': '确定性判定逻辑与实务容差',
+        'rules.colScope': '适用前提',
+        'rules.ucpNote': '<strong class="text-fg">UCP 600 实务校准与防误报机制：</strong> <span class="tdg-mono text-fg font-semibold">R27</span>（发票日晚于装船日）按 UCP 600 实务定级为 <span class="tdg-mono text-warn font-semibold">P1 预警（可豁免）</span> 而非一刀切红灯；<span class="tdg-mono text-fg font-semibold">R19</span> 允许提单货描使用统称不强行逐行误报；同一规则单票命中超 5 条时自动折叠并提示校准列映射。',
+        'rules.tryDemoCta': '在陷阱演示票上实测 30 项规则',
+        'pricing.eyebrow': '透明双结算区定价 · 严禁串价',
+        'pricing.title': '按账单地区与开票方式独立计价，一目了然',
+        'pricing.subtitle': '未登录可无限跑脱敏演示票；免费注册即赠 2 票真实单证预检体验，无需先绑信用卡。',
+        'pricing.regionUsd': '海外美元结算 · USD (MoR)',
+        'pricing.regionCny': '中国大陆人民币 · CNY (对公开票)',
+        'pricing.decoupleNotice': '结算币种与报价严格按账单地区及开票方式独立绑定，切换顶栏 EN / 中文界面语言绝不会改变定价币种。',
+        'pricing.freeTag': '免费体验',
+        'pricing.freeTitle': '注册即赠 2 票真实单证体验',
+        'pricing.freeDesc': ' — 单票限 ≤4 文件 / ≤30 页 / 单文件 ≤20MB。审单完成后附《单票挽损估值卡》，支持一键生成「转发老板代付」审批链接。',
+        'pricing.claimFreeBtn': '免费注册领 2 票',
+        'pricing.perMonth': '/ 月',
+        'pricing.perMonthCn': '/ 月',
+        'pricing.recommended': '推荐',
+        'plan.exporterName': 'Exporter 外贸出海版',
+        'plan.exporterDesc': '适合每周常规出运的海外实体中小出口商与单证团队。',
+        'plan.forwarderName': 'Forwarder 国际货代版',
+        'plan.forwarderDesc': '适合高频承接多客户审单的货代操作部与报关代理。',
+        'plan.enterpriseName': 'Enterprise 企业多席位版',
+        'plan.enterpriseDesc': '适合大票量贸易集团，含专属供应商模板映射优先响应。',
+        'plan.cnExporterName': '外贸版',
+        'plan.cnExporterDesc': '适合中国大陆出口工厂与外贸公司，支持对公转账与合规发票。',
+        'plan.cnForwarderName': '货代版',
+        'plan.cnForwarderDesc': '适合国内货代操作部与报关行多席位协作，支持去标白牌与专票。',
+        'plan.shipmentsMo': '票 / 月',
+        'plan.seats': '个团队席位',
+        'plan.seatsExtra': '个席位（可增购 $15/席/月）',
+        'plan.l1l2_30': 'L1 电子原件无限页 + L2 扫描件 OCR 30 页/月',
+        'plan.l1l2_150': 'L1 电子原件无限页 + L2 扫描件 OCR 150 页/月',
+        'plan.l1l2_500': 'L1 电子原件无限页 + L2 扫描件 OCR 500 页/月',
+        'plan.all30': '30 项全量规则、原文红框溯源与三态勘误单',
+        'plan.lightFooter': '勘误清单附轻品牌署名页脚',
+        'plan.whiteLabel': '勘误清单去标白牌（无平台页脚）',
+        'plan.masterFlywheel': '共享标准收货人抬头与 HS 编码主数据库',
+        'plan.dedicatedMapping': '专属供应商单证模板映射优先响应',
+        'plan.cnInvoice': '支持对公转账 / 微信支付宝与增值税发票开具',
+        'plan.cnSpecialVat': '支持对公转账与增值税专用发票开具',
+        'plan.chooseExporter': '免费注册试用 2 票 · Exporter',
+        'plan.chooseForwarder': '免费注册试用 2 票 · Forwarder',
+        'plan.chooseEnterprise': '免费注册试用 2 票 · Enterprise',
+        'plan.cnFreeTrial': '免费注册试用 2 票',
+        'plan.bookInvoice': '对公开票预约登记',
+        'metering.title': '透明「1 票」计量口径与截单保护机制',
+        'metering.m1Title': '锁定同票初始文件集',
+        'metering.m1Desc': '1 票锁定同票上传的最多 4 份单证（CI/PL/Draft B/L 及可选 PO/L/C），总页数 ≤30 页，单文件 ≤20MB。',
+        'metering.m2Title': '同票纠偏重跑完全免费',
+        'metering.m2Desc': '在同票内校准列映射或修正字段后重新触发 30 项校验，绝不重复扣减票次额度。',
+        'metering.m3Title': '上传瞬检拦截不扣额',
+        'metering.m3Desc': '上传瞬间被拦截的加密 PDF、损坏文件或超限文件，不消耗任何试用或套餐票次。',
+        'metering.m4Title': '80% 预警 + 10% 弹性缓冲',
+        'metering.m4Desc': '月度用量达 80% 提前预警，并额外提供 10% 弹性缓冲，避免截单关键时刻突然断服。',
+        'sec.eyebrow': '客户底价隐私安全 · 法律边界明示',
+        'sec.title': '为敏感商业单证设计的可控擦除机制与坦诚免责护栏',
+        'sec.privacyTitle': '原件定时删除与敏感字段同步擦除',
+        'sec.privacyIntro': '商业发票承载采购单价、利润底价与海外买家名单。每个租户工作区默认启用自动留存到期删除与操作员即时掌控权。',
+        'sec.step1Title': '默认 7 天自动删除原件（可选 24 小时 / 7 天 / 30 天 / 60 天）',
+        'sec.step1Desc': '到期自动删除上传的 PDF / Excel 原件，并同步清空解析明文中的单价、金额与收货人详细地址。',
+        'sec.step2Title': '审单台置顶随时一键立即删除本票原件',
+        'sec.step2Desc': '导出勘误清单后无需等待 7 天，单证员可当场点击删除原件并立即生成擦除回执。',
+        'sec.step3Title': '180 天脱敏 SHA-256 哈希审计存证',
+        'sec.step3Desc': '原件与敏感字段擦除后，仅保留规则命中状态与原件 SHA-256 哈希，满足企业内部审计追溯。',
+        'sec.legalTitle': '法律免责声明（辅助预检护栏定位）',
+        'sec.legalQuote': '法律免责声明：TradeDocGuard 是基于 30 项公开确定性规则的出运前辅助预检工具，不构成法律意见、报关放行担保，亦不替代银行 UCP 600 正式单证审核，不承诺绝对无误或免除银行拒付风险。所有导出参考单据均带显著 DRAFT 草稿水印，交单与装船前须由经办人完成最终人工复核。服务最高责任上限按服务条款约定不超过客户近 1 个月实付订阅费。',
+        'sec.b1': '明确辅助预检护栏定位，出运与交单最终复核责任归属经办人',
+        'sec.b2': '全部导出参考单据强制加盖 DRAFT 草稿水印，防误当正本提交',
+        'sec.b3': '最高赔付责任上限清晰约定为近 1 个月实付订阅费',
+        'sec.readTermsBtn': '查看完整服务条款、隐私擦除与免责声明',
+        'cta.eyebrow': '零门槛验货 · 不必先传真实单证',
+        'cta.title': '先跑一套脱敏陷阱演示票，3 秒亲眼验证原文红框溯源。',
+        'cta.desc': '无需注册、无需上传客户底价文件，即刻体验 CI / PL / Draft B/L 跨单 30 项规则预检与红框定位。',
+        'footer.disclaimer': '辅助预检护栏声明：TradeDocGuard 严格依据 30 项公开确定性规则执行出运前辅助核对，不构成法律意见，亦不替代银行 UCP 600 正式审单或海关合规审查。内置演示单证全部采用 100% 脱敏合成样本，不含任何真实客户商业信息。',
+        'footer.colProduct': '快速导航',
+        'footer.linkDemo': '内置陷阱演示票（双栏审单台）',
+        'footer.linkWorkspace': '进入审单工作台（任务列表）',
+        'footer.linkSignIn': '登录 / 免费注册（赠 2 票）',
+        'footer.colCompliance': '合规条款与联系',
+        'footer.linkLegal': '完整法律免责声明',
+        'footer.linkPrivacy': '数据擦除与隐私政策',
+        'footer.linkTerms': '服务条款摘要',
+        'footer.rights': '保留所有权利。',
+        'footer.langCurrencyNote': '界面语言与结算币种严格独立解耦。',
+        'invModal.eyebrow': '中国大陆企业 · 人民币对公结算',
+        'invModal.title': '国内对公转账与增值税开票预约登记',
+        'invModal.subtitle': '提交后 1 个工作日内将由对公专员联系您发送合同、对公账户与开票信息。',
+        'invModal.companyLabel': '企业全称（与营业执照一致）',
+        'invModal.contactLabel': '联系人姓名',
+        'invModal.channelLabel': '工作邮箱或 11 位手机号',
+        'invModal.planLabel': '意向订阅版本（人民币 CNY）',
+        'invModal.planExporter': '外贸版 · ¥299/月',
+        'invModal.planExporterSub': '40 票/月 · 2 席位',
+        'invModal.planForwarder': '货代版 · ¥899/月',
+        'invModal.planForwarderSub': '200 票/月 · 5 席位 · 去标白牌',
+        'invModal.invoiceTypeLabel': '发票类型',
+        'invModal.vatSpecial': '增值税专用发票',
+        'invModal.vatNormal': '增值税普通发票',
+        'invModal.remarkLabel': '补充需求说明（选填）',
+        'invModal.cancel': '取消',
+        'invModal.submit': '提交对公开票预约',
+        'invModal.receiptBadge': '预约已受理',
+        'invModal.receiptDesc': '您的对公转账与开票预约已登记成功，对公专员将在 1 个工作日内通过您预留的邮箱或手机与您对接开通。',
+        'invModal.sumCompany': '企业全称',
+        'invModal.sumPlan': '意向版本与发票',
+        'invModal.sumContact': '联系方式',
+        'invModal.tryNowCta': '先去免费注册试用 2 票',
+        'invModal.done': '完成关闭',
+        'legalModal.eyebrow': '合规与法律声明文档',
+        'legalModal.title': '法律免责声明、数据擦除政策与服务条款摘要',
+        'legalModal.tabDisclaimer': '法律免责声明',
+        'legalModal.tabPrivacy': '数据擦除与隐私政策',
+        'legalModal.tabTerms': '服务条款摘要',
+        'legalModal.closeBtn': '我已阅读并关闭'
+      }
+    };
+
+    // ─── Hero Interactive Specimen Renderer ───
+    function renderSpecimen() {
+      const trap = state.activeTrap;
+      const isZh = state.lang === 'zh-CN';
+      const fileEl = document.getElementById('specimenFileLabel');
+      const coordEl = document.getElementById('specimenCoordLabel');
+      const paperEl = document.getElementById('specimenPaper');
+
+      if (trap === 'R24') {
+        fileEl.textContent = 'DRAFT_BL_202604.PDF · PAGE 1 / 1';
+        coordEl.textContent = 'X:42 Y:118 mm';
+        paperEl.innerHTML = `
+          <div class="flex items-center justify-between border-b border-hair pb-2 mb-2.5">
+            <div>
+              <div class="tdg-mono font-bold text-[11px] tracking-[0.06em] text-fg">DRAFT BILL OF LADING</div>
+              <div class="tdg-mono text-[10px] text-muted">NON-NEGOTIABLE · B/L NO. COSU638901422</div>
+            </div>
+            <span class="tdg-badge tdg-badge-neutral">R24 LOCK</span>
+          </div>
+          <div class="mb-2.5 pb-2 border-b border-soft">
+            <div class="tdg-mono text-[9px] text-muted tracking-[0.06em]">SHIPPER / EXPORTER</div>
+            <div class="tdg-mono text-[11px] text-fg-2">NINGBO PRECISION VALVE CO., LTD.</div>
+            <div class="tdg-mono text-[10px] text-muted">NO. 88 BEILUN PORT RD, NINGBO 315800, CHINA</div>
+          </div>
+          <div class="tdg-evidence-box p-2.5 relative mb-2.5" data-active="true">
+            <div class="flex items-center justify-between mb-1">
+              <span class="tdg-mono text-[9px] font-bold tracking-[0.06em] text-danger">CONSIGNEE · [R24 ENTITY DIFF]</span>
+              <span class="tdg-mono text-[9px] font-semibold text-danger">CI: Pvt Ltd</span>
+            </div>
+            <div class="tdg-mono text-[11px] font-semibold text-fg">
+              APEX INDUSTRIAL <span class="tdg-diff-del">PRIVATE LIMITED</span>
+            </div>
+            <div class="tdg-mono text-[10px] text-fg-2">48 HARBOUR VIEW RD, MUMBAI 400001, INDIA</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1 tdg-mono text-[10px]">
+            <div><span class="text-muted block text-[9px]">POL</span>NINGBO</div>
+            <div><span class="text-muted block text-[9px]">POD</span>NHAVA SHEVA</div>
+            <div><span class="text-muted block text-[9px]">PACKAGES</span>122 CTNS</div>
+          </div>
+        `;
+      } else if (trap === 'R01') {
+        fileEl.textContent = 'CI_202604.PDF · PAGE 1 / 1';
+        coordEl.textContent = 'X:188 Y:244 mm';
+        paperEl.innerHTML = `
+          <div class="flex items-center justify-between border-b border-hair pb-2 mb-2.5">
+            <div>
+              <div class="tdg-mono font-bold text-[11px] tracking-[0.06em] text-fg">COMMERCIAL INVOICE</div>
+              <div class="tdg-mono text-[10px] text-muted">INV NO. INV-260411 · INCOTERMS: FOB NINGBO</div>
+            </div>
+            <span class="tdg-badge tdg-badge-neutral">R01 LOCK</span>
+          </div>
+          <div class="tdg-mono text-[10px] space-y-1.5">
+            <div class="grid grid-cols-12 text-[9px] text-muted border-b border-soft pb-1">
+              <span class="col-span-5">DESCRIPTION</span>
+              <span class="col-span-2 text-right">QTY</span>
+              <span class="col-span-2 text-right">PRICE</span>
+              <span class="col-span-3 text-right">AMOUNT</span>
+            </div>
+            <div class="grid grid-cols-12 text-fg-2 py-1">
+              <span class="col-span-5 truncate">1. Brass Ball Valve 1"</span>
+              <span class="col-span-2 text-right">500</span>
+              <span class="col-span-2 text-right">$18.00</span>
+              <span class="col-span-3 text-right">$9,000.00</span>
+            </div>
+            <div class="tdg-evidence-box p-2" data-active="true">
+              <div class="grid grid-cols-12 font-semibold text-fg items-center">
+                <span class="col-span-5 truncate">2. SS Gate Valve 2"</span>
+                <span class="col-span-2 text-right">250</span>
+                <span class="col-span-2 text-right">$42.00</span>
+                <span class="col-span-3 text-right text-danger">$10,550.00</span>
+              </div>
+              <div class="mt-1 pt-1 border-t border-soft flex justify-between text-[9px]">
+                <span class="text-danger font-bold">[R01 DECIMAL CHECK]</span>
+                <span class="text-success font-semibold">${isZh ? '应为 $10,500.00 (差 +$50.00)' : 'Expected $10,500.00 (+$50.00)'}</span>
+              </div>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-hair font-semibold text-fg">
+              <span>DECLARED TOTAL (USD)</span>
+              <span>$19,550.00</span>
+            </div>
+          </div>
+        `;
+      } else if (trap === 'R14') {
+        fileEl.textContent = 'DRAFT_BL_202604.PDF · BOX 14';
+        coordEl.textContent = 'X:26 Y:312 mm';
+        paperEl.innerHTML = `
+          <div class="flex items-center justify-between border-b border-hair pb-2 mb-2.5">
+            <div>
+              <div class="tdg-mono font-bold text-[11px] tracking-[0.06em] text-fg">DRAFT BILL OF LADING · CARGO</div>
+              <div class="tdg-mono text-[10px] text-muted">CONTAINER: TEMU8492014 / 20'GP</div>
+            </div>
+            <span class="tdg-badge tdg-badge-neutral">R14 LOCK</span>
+          </div>
+          <div class="tdg-evidence-box p-2.5 mb-2.5" data-active="true">
+            <div class="flex items-center justify-between mb-1">
+              <span class="tdg-mono text-[9px] font-bold text-danger">NO. OF PACKAGES · [R14 CROSS-DOC]</span>
+              <span class="tdg-mono text-[9px] text-success font-semibold">CI &amp; PL: 120 CTNS</span>
+            </div>
+            <div class="tdg-mono text-[13px] font-bold text-danger">122 CARTONS (STC INDUSTRIAL VALVES)</div>
+            <div class="tdg-mono text-[10px] text-fg-2 mt-1">${isZh ? '与商业发票及装箱单总箱数相差 +2 CTNS' : 'Delta +2 CTNS vs Commercial Invoice & Packing List'}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 tdg-mono text-[10px] text-fg-2 pt-1 border-t border-soft">
+            <div>GROSS WEIGHT: <strong class="text-fg">3,480.00 KG</strong></div>
+            <div>MEASUREMENT: <strong class="text-fg">14.20 CBM</strong></div>
+          </div>
+        `;
+      } else {
+        fileEl.textContent = 'PL_202604.XLSX · SHEET1!E14:F14';
+        coordEl.textContent = 'CELL E14:F14';
+        paperEl.innerHTML = `
+          <div class="flex items-center justify-between border-b border-hair pb-2 mb-2.5">
+            <div>
+              <div class="tdg-mono font-bold text-[11px] tracking-[0.06em] text-fg">PACKING LIST · EXCEL GRID</div>
+              <div class="tdg-mono text-[10px] text-muted">WORKSHEET: Sheet1 · UNIT: KG</div>
+            </div>
+            <span class="tdg-badge tdg-badge-neutral">R09 LOCK</span>
+          </div>
+          <div class="tdg-mono text-[10px] space-y-1.5">
+            <div class="grid grid-cols-12 text-[9px] text-muted bg-warm px-2 py-1 rounded-[4px]">
+              <span class="col-span-2">ROW</span>
+              <span class="col-span-4">SKU</span>
+              <span class="col-span-3 text-right">N.W. (E)</span>
+              <span class="col-span-3 text-right">G.W. (F)</span>
+            </div>
+            <div class="grid grid-cols-12 px-2 py-1 text-fg-2">
+              <span class="col-span-2 text-muted">13</span>
+              <span class="col-span-4">VLV-BR-01</span>
+              <span class="col-span-3 text-right">580.0</span>
+              <span class="col-span-3 text-right">612.0</span>
+            </div>
+            <div class="tdg-evidence-box p-2" data-active="true">
+              <div class="grid grid-cols-12 font-semibold text-fg">
+                <span class="col-span-2 text-danger">14</span>
+                <span class="col-span-4">VLV-SS-02</span>
+                <span class="col-span-3 text-right text-danger">420.5</span>
+                <span class="col-span-3 text-right text-danger">410.0</span>
+              </div>
+              <div class="mt-1 pt-1 border-t border-soft text-[9px] text-danger font-bold">
+                ${isZh ? '[R09 物理倒挂] Sheet1!E14 净重 (420.5) > Sheet1!F14 毛重 (410.0)' : '[R09 PHYSICAL INVERSION] E14 N.W. (420.5) > F14 G.W. (410.0)'}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function selectTrap(trapId) {
+      state.activeTrap = trapId;
+      document.querySelectorAll('[data-trap]').forEach(btn => {
+        btn.setAttribute('aria-pressed', btn.dataset.trap === trapId ? 'true' : 'false');
+      });
+      renderSpecimen();
+    }
+
+    // ─── Rules Matrix Renderer ───
+    function renderRules() {
+      const container = document.getElementById('rulesList');
+      const isZh = state.lang === 'zh-CN';
+      const filtered = state.ruleGroup === 'all'
+        ? RULES_DATA
+        : RULES_DATA.filter(r => r.group === state.ruleGroup);
+
+      const isMobileViewport = window.innerWidth < 768;
+      const shouldSliceMobile = isMobileViewport && state.ruleGroup === 'all' && !state.mobileRulesExpanded;
+      const visibleRules = shouldSliceMobile ? filtered.slice(0, 8) : filtered;
+
+      const toggleWrap = document.getElementById('mobileRulesToggleWrap');
+      const toggleBtn = document.getElementById('mobileRulesToggleBtn');
+      if (state.ruleGroup === 'all' && filtered.length > 8) {
+        toggleWrap.classList.remove('hidden');
+        toggleBtn.textContent = state.mobileRulesExpanded
+          ? (isZh ? '收起至前 8 项规则' : 'Collapse to First 8 Rules')
+          : (isZh ? '展开全部 30 项确定性规则' : 'Show All 30 Deterministic Rules');
+      } else {
+        toggleWrap.classList.add('hidden');
+      }
+
+      container.innerHTML = visibleRules.map(rule => {
+        const name = isZh ? rule.zhName : rule.enName;
+        const logic = isZh ? rule.zhLogic : rule.enLogic;
+        const scope = isZh ? rule.zhScope : rule.enScope;
+
+        let badgeHtml = '';
+        if (rule.severity === 'P0') {
+          badgeHtml = `<span class="tdg-badge tdg-badge-danger"><i class="ph-fill ph-warning-octagon text-[11px]" aria-hidden="true"></i>${isZh ? 'P0 致命' : 'P0 CRITICAL'}</span>`;
+        } else if (rule.severity === 'P1-WAIVABLE') {
+          badgeHtml = `<span class="tdg-badge tdg-badge-warn"><i class="ph-fill ph-warning text-[11px]" aria-hidden="true"></i>${isZh ? 'P1 预警·可豁免' : 'P1 WAIVABLE'}</span>`;
+        } else {
+          badgeHtml = `<span class="tdg-badge tdg-badge-warn"><i class="ph-fill ph-warning text-[11px]" aria-hidden="true"></i>${isZh ? 'P1 预警' : 'P1 WARNING'}</span>`;
+        }
+
+        const isR27Highlight = rule.id === 'R27' ? 'bg-warm' : '';
+
+        return `
+          <div class="tdg-rule-row ${isR27Highlight} px-4 py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-3 items-start md:items-center">
+            <div class="flex items-center justify-between md:block md:col-span-1">
+              <span class="tdg-badge tdg-badge-neutral font-bold">${rule.id}</span>
+              <span class="md:hidden">${badgeHtml}</span>
+            </div>
+            <div class="md:col-span-3 font-semibold text-[13px] text-fg leading-[1.4]">
+              ${name}
+            </div>
+            <div class="hidden md:block md:col-span-2">
+              ${badgeHtml}
+            </div>
+            <div class="md:col-span-4 text-[13px] text-fg-2 leading-[1.5]">
+              ${logic}
+            </div>
+            <div class="md:col-span-2 text-[12px] text-muted tdg-mono">
+              ${scope}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterRules(group) {
+      state.ruleGroup = group;
+      document.querySelectorAll('#rules [role="tab"]').forEach(tab => {
+        tab.setAttribute('aria-selected', tab.dataset.group === group ? 'true' : 'false');
+      });
+      renderRules();
+    }
+
+    function toggleMobileRulesExpand() {
+      state.mobileRulesExpanded = !state.mobileRulesExpanded;
+      renderRules();
+    }
+
+    // ─── ROI Calculator (Synced with Active Billing Region, Decoupled from Language) ───
+    function updateRoiCalculator() {
+      const input = document.getElementById('shipmentInput');
+      const errEl = document.getElementById('shipmentError');
+      const isZh = state.lang === 'zh-CN';
+      const raw = input.value.trim();
+      let val = parseInt(raw, 10);
+
+      if (raw === '' || Number.isNaN(val) || val < 1 || val > 1000) {
+        input.setAttribute('aria-invalid', 'true');
+        errEl.textContent = isZh
+          ? '请输入 1 至 1000 之间的月度票数。'
+          : 'Please enter a number between 1 and 1,000.';
+        val = Number.isNaN(val) ? 20 : Math.max(1, Math.min(1000, val));
+      } else {
+        input.removeAttribute('aria-invalid');
+        errEl.textContent = '';
+      }
+
+      document.querySelectorAll('.tdg-chip').forEach(btn => {
+        btn.setAttribute('aria-pressed', Number(btn.dataset.preset) === val ? 'true' : 'false');
+      });
+
+      const hoursSaved = (val * 0.5).toFixed(1);
+      document.getElementById('roiHoursOut').textContent = isZh ? `${hoursSaved} 小时` : `${hoursSaved} hrs`;
+
+      const planNameEl = document.getElementById('roiPlanNameOut');
+      const planPriceEl = document.getElementById('roiPlanPriceOut');
+      const planQuotaEl = document.getElementById('roiPlanQuotaOut');
+      const coverEl = document.getElementById('roiCoverMonths');
+      const compareBadge = document.getElementById('roiCompareBadge');
+      const benchTag = document.querySelector('[data-i18n="roi.benchmarkTag"]');
+
+      if (state.region === 'usd') {
+        compareBadge.textContent = isZh ? '对比 $49 / 月' : 'vs $49 / mo';
+        if (benchTag) benchTag.textContent = isZh ? '对比基准：1 次错单 VS $49/月' : 'BENCHMARK: 1 ERROR VS $49/MO';
+        if (val <= 40) {
+          planNameEl.textContent = 'Exporter';
+          planPriceEl.textContent = isZh ? '$49/月' : '$49/mo';
+          planQuotaEl.textContent = isZh ? '含 40 票/月 · 2 席位' : 'Up to 40 shipments · 2 seats';
+          coverEl.textContent = isZh ? '10 – 40 个月' : '10 – 40 mo';
+        } else if (val <= 200) {
+          planNameEl.textContent = 'Forwarder';
+          planPriceEl.textContent = isZh ? '$149/月' : '$149/mo';
+          planQuotaEl.textContent = isZh ? '含 200 票/月 · 5 席位 · 去标白牌' : 'Up to 200 shipments · 5 seats · White-label';
+          coverEl.textContent = isZh ? '3 – 13 个月' : '3 – 13 mo';
+        } else {
+          planNameEl.textContent = 'Enterprise';
+          planPriceEl.textContent = isZh ? '$399/月' : '$399/mo';
+          planQuotaEl.textContent = isZh ? '含 600 票/月 · 20 席位' : 'Up to 600 shipments · 20 seats';
+          coverEl.textContent = isZh ? '1.3 – 5 个月' : '1.3 – 5 mo';
+        }
+      } else {
+        compareBadge.textContent = isZh ? '对比 ¥299 / 月' : 'vs ¥299 / mo';
+        if (benchTag) benchTag.textContent = isZh ? '对比基准：1 次错单 VS ¥299/月' : 'BENCHMARK: 1 ERROR VS ¥299/MO';
+        if (val <= 40) {
+          planNameEl.textContent = isZh ? '外贸版 (CNY)' : 'China Exporter (外贸版)';
+          planPriceEl.textContent = isZh ? '¥299/月' : '¥299/mo';
+          planQuotaEl.textContent = isZh ? '含 40 票/月 · 2 席位 · 支持开票' : '40 shipments/mo · 2 seats · VAT Invoice';
+          coverEl.textContent = isZh ? '12 – 48 个月' : '12 – 48 mo';
+        } else {
+          planNameEl.textContent = isZh ? '货代版 (CNY)' : 'China Forwarder (货代版)';
+          planPriceEl.textContent = isZh ? '¥899/月' : '¥899/mo';
+          planQuotaEl.textContent = isZh ? '含 200 票/月 · 5 席位 · 专票白牌' : '200 shipments/mo · 5 seats · Special VAT';
+          coverEl.textContent = isZh ? '4 – 16 个月' : '4 – 16 mo';
+        }
+      }
+    }
+
+    function clampRoiInput() {
+      const input = document.getElementById('shipmentInput');
+      let val = parseInt(input.value, 10);
+      if (Number.isNaN(val) || val < 1) val = 1;
+      if (val > 1000) val = 1000;
+      input.value = val;
+      updateRoiCalculator();
+    }
+
+    function setRoiPreset(val) {
+      document.getElementById('shipmentInput').value = val;
+      updateRoiCalculator();
+    }
+
+    // ─── Billing Region Switcher (STRICTLY INDEPENDENT FROM LANGUAGE) ───
+    function setBillingRegion(region) {
+      state.region = region === 'cny' ? 'cny' : 'usd';
+      const isUsd = state.region === 'usd';
+
+      document.getElementById('regionBtnUsd').setAttribute('aria-selected', isUsd ? 'true' : 'false');
+      document.getElementById('regionBtnCny').setAttribute('aria-selected', isUsd ? 'false' : 'true');
+      document.getElementById('pricingUsdGrid').classList.toggle('hidden', !isUsd);
+      document.getElementById('pricingCnyGrid').classList.toggle('hidden', isUsd);
+
+      updateActiveRegionPill();
+      updateRoiCalculator();
+    }
+
+    function updateActiveRegionPill() {
+      const pill = document.getElementById('activeRegionPill');
+      const isZh = state.lang === 'zh-CN';
+      if (state.region === 'usd') {
+        pill.textContent = isZh ? '当前结算区：海外美元 USD · MoR' : 'ACTIVE: USD · PADDLE / LEMON SQUEEZY';
+      } else {
+        pill.textContent = isZh ? '当前结算区：中国大陆人民币 CNY · 对公专票' : 'ACTIVE: CNY · CORPORATE VAT INVOICE';
+      }
+    }
+
+    // ─── UI Language Switcher (NEVER TOUCHES state.region!) ───
+    function setLanguage(lang) {
+      state.lang = lang === 'zh-CN' ? 'zh-CN' : 'en';
+      document.documentElement.lang = state.lang;
+      document.getElementById('langBtnEn').setAttribute('aria-pressed', state.lang === 'en' ? 'true' : 'false');
+      document.getElementById('langBtnZh').setAttribute('aria-pressed', state.lang === 'zh-CN' ? 'true' : 'false');
+
+      const dict = I18N[state.lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key] !== undefined) {
+          if (key === 'rules.ucpNote' || key === 'rules.subtitle') {
+            el.innerHTML = dict[key];
+          } else {
+            const spanChild = el.querySelector(':scope > span:not(.tdg-tab-count)');
+            if (spanChild && el.querySelector(':scope > i')) {
+              spanChild.textContent = dict[key];
+            } else {
+              el.textContent = dict[key];
+            }
+          }
+        }
+      });
+
+      // Update placeholders in Invoice Modal
+      const isZh = state.lang === 'zh-CN';
+      document.getElementById('invCompany').placeholder = isZh ? '请输入营业执照上的公司全称' : 'e.g., Ningbo Precision Valve Import & Export Co., Ltd.';
+      document.getElementById('invContact').placeholder = isZh ? '请输入联系人称呼' : 'Your name';
+      document.getElementById('invChannel').placeholder = isZh ? '工作邮箱或 11 位中国大陆手机号' : 'name@company.com or 11-digit mobile';
+      document.getElementById('invRemark').placeholder = isZh ? '选填：预计月出运票数、多席位需求或按季/年开票偏好（最多 300 字）' : 'Optional: expected monthly volume, extra seats, or billing cadence (max 300 chars)';
+
+      // Re-render dynamic blocks without altering state.region!
+      renderSpecimen();
+      renderRules();
+      updateActiveRegionPill();
+      updateRoiCalculator();
+      renderLegalModalContent();
+
+      try { localStorage.setItem('tdg_lang', state.lang); } catch (_) {}
+    }
+
+    // ─── Demo Launch Feedback ───
+    function handleDemoLaunch(event, anchorEl) {
+      const baseHref = anchorEl.getAttribute('href').split('?')[0];
+      anchorEl.setAttribute('href', `${baseHref}?lang=${encodeURIComponent(state.lang)}`);
+    }
+
+    // ─── Mobile Menu ───
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileDrawer = document.getElementById('mobileDrawer');
+    const mobileMenuIcon = document.getElementById('mobileMenuIcon');
+
+    mobileMenuBtn.addEventListener('click', () => {
+      const open = mobileDrawer.classList.contains('hidden');
+      mobileDrawer.classList.toggle('hidden', !open);
+      mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      mobileMenuIcon.className = open ? 'ph ph-x text-[18px]' : 'ph ph-list text-[18px]';
+    });
+
+    function closeMobileMenu() {
+      mobileDrawer.classList.add('hidden');
+      mobileMenuBtn.setAttribute('aria-expanded', 'false');
+      mobileMenuIcon.className = 'ph ph-list text-[18px]';
+    }
+
+    // ─── Modal A: Corporate Invoice Booking ───
+    function openInvoiceModal(planCode) {
+      state.lastModalTrigger = document.activeElement;
+      const modal = document.getElementById('invoiceModal');
+      document.getElementById('invoiceForm').classList.remove('hidden');
+      document.getElementById('invoiceReceipt').classList.add('hidden');
+
+      const radio = document.querySelector(`input[name="target_plan"][value="${planCode}"]`);
+      if (radio) radio.checked = true;
+      syncRadioCards();
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      setTimeout(() => document.getElementById('invCompany').focus(), 20);
+    }
+
+    function closeInvoiceModal() {
+      document.getElementById('invoiceModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      if (state.lastModalTrigger) state.lastModalTrigger.focus();
+    }
+
+    function syncRadioCards() {
+      const plan = document.querySelector('input[name="target_plan"]:checked')?.value;
+      const vat = document.querySelector('input[name="invoice_type"]:checked')?.value;
+      document.getElementById('radioPlanExporter').dataset.checked = plan === 'cn_exporter' ? 'true' : 'false';
+      document.getElementById('radioPlanForwarder').dataset.checked = plan === 'cn_forwarder' ? 'true' : 'false';
+      document.getElementById('radioVatSpecial').dataset.checked = vat === 'vat_special' ? 'true' : 'false';
+      document.getElementById('radioVatNormal').dataset.checked = vat === 'vat_normal' ? 'true' : 'false';
+    }
+
+    function updateRemarkCount() {
+      const len = document.getElementById('invRemark').value.length;
+      document.getElementById('remarkCounter').textContent = `${len} / 300`;
+    }
+
+    function validateInvoiceField(field) {
+      const isZh = state.lang === 'zh-CN';
+      if (field === 'company') {
+        const el = document.getElementById('invCompany');
+        const err = document.getElementById('errCompany');
+        const val = el.value.trim();
+        const ok = val.length >= 2 && val.length <= 100 && !/[<>]/.test(val);
+        el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        err.textContent = ok ? '' : (isZh ? '请输入完整的企业全称（2–100 字）。' : 'Please enter your legal company name (2–100 characters).');
+        err.classList.toggle('hidden', ok);
+        return ok;
+      }
+      if (field === 'contact') {
+        const el = document.getElementById('invContact');
+        const err = document.getElementById('errContact');
+        const val = el.value.trim();
+        const ok = val.length >= 2 && val.length <= 40 && !/[<>]/.test(val);
+        el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        err.textContent = ok ? '' : (isZh ? '请输入联系人姓名（2–40 字）。' : 'Please enter a contact name (2–40 characters).');
+        err.classList.toggle('hidden', ok);
+        return ok;
+      }
+      if (field === 'channel') {
+        const el = document.getElementById('invChannel');
+        const err = document.getElementById('errChannel');
+        const val = el.value.trim();
+        const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val);
+        const isMobile = /^1[3-9]\d{9}$/.test(val);
+        const ok = isEmail || isMobile;
+        el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        err.textContent = ok ? '' : (isZh ? '请输入有效的工作邮箱或 11 位中国大陆手机号。' : 'Please enter a valid work email or 11-digit mobile number.');
+        err.classList.toggle('hidden', ok);
+        return ok;
+      }
+      return true;
+    }
+
+    function submitInvoiceForm(event) {
+      event.preventDefault();
+      const ok1 = validateInvoiceField('company');
+      const ok2 = validateInvoiceField('contact');
+      const ok3 = validateInvoiceField('channel');
+      if (!ok1) { document.getElementById('invCompany').focus(); return; }
+      if (!ok2) { document.getElementById('invContact').focus(); return; }
+      if (!ok3) { document.getElementById('invChannel').focus(); return; }
+
+      const isZh = state.lang === 'zh-CN';
+      const company = document.getElementById('invCompany').value.trim();
+      const contact = document.getElementById('invContact').value.trim();
+      const channel = document.getElementById('invChannel').value.trim();
+      const plan = document.querySelector('input[name="target_plan"]:checked').value;
+      const vat = document.querySelector('input[name="invoice_type"]:checked').value;
+
+      const randomSeq = Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('receiptCode').textContent = `TDG-CN-2026-${randomSeq}`;
+      document.getElementById('sumCompanyVal').textContent = company;
+      const planLabel = plan === 'cn_forwarder'
+        ? (isZh ? '货代版 ¥899/月' : 'China Forwarder ¥899/mo')
+        : (isZh ? '外贸版 ¥299/月' : 'China Exporter ¥299/mo');
+      const vatLabel = vat === 'vat_special'
+        ? (isZh ? '增值税专用发票' : 'Special VAT Invoice')
+        : (isZh ? '增值税普通发票' : 'General VAT Invoice');
+      document.getElementById('sumPlanVal').textContent = `${planLabel} · ${vatLabel}`;
+      document.getElementById('sumContactVal').textContent = `${contact} · ${channel}`;
+
+      document.getElementById('invoiceForm').classList.add('hidden');
+      document.getElementById('invoiceReceipt').classList.remove('hidden');
+    }
+
+    // ─── Modal B: Legal & Privacy Reader ───
+    function openLegalModal(tab) {
+      state.lastModalTrigger = document.activeElement;
+      state.legalTab = tab || 'disclaimer';
+      renderLegalModalContent();
+      document.getElementById('legalModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeLegalModal() {
+      document.getElementById('legalModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      if (state.lastModalTrigger) state.lastModalTrigger.focus();
+    }
+
+    function switchLegalTab(tab) {
+      state.legalTab = tab;
+      renderLegalModalContent();
+    }
+
+    function renderLegalModalContent() {
+      document.querySelectorAll('[data-legal-tab]').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.legalTab === state.legalTab ? 'true' : 'false');
+      });
+      const body = document.getElementById('legalModalBody');
+      const isZh = state.lang === 'zh-CN';
+
+      if (state.legalTab === 'disclaimer') {
+        body.innerHTML = isZh ? `
+          <p><strong class="text-fg">1. 辅助预检护栏定位：</strong>TradeDocGuard 是面向外贸出口商、货代操作员与报关行的出运前单证辅助核对工具，严格基于 30 项公开确定性规则输出比对结果与原文坐标定位。</p>
+          <p><strong class="text-fg">2. 不构成法律或银行终审背书：</strong>本平台的任何核验结果（包括绿色“通过”状态）均不构成法律意见、报关放行担保或银行依据 UCP 600 / ISBP 745 规则的正式审单背书，亦不承诺免除银行拒付或目的港海关查验风险。</p>
+          <p><strong class="text-fg">3. 人工最终复核与草稿水印：</strong>系统生成的参考整理单据均带显著 <span class="tdg-mono text-fg">DRAFT</span> 草稿水印，严禁未经人工逐项复核即直接作为正式商业发票、装箱单或提单正本提交。</p>
+          <p><strong class="text-fg">4. 责任上限约定：</strong>在适用法律允许范围内，平台对任何间接损失、滞港费、改单费或信用证拒付不承担连带赔偿责任；单次及累计最高责任上限不超过客户近 1 个月向本平台实付的订阅服务费。</p>
+        ` : `
+          <p><strong class="text-fg">1. Auxiliary Guardrail Scope:</strong> TradeDocGuard is a pre-shipment verification assistant for exporters, freight forwarders, and customs brokers, strictly executing 30 published deterministic rules with source coordinate tracing.</p>
+          <p><strong class="text-fg">2. No Legal or Bank UCP 600 Substitution:</strong> Audit findings—including PASS indicators—do not constitute legal counsel, customs clearance guarantees, or bank UCP 600 / ISBP 745 examination approval.</p>
+          <p><strong class="text-fg">3. Mandatory Human Sign-Off &amp; Draft Watermark:</strong> Exported reference documents carry a visible <span class="tdg-mono text-fg">DRAFT</span> watermark and must be reviewed and approved by a qualified operator before loading or bank presentation.</p>
+          <p><strong class="text-fg">4. Limitation of Liability:</strong> TradeDocGuard is not liable for indirect damages, demurrage, amendment charges, or bank discrepancies. Aggregate liability is capped at the prior 1 month of paid subscription fees.</p>
+        `;
+      } else if (state.legalTab === 'privacy') {
+        body.innerHTML = isZh ? `
+          <p><strong class="text-fg">1. 免登录零真实文件采集：</strong>公开落地页与演示模式仅使用 100% 合成脱敏样本，不接收任何真实客户单证。真实单证上传仅在登录后的租户隔离工作区内进行。</p>
+          <p><strong class="text-fg">2. 原件留存周期与敏感字段擦除：</strong>真实单证原件（PDF / Excel）默认在 7 天后自动删除，工作区管理员可配置为 24 小时、7 天、30 天或 60 天。删除原件时同步擦除解析结果中的单价、金额、收发货人地址等商业敏感明文。</p>
+          <p><strong class="text-fg">3. 随时一键立即删除：</strong>单证员在双栏审单台完成导出后，可随时点击「立即删除原件」即时清空存储对象，无需等待自动到期。</p>
+          <p><strong class="text-fg">4. 180 天脱敏存证：</strong>原件与敏感字段擦除后，系统仅留存 180 天不含商业底价的规则通过/告警摘要及原件 SHA-256 哈希回执，供企业合规复盘。</p>
+        ` : `
+          <p><strong class="text-fg">1. Zero Anonymous Real Document Ingestion:</strong> The public landing page and guest demo run exclusively on 100% synthetic sanitized documents. Real shipment audits require an authenticated, tenant-isolated workspace.</p>
+          <p><strong class="text-fg">2. Automated Original Deletion &amp; Sensitive Field Wipe:</strong> Uploaded PDF and Excel originals expire and are deleted after 7 days by default (admin configurable: 24h, 7d, 30d, or 60d), simultaneously wiping extracted unit prices, amounts, and buyer addresses.</p>
+          <p><strong class="text-fg">3. One-Click Immediate Erasure:</strong> Operators may purge source originals directly from the workbench header immediately after copying a correction memo.</p>
+          <p><strong class="text-fg">4. 180-Day Redacted Hash Receipt:</strong> Following erasure, only redacted rule pass/fail logs and file SHA-256 hashes are retained for 180 days to support internal audit trails.</p>
+        `;
+      } else {
+        body.innerHTML = isZh ? `
+          <p><strong class="text-fg">1. 双结算区独立计价：</strong>海外美元区（USD）由合规 Merchant of Record 结算，中国大陆人民币区（CNY）支持对公转账与增值税发票开具。切换界面语言不会触发跨结算区调价。</p>
+          <p><strong class="text-fg">2. 「1 票」计费透明口径：</strong>1 票对应单次出运初始锁定的最多 4 份单证（总页数 ≤30 页、单文件 ≤20MB）；同票内纠偏重跑免费，上传瞬检拦截的异常文件不扣额。</p>
+          <p><strong class="text-fg">3. 用量预警与缓冲：</strong>套餐用量达 80% 时发送预警，并提供 10% 弹性缓冲防止截单窗口期突然停服。</p>
+        ` : `
+          <p><strong class="text-fg">1. Decoupled Dual-Region Billing:</strong> International plans bill in USD via Merchant of Record; Mainland China plans bill in CNY with corporate VAT invoicing. UI language selection never alters billing currency.</p>
+          <p><strong class="text-fg">2. “1 Shipment” Metering Definition:</strong> One shipment covers up to 4 initial files (≤30 pages total, ≤20MB/file). Same-shipment re-runs after field or mapping edits are free; rejected pre-flight files incur zero quota deduction.</p>
+          <p><strong class="text-fg">3. Usage Alerts &amp; Cut-Off Grace Buffer:</strong> Workspaces receive an alert at 80% monthly utilization plus a 10% grace buffer to prevent disruption during vessel cut-offs.</p>
+        `;
+      }
+    }
+
+    // ─── Copy Support Email ───
+    function copySupportEmail() {
+      const label = document.getElementById('copyEmailLabel');
+      const email = 'compliance@tradedocguard.com';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(email).catch(() => {});
+      }
+      label.textContent = state.lang === 'zh-CN' ? '已复制邮箱' : 'Copied!';
+      setTimeout(() => { label.textContent = email; }, 1600);
+    }
+
+    // ─── Keyboard & Backdrop Modal Handlers ───
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!document.getElementById('invoiceModal').classList.contains('hidden')) closeInvoiceModal();
+        if (!document.getElementById('legalModal').classList.contains('hidden')) closeLegalModal();
+        if (!mobileDrawer.classList.contains('hidden')) closeMobileMenu();
+      }
+    });
+
+    document.getElementById('invoiceModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeInvoiceModal();
+    });
+    document.getElementById('legalModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeLegalModal();
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.ruleGroup === 'all') renderRules();
+    });
+
+    // ─── Initial Boot (Parse Safe URL Params / Storage) ───
+    (function init() {
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get('lang');
+      const urlRegion = params.get('region');
+      let storedLang = null;
+      try { storedLang = localStorage.getItem('tdg_lang'); } catch (_) {}
+
+      const initLang = (urlLang === 'zh-CN' || urlLang === 'en')
+        ? urlLang
+        : ((storedLang === 'zh-CN' || storedLang === 'en') ? storedLang : 'en');
+      const initRegion = (urlRegion === 'cny' || urlRegion === 'usd') ? urlRegion : 'usd';
+
+      setBillingRegion(initRegion);
+      setLanguage(initLang);
+    })();
+  </script>
+</body>
+</html>

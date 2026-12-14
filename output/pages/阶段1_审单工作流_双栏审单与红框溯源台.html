@@ -1,0 +1,3187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INV-2026-003 · 双栏审单与红框溯源台 — TradeDocGuard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* ===== 从 tokens.css 原封不动粘贴 ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .caps-label {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: var(--leading-tight);
+    }
+
+    /* ===== DESIGN.md §6 核心组件 CSS ===== */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn-sm {
+      height: 30px;
+      padding: 0 var(--space-3);
+      font-size: var(--text-xs);
+      gap: 6px;
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+    .tdg-btn-danger-solid {
+      background: var(--danger);
+      color: var(--accent-on);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger-solid:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), black 12%);
+    }
+
+    /* 不符点审计卡片（色彩响应型 + 左侧语义色标） */
+    .tdg-finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: var(--space-3) var(--space-4);
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-finding-card:hover {
+      border-color: color-mix(in oklab, var(--accent), var(--border) 35%);
+      background: color-mix(in oklab, var(--accent), var(--surface) 98%);
+    }
+    .tdg-finding-card[data-selected="true"] {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 96%);
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-finding-card:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-finding-card[data-severity="warn"] {
+      border-left-color: var(--warn);
+    }
+    .tdg-finding-card[data-severity="pass"] {
+      border-left-color: var(--success);
+    }
+
+    /* 表单输入框 */
+    .tdg-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-input:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    /* 语义状态与规则等宽徽章 */
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      line-height: var(--leading-tight);
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+    .tdg-badge-neutral {
+      color: var(--fg-2);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .tdg-badge-accent {
+      color: var(--accent);
+      background: color-mix(in oklab, var(--accent), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--accent), transparent 70%);
+    }
+
+    /* 设计签名组件：字符级 Diff 胶囊 & 原文朱砂红定位框 */
+    .tdg-diff-del {
+      font-family: var(--font-mono);
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 88%);
+      text-decoration: line-through;
+      padding: 1px 5px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+    }
+    .tdg-diff-ins {
+      font-family: var(--font-mono);
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 88%);
+      text-decoration: none;
+      padding: 1px 5px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+    }
+    .tdg-evidence-box {
+      position: absolute;
+      border: 2px solid var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 91%);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: box-shadow var(--motion-fast) var(--ease-standard),
+                  opacity var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+      z-index: 15;
+    }
+    .tdg-evidence-box[data-severity="warn"] {
+      border-color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 91%);
+    }
+    .tdg-evidence-box[data-active="false"] {
+      opacity: 0.42;
+      border-style: dashed;
+    }
+    .tdg-evidence-box[data-active="false"]:hover {
+      opacity: 0.92;
+      border-style: solid;
+    }
+    .tdg-evidence-box:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger), transparent 80%);
+    }
+    .tdg-evidence-box[data-severity="warn"]:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--warn), transparent 80%);
+    }
+
+    .tdg-ruler-tag {
+      position: absolute;
+      top: -21px;
+      left: -2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
+      background: var(--danger);
+      color: var(--accent-on);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-evidence-box[data-severity="warn"] .tdg-ruler-tag {
+      background: var(--warn);
+    }
+
+    /* ===== DESIGN.md §7 动效与交互物理 ===== */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes tdgEvidencePulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger), transparent 48%); }
+      100% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--danger), transparent 100%); }
+    }
+    @keyframes tdgWarnPulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--warn), transparent 48%); }
+      100% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--warn), transparent 100%); }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-stagger-item:nth-child(4) { animation-delay: 120ms; }
+    .tdg-evidence-box[data-active="true"] {
+      animation: tdgEvidencePulse 320ms var(--ease-standard) 1;
+    }
+    .tdg-evidence-box[data-severity="warn"][data-active="true"] {
+      animation: tdgWarnPulse 320ms var(--ease-standard) 1;
+    }
+    .tdg-drawer-panel {
+      transition: opacity var(--motion-base) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-evidence-box[data-active="true"],
+      .tdg-evidence-box[data-severity="warn"][data-active="true"],
+      .tdg-btn,
+      .tdg-finding-card,
+      .tdg-drawer-panel {
+        animation: none;
+        transition: none;
+      }
+    }
+
+    /* ===== 左侧 56px 极简图标轨与悬停提示 ===== */
+    .tdg-rail {
+      width: 56px;
+      background: var(--surface-warm);
+      border-right: 1px solid var(--border);
+    }
+    .tdg-rail-item {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-rail-item:hover {
+      background: color-mix(in oklab, var(--fg), transparent 94%);
+      color: var(--fg);
+    }
+    .tdg-rail-item[data-active="true"] {
+      background: color-mix(in oklab, var(--accent), transparent 89%);
+      color: var(--accent);
+    }
+    .tdg-rail-item[data-active="true"]::before {
+      content: "";
+      position: absolute;
+      left: -8px;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      background: var(--accent);
+    }
+    .tdg-tooltip {
+      pointer-events: none;
+      position: absolute;
+      left: 50px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 5px 10px;
+      border-radius: var(--radius-md);
+      background: var(--fg);
+      color: var(--surface);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      white-space: nowrap;
+      opacity: 0;
+      z-index: 60;
+      box-shadow: var(--elev-float);
+      transition: opacity var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-rail-item:hover .tdg-tooltip,
+    .tdg-rail-logo:hover .tdg-tooltip {
+      opacity: 1;
+    }
+
+    /* ===== 快捷键按键徽标 ===== */
+    .tdg-kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-2);
+      line-height: 1;
+    }
+
+    /* ===== 多单并排值徽章 ===== */
+    .tdg-doc-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: var(--text-xs);
+      color: var(--fg);
+      cursor: pointer;
+      max-width: 100%;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-doc-chip:hover {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+    }
+    .tdg-doc-chip[data-mismatch="true"] {
+      border-color: color-mix(in oklab, var(--danger), transparent 55%);
+      background: color-mix(in oklab, var(--danger), transparent 94%);
+    }
+    .tdg-doc-chip[data-mismatch="warn"] {
+      border-color: color-mix(in oklab, var(--warn), transparent 55%);
+      background: color-mix(in oklab, var(--warn), transparent 94%);
+    }
+    .tdg-doc-chip-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-2);
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--surface-warm);
+      border: 1px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+
+    /* ===== 右栏文件 Tab ===== */
+    .tdg-doc-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 12px;
+      border-bottom: 2px solid transparent;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-doc-tab:hover {
+      color: var(--fg);
+      background: color-mix(in oklab, var(--fg), transparent 96%);
+    }
+    .tdg-doc-tab[data-active="true"] {
+      color: var(--fg);
+      font-weight: 600;
+      background: var(--surface);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ===== 印刷级 PDF 单据纸面样式 ===== */
+    .tdg-paper-sheet {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--elev-raised);
+      color: var(--fg);
+      overflow: hidden;
+    }
+    .tdg-paper-watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .tdg-paper-watermark span {
+      transform: rotate(-28deg);
+      font-family: var(--font-mono);
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: color-mix(in oklab, var(--fg), transparent 94%);
+      border: 3px solid color-mix(in oklab, var(--fg), transparent 94%);
+      padding: 8px 20px;
+      border-radius: var(--radius-md);
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    /* ===== Excel 冻结表头电子表格样式 ===== */
+    .tdg-excel-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: var(--text-xs);
+    }
+    .tdg-excel-table th,
+    .tdg-excel-table td {
+      border-right: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 6px 8px;
+      white-space: nowrap;
+    }
+    .tdg-excel-colhdr {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface-warm);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .tdg-excel-rowhdr {
+      position: sticky;
+      left: 0;
+      z-index: 8;
+      background: var(--surface-warm);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      text-align: center;
+      width: 34px;
+      border-right: 1px solid var(--border);
+    }
+    .tdg-excel-frozen {
+      position: sticky;
+      top: 27px;
+      z-index: 9;
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+      color: var(--fg);
+      font-weight: 600;
+      border-bottom: 2px solid var(--border);
+    }
+    .tdg-excel-cell-err {
+      position: relative;
+      background: color-mix(in oklab, var(--danger), transparent 89%);
+      color: var(--danger);
+      font-weight: 700;
+      outline: 2px solid var(--danger);
+      outline-offset: -2px;
+      cursor: pointer;
+    }
+    .tdg-excel-cell-err[data-active="true"] {
+      animation: tdgEvidencePulse 320ms var(--ease-standard) 1;
+    }
+
+    /* ===== 筛选药丸 ===== */
+    .tdg-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: var(--radius-pill);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--fg-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-filter-pill:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+    }
+    .tdg-filter-pill[data-active="true"] {
+      background: var(--fg);
+      color: var(--surface);
+      border-color: var(--fg);
+    }
+
+    /* ===== 滚动条克制微调 ===== */
+    .tdg-scroll::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    .tdg-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .tdg-scroll::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: var(--radius-pill);
+    }
+    .tdg-scroll::-webkit-scrollbar-thumb:hover {
+      background: var(--muted);
+    }
+
+    /* ===== 模态弹窗层 ===== */
+    .tdg-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 58%);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+    }
+    .tdg-modal-backdrop[data-open="true"] {
+      display: flex;
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-modal-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+      overflow: hidden;
+    }
+
+    /* ===== Toast 提示 ===== */
+    .tdg-toast {
+      position: fixed;
+      bottom: 44px;
+      right: 24px;
+      z-index: 100;
+      max-width: 460px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--fg);
+      color: var(--surface);
+      font-size: var(--text-sm);
+      box-shadow: var(--elev-float);
+      border: 1px solid color-mix(in oklab, var(--surface), transparent 82%);
+    }
+    .tdg-toast[data-open="true"] {
+      display: flex;
+      animation: tdgFadeIn var(--motion-fast) var(--ease-standard) both;
+    }
+
+    /* ===== 双轨单选卡 ===== */
+    .tdg-track-opt {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-track-opt:hover {
+      border-color: var(--fg-2);
+    }
+    .tdg-track-opt[data-checked="true"] {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 95%);
+    }
+    .tdg-track-opt[data-track="B"][data-checked="true"] {
+      border-color: var(--danger);
+      background: color-mix(in oklab, var(--danger), var(--surface) 96%);
+    }
+  </style>
+</head>
+<body class="lg:h-screen lg:overflow-hidden flex flex-col">
+
+  <!-- 主应用外框：左侧 56px 图标轨 + 右侧工作区 -->
+  <div class="flex flex-1 min-h-0">
+
+    <!-- 1. 左侧自动折叠 56px 极简图标轨（桌面常驻，移动端收至顶栏） -->
+    <aside class="tdg-rail hidden md:flex flex-col items-center justify-between py-3 shrink-0 z-30" aria-label="主导航">
+      <div class="flex flex-col items-center gap-3">
+        <!-- 品牌精简徽标 → 落地页 -->
+        <a href="阶段1_公开门面_落地页与免费试跑.html"
+           class="tdg-rail-logo relative w-9 h-9 rounded-md flex items-center justify-center transition-colors"
+           style="background: var(--accent); color: var(--accent-on);"
+           aria-label="TradeDocGuard 首页">
+          <i class="ph-bold ph-compass-tool text-lg" aria-hidden="true"></i>
+          <span class="tdg-tooltip">TradeDocGuard · 公开门面与试跑</span>
+        </a>
+
+        <div class="w-6" style="height: 1px; background: var(--border);"></div>
+
+        <!-- 3 项核心业务图标入口 -->
+        <nav class="flex flex-col items-center gap-1.5" aria-label="工作台核心模块">
+          <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-rail-item" data-active="true" aria-label="审单任务台" aria-current="page">
+            <i class="ph-fill ph-files text-xl" aria-hidden="true"></i>
+            <span class="tdg-tooltip">审单任务台 (Audits)</span>
+          </a>
+          <a href="阶段1_主数据资产_客户抬头与HS编码库.html" class="tdg-rail-item" aria-label="客户抬头与HS编码库">
+            <i class="ph ph-address-book text-xl" aria-hidden="true"></i>
+            <span class="tdg-tooltip">客户抬头与 HS 编码库 (Master Data)</span>
+          </a>
+          <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-rail-item" aria-label="配额计费与隐私设置">
+            <i class="ph ph-shield-check text-xl" aria-hidden="true"></i>
+            <span class="tdg-tooltip">配额计费与隐私设置 (Billing &amp; Privacy)</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- 底部配额与账号微标 -->
+      <div class="flex flex-col items-center gap-2">
+        <a href="阶段1_账户与合规_配额计费与隐私设置.html"
+           class="tdg-rail-item flex-col gap-0.5"
+           style="height: auto; padding: 6px 4px;"
+           aria-label="月度余票 38/40">
+          <span class="font-mono-num font-semibold" style="font-size: 10px; color: var(--fg);">38/40</span>
+          <span class="w-6 h-1 rounded-full overflow-hidden" style="background: var(--border);">
+            <span class="block h-full" style="width: 95%; background: var(--success);"></span>
+          </span>
+          <span class="tdg-tooltip">Exporter 套餐 · 本月剩余 38 / 40 票</span>
+        </a>
+        <div class="tdg-rail-item font-mono-num text-xs font-semibold"
+             style="background: var(--surface); border: 1px solid var(--border); color: var(--fg);"
+             tabindex="0" role="button" aria-label="当前操作员林哲">
+          LZ
+          <span class="tdg-tooltip">林哲 · 单证主管 (lin.zhe@minghui-opto.cn)</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主列（演示条 + 顶栏控制条 + 双栏工作台 + 底部免责声明） -->
+    <div class="flex-1 min-w-0 flex flex-col min-h-0">
+
+      <!-- 轻量演示态引导条（可关闭，含跳转登录注册） -->
+      <div id="demo-banner"
+           class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs border-b"
+           style="background: var(--surface-warm); border-color: var(--border); color: var(--fg-2);">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="tdg-badge tdg-badge-neutral" style="font-size: 11px;">
+            <i class="ph-bold ph-flask" aria-hidden="true"></i>
+            SANDBOX · CASE 02+03
+          </span>
+          <span class="truncate">
+            当前载入脱敏陷阱演示票（覆盖 L/C 抬头漂移、CI 行算术差、PL 毛净重倒挂与 UCP 600 日期预警）· 全部红框联动与纠偏交互已开放体验
+          </span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="阶段1_账号门禁_登录与注册.html"
+             class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-medium transition-colors"
+             style="background: var(--surface); border: 1px solid var(--accent); color: var(--accent);">
+            <i class="ph-bold ph-upload-simple" aria-hidden="true"></i>
+            <span>注册上传自己的真实单证</span>
+            <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
+          </a>
+          <button type="button" onclick="document.getElementById('demo-banner').style.display='none'"
+                  class="p-1 rounded hover:opacity-80"
+                  style="color: var(--muted);"
+                  aria-label="收起演示提示条">
+            <i class="ph ph-x text-sm" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. 顶部票次状态条（吸顶） -->
+      <header class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 border-b z-20"
+              style="background: var(--surface); border-color: var(--border);">
+
+        <!-- 左：返回 + 票号 + 模式 + 红绿灯汇总胶囊 -->
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <a href="阶段1_审单工作流_审单任务列表.html"
+             class="inline-flex items-center justify-center w-8 h-8 rounded-md border transition-colors"
+             style="background: var(--surface); border-color: var(--border); color: var(--fg-2);"
+             title="返回审单任务列表">
+            <i class="ph-bold ph-arrow-left text-base" aria-hidden="true"></i>
+          </a>
+
+          <!-- 移动端 Logo 回首页 -->
+          <a href="阶段1_公开门面_落地页与免费试跑.html"
+             class="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-md"
+             style="background: var(--accent); color: var(--accent-on);"
+             title="TradeDocGuard 首页">
+            <i class="ph-bold ph-compass-tool text-base" aria-hidden="true"></i>
+          </a>
+
+          <div class="flex items-center gap-2">
+            <h1 class="font-mono-num font-bold tracking-tight" style="font-size: var(--text-lg); color: var(--fg); line-height: var(--leading-tight);">
+              INV-2026-003
+            </h1>
+            <span class="tdg-badge tdg-badge-accent">
+              <i class="ph-bold ph-bank" aria-hidden="true"></i>
+              L/C Mode
+            </span>
+          </div>
+
+          <span class="hidden xl:inline-block h-4" style="width: 1px; background: var(--border);"></span>
+
+          <!-- 红绿灯汇总胶囊（点击快捷筛选左栏） -->
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="规则红绿灯汇总">
+            <button type="button" id="pill-p0" onclick="setFilter('p0')" class="tdg-badge tdg-badge-danger cursor-pointer" title="点击仅看 P0 致命不符点">
+              <i class="ph-fill ph-x-circle" aria-hidden="true"></i>
+              <span id="count-p0">3 P0 Critical</span>
+            </button>
+            <button type="button" id="pill-p1" onclick="setFilter('p1')" class="tdg-badge tdg-badge-warn cursor-pointer" title="点击仅看 P1 琥珀预警">
+              <i class="ph-fill ph-warning" aria-hidden="true"></i>
+              <span id="count-p1">1 P1 Warning</span>
+            </button>
+            <button type="button" id="pill-pass" onclick="setFilter('all')" class="tdg-badge tdg-badge-success cursor-pointer" title="点击查看全部 30 条规则（含已通过）">
+              <i class="ph-fill ph-check-circle" aria-hidden="true"></i>
+              <span id="count-pass">26 Passed</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 右：核销进度 + 快捷键徽标 + 危险次按钮「Wipe Originals Now / 立即删除本票原件」 -->
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <!-- 核销进度 -->
+          <div class="flex items-center gap-2">
+            <div class="flex flex-col items-end">
+              <span id="verified-label" class="font-mono-num text-xs font-semibold" style="color: var(--fg); line-height: 1.1;">
+                Verified 1 / 4
+              </span>
+              <div class="w-20 h-1.5 mt-1 rounded-full overflow-hidden" style="background: var(--border-soft);">
+                <div id="verified-bar" class="h-full rounded-full transition-all" style="width: 25%; background: var(--success);"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 快捷键微提示 -->
+          <div class="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-md border text-xs"
+               style="background: var(--bg); border-color: var(--border-soft); color: var(--muted);">
+            <span class="inline-flex items-center gap-1">
+              <kbd class="tdg-kbd">J</kbd><kbd class="tdg-kbd">K</kbd> 切错
+            </span>
+            <span style="color: var(--border);">|</span>
+            <span class="inline-flex items-center gap-1">
+              <kbd class="tdg-kbd">Space</kbd> 标已核销
+            </span>
+          </div>
+
+          <!-- 擦除倒计时 / 存证态 + 危险次按钮 -->
+          <div class="flex items-center gap-2">
+            <span id="retention-badge" class="hidden 2xl:inline-flex items-center gap-1 font-mono-num text-xs" style="color: var(--muted);">
+              <i class="ph ph-clock-countdown" aria-hidden="true"></i>
+              6d 14h 自动擦除
+            </span>
+            <button type="button" id="btn-wipe-trigger" onclick="openWipeModal()" class="tdg-btn tdg-btn-danger tdg-btn-sm">
+              <i class="ph-bold ph-trash" aria-hidden="true"></i>
+              <span>Wipe Originals Now / 立即删除本票原件</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 3. 双栏审单与红框溯源主体区（左 45% + 右 55%） -->
+      <main class="flex-1 min-h-0 flex flex-col lg:flex-row">
+
+        <!-- ==================== 左栏（45% · 审单清单与行内双轨纠偏） ==================== -->
+        <section class="w-full lg:w-[45%] flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r"
+                 style="background: var(--bg); border-color: var(--border);"
+                 aria-label="审单清单与双轨纠偏">
+
+          <!-- 筛选与规则分组控制条 -->
+          <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b"
+               style="background: var(--surface); border-color: var(--border-soft);">
+            <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="规则状态筛选">
+              <button type="button" class="tdg-filter-pill" data-filter="issues" data-active="true" onclick="setFilter('issues')">
+                待处理异常 <span id="tab-cnt-issues" class="font-mono-num">4</span>
+              </button>
+              <button type="button" class="tdg-filter-pill" data-filter="p0" data-active="false" onclick="setFilter('p0')">
+                P0 致命 <span id="tab-cnt-p0" class="font-mono-num">3</span>
+              </button>
+              <button type="button" class="tdg-filter-pill" data-filter="p1" data-active="false" onclick="setFilter('p1')">
+                P1 预警 <span id="tab-cnt-p1" class="font-mono-num">1</span>
+              </button>
+              <button type="button" class="tdg-filter-pill" data-filter="all" data-active="false" onclick="setFilter('all')">
+                全部 30 项
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs font-mono-num" style="color: var(--muted);">
+              <i class="ph-fill ph-seal-check" style="color: var(--success);" aria-hidden="true"></i>
+              <span>Decimal Exact · L1</span>
+            </div>
+          </div>
+
+          <!-- 原件已擦除脱敏提示横幅（默认隐藏，擦除后显示） -->
+          <div id="wiped-left-banner" class="hidden shrink-0 px-4 py-2 border-b text-xs flex items-center justify-between gap-2"
+               style="background: color-mix(in oklab, var(--warn), transparent 92%); border-color: color-mix(in oklab, var(--warn), transparent 70%); color: var(--warn);">
+            <div class="flex items-center gap-2">
+              <i class="ph-bold ph-shield-check text-sm shrink-0" aria-hidden="true"></i>
+              <span>原件与商业明文已安全擦除，下方数值已脱敏且纠偏/草稿 PDF 导出已锁定。</span>
+            </div>
+            <button type="button" onclick="resetDemoState()" class="font-medium underline shrink-0">复位演示</button>
+          </div>
+
+          <!-- 不符点卡片滚动流 -->
+          <div id="findings-list" class="flex-1 overflow-y-auto tdg-scroll p-3.5 space-y-3">
+            <!-- JS 渲染高保真卡片与 26 条已通过规则 -->
+          </div>
+
+          <!-- 固底交付动作区 -->
+          <div class="shrink-0 px-4 py-3 border-t space-y-2"
+               style="background: var(--surface); border-color: var(--border); box-shadow: var(--elev-raised);">
+            <!-- 主行动按钮：复制勘误清单 -->
+            <button type="button" id="btn-amendment" onclick="openAmendmentModal()" class="tdg-btn tdg-btn-primary w-full justify-between px-3.5">
+              <span class="inline-flex items-center gap-2">
+                <i class="ph-bold ph-copy text-base" aria-hidden="true"></i>
+                <span>Copy Amendment Sheet / 复制勘误清单</span>
+              </span>
+              <span id="amendment-count-pill" class="font-mono-num text-xs px-2 py-0.5 rounded-full"
+                    style="background: color-mix(in oklab, var(--accent-on), transparent 82%); color: var(--accent-on);">
+                3 项入单
+              </span>
+            </button>
+            <!-- 双次级行动按钮 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" id="btn-export-pdf" onclick="openExportModal()" class="tdg-btn tdg-btn-secondary tdg-btn-sm w-full">
+                <i class="ph-bold ph-file-pdf text-sm" aria-hidden="true"></i>
+                <span>Export Draft CI/PL PDF</span>
+              </button>
+              <button type="button" id="btn-promote-master" onclick="promoteToMasterData()" class="tdg-btn tdg-btn-secondary tdg-btn-sm w-full">
+                <i class="ph-bold ph-database text-sm" aria-hidden="true"></i>
+                <span id="promote-label">Promote to Master Data / 沉淀抬头与 HS</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 右栏（55% · 多文档原文证据预览台） ==================== -->
+        <section class="w-full lg:w-[55%] flex flex-col min-h-0"
+                 style="background: var(--surface-warm);"
+                 aria-label="多文档原文证据预览台">
+
+          <!-- 顶部多文档 Tab 切换栏（原件未擦除时显示） -->
+          <div id="right-doc-header" class="shrink-0">
+            <div class="flex items-center justify-between border-b px-2 overflow-x-auto tdg-scroll"
+                 style="background: var(--surface-warm); border-color: var(--border);">
+              <div class="flex items-center" role="tablist" aria-label="单据文档切换">
+                <button type="button" class="tdg-doc-tab" data-doc="ci" data-active="false" onclick="switchDoc('ci')">
+                  <i class="ph-fill ph-file-pdf text-sm" style="color: var(--danger);" aria-hidden="true"></i>
+                  <span class="font-mono-num">CI_2026_003.pdf</span>
+                  <span class="tdg-badge tdg-badge-neutral" style="padding: 1px 4px; font-size: 10px;">L1</span>
+                  <span id="dot-ci" class="w-2 h-2 rounded-full" style="background: var(--danger);" title="含 P0/P1 锚点"></span>
+                </button>
+                <button type="button" class="tdg-doc-tab" data-doc="pl" data-active="false" onclick="switchDoc('pl')">
+                  <i class="ph-fill ph-file-xls text-sm" style="color: var(--success);" aria-hidden="true"></i>
+                  <span class="font-mono-num">PL_2026_002.xlsx</span>
+                  <span class="tdg-badge tdg-badge-neutral" style="padding: 1px 4px; font-size: 10px;">L1</span>
+                  <span id="dot-pl" class="w-2 h-2 rounded-full" style="background: var(--danger);" title="含 P0 锚点"></span>
+                </button>
+                <button type="button" class="tdg-doc-tab" data-doc="bl" data-active="true" onclick="switchDoc('bl')">
+                  <i class="ph-fill ph-file-pdf text-sm" style="color: var(--danger);" aria-hidden="true"></i>
+                  <span class="font-mono-num">Draft_BL_2026_003.pdf</span>
+                  <span class="tdg-badge tdg-badge-neutral" style="padding: 1px 4px; font-size: 10px;">L1</span>
+                  <span id="dot-bl" class="w-2 h-2 rounded-full" style="background: var(--danger);" title="含 P0 锚点"></span>
+                </button>
+                <button type="button" class="tdg-doc-tab" data-doc="lc" data-active="false" onclick="switchDoc('lc')">
+                  <i class="ph-fill ph-file-text text-sm" style="color: var(--accent);" aria-hidden="true"></i>
+                  <span class="font-mono-num">LC_MT700.pdf</span>
+                  <span class="tdg-badge tdg-badge-neutral" style="padding: 1px 4px; font-size: 10px;">L1</span>
+                </button>
+              </div>
+              <div class="hidden xl:flex items-center gap-1 pr-2 font-mono-num text-xs" style="color: var(--muted);">
+                <kbd class="tdg-kbd">1</kbd>-<kbd class="tdg-kbd">4</kbd>
+              </div>
+            </div>
+
+            <!-- PDF 预览工具栏 -->
+            <div id="toolbar-pdf" class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b text-xs"
+                 style="background: var(--surface); border-color: var(--border-soft);">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1 font-mono-num px-2 py-0.5 rounded border"
+                      style="background: var(--bg); border-color: var(--border); color: var(--fg);">
+                  Page 1 / 1
+                </span>
+                <div class="inline-flex items-center rounded border overflow-hidden" style="border-color: var(--border);">
+                  <button type="button" onclick="adjustZoom(-10)" class="px-2 py-0.5 hover:opacity-80" style="background: var(--surface); color: var(--fg-2);" aria-label="缩小">
+                    <i class="ph-bold ph-minus" aria-hidden="true"></i>
+                  </button>
+                  <span id="pdf-zoom-label" class="font-mono-num px-2 py-0.5 border-x" style="border-color: var(--border-soft); color: var(--fg);">100%</span>
+                  <button type="button" onclick="adjustZoom(10)" class="px-2 py-0.5 hover:opacity-80" style="background: var(--surface); color: var(--fg-2);" aria-label="放大">
+                    <i class="ph-bold ph-plus" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <span id="active-coord-readout" class="tdg-badge tdg-badge-danger">
+                  <i class="ph-bold ph-crosshair" aria-hidden="true"></i>
+                  R24 · Page 1 [0.18, 0.24]
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none" style="color: var(--fg-2);">
+                  <input type="checkbox" id="toggle-all-boxes" checked onchange="toggleOtherBoxes(this.checked)" class="rounded">
+                  <span>显示同页辅助锚点</span>
+                </label>
+                <button type="button" onclick="refocusEvidence()" class="tdg-btn tdg-btn-secondary tdg-btn-sm" style="height: 26px; padding: 0 8px;">
+                  <i class="ph-bold ph-crosshair-simple" aria-hidden="true"></i>
+                  <span>回焦红框</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Excel 公式与坐标工具栏（切至 PL_2026_002.xlsx 时显示） -->
+            <div id="toolbar-excel" class="hidden flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b text-xs"
+                 style="background: var(--surface); border-color: var(--border-soft);">
+              <div class="flex items-center gap-2 flex-1 min-w-0">
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border font-mono-num font-semibold"
+                      style="background: var(--surface-warm); border-color: var(--border); color: var(--fg);">
+                  <i class="ph-bold ph-table" style="color: var(--success);" aria-hidden="true"></i>
+                  Sheet: Packing List
+                </span>
+                <span id="excel-cell-badge" class="tdg-badge tdg-badge-danger">
+                  Cell F9
+                </span>
+                <div class="flex-1 min-w-[160px] flex items-center gap-2 px-2.5 py-0.5 rounded border font-mono-num truncate"
+                     style="background: var(--bg); border-color: var(--border); color: var(--fg-2);">
+                  <span class="italic font-semibold" style="color: var(--muted);">fx</span>
+                  <span id="excel-formula-val" class="truncate">420.50  (R09 告警：净重 420.50 kg &gt; G9 毛重 410.00 kg)</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono-num"
+                      style="background: color-mix(in oklab, var(--accent), transparent 92%); color: var(--accent);">
+                  <i class="ph-bold ph-push-pin" aria-hidden="true"></i>
+                  冻结表头 Row 5
+                </span>
+                <button type="button" onclick="focusExcelAnomaly()" class="tdg-btn tdg-btn-secondary tdg-btn-sm" style="height: 26px; padding: 0 8px;">
+                  <i class="ph-bold ph-crosshair-simple" aria-hidden="true"></i>
+                  <span>定位 F9:G9</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右栏主证据视口容器 -->
+          <div id="evidence-viewport" class="flex-1 overflow-auto tdg-scroll p-4 md:p-5 relative">
+
+            <!-- ==================== 文档 1：Draft_BL_2026_003.pdf ==================== -->
+            <div id="doc-view-bl" class="doc-pane">
+              <div class="tdg-paper-sheet" id="paper-bl">
+                <div class="tdg-paper-watermark"><span>DRAFT CHECK COPY</span></div>
+
+                <!-- 顶部承运人表头 -->
+                <div class="flex items-start justify-between p-4 border-b-2" style="border-color: var(--fg);">
+                  <div>
+                    <div class="caps-label" style="color: var(--accent);">COSCO SHIPPING LINES CO., LTD.</div>
+                    <div class="font-bold mt-0.5" style="font-size: 16px; letter-spacing: 0.04em;">BILL OF LADING — DRAFT FOR SHIPPER APPROVAL</div>
+                    <div class="text-xs mt-0.5" style="color: var(--muted);">PORT-TO-PORT OR COMBINED TRANSPORT · NON-NEGOTIABLE COPY</div>
+                  </div>
+                  <div class="text-right font-mono-num">
+                    <div class="caps-label" style="color: var(--muted);">B/L NUMBER</div>
+                    <div class="font-bold text-sm" style="color: var(--fg);">COSU6389412050</div>
+                    <div class="text-xs mt-0.5" style="color: var(--muted);">BOOKING: SHAE26031904</div>
+                  </div>
+                </div>
+
+                <!-- 发货人 / 收货人 / 通知人 网格 -->
+                <div class="grid grid-cols-12 border-b text-xs" style="border-color: var(--border);">
+                  <div class="col-span-7 border-r" style="border-color: var(--border);">
+                    <!-- Shipper -->
+                    <div class="p-3 border-b" style="border-color: var(--border-soft);">
+                      <div class="caps-label mb-1" style="color: var(--muted);">2. SHIPPER / EXPORTER</div>
+                      <div class="font-mono-num font-semibold leading-snug" style="color: var(--fg);">
+                        SHANGHAI MINGHUI OPTOELECTRONICS CO., LTD.<br>
+                        NO. 888 JINKE ROAD, PUDONG NEW AREA,<br>
+                        SHANGHAI 201203, P.R. CHINA
+                      </div>
+                    </div>
+
+                    <!-- Consignee（叠加 R24 朱砂红坐标框） -->
+                    <div class="p-3 border-b" style="border-color: var(--border-soft); min-height: 92px;">
+                      <div class="caps-label mb-1.5" style="color: var(--muted);">3. CONSIGNEE (STRICT L/C COMPLIANCE)</div>
+                      <div class="font-mono-num font-semibold leading-snug pr-2" style="color: var(--fg);">
+                        <div class="relative inline-block px-1 py-0.5 mb-0.5">
+                          APEX GLOBAL TRADING PRIVATE LIMITED
+                          <!-- 朱砂红定位框 R24 -->
+                          <div id="ev-bl-r24"
+                               class="tdg-evidence-box"
+                               data-finding="R24"
+                               data-severity="p0"
+                               data-active="true"
+                               onclick="selectFinding('R24', 'bl')"
+                               style="inset: -2px -5px;">
+                            <span class="tdg-ruler-tag">
+                              <i class="ph-bold ph-crosshair" aria-hidden="true"></i>
+                              R24 · Page 1 [0.18, 0.24]
+                            </span>
+                          </div>
+                        </div>
+                        <div>PLOT 42, MIDC INDUSTRIAL AREA,</div>
+                        <div>NAVI MUMBAI 400705, MAHARASHTRA, INDIA</div>
+                      </div>
+                    </div>
+
+                    <!-- Notify Party -->
+                    <div class="p-3">
+                      <div class="caps-label mb-1" style="color: var(--muted);">4. NOTIFY PARTY</div>
+                      <div class="font-mono-num leading-snug" style="color: var(--fg-2);">
+                        SAME AS CONSIGNEE · ATTN: MR. RAJESH MEHTA<br>
+                        TEL: +91-22-4890-2214 · IEC: 0314098211
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 右半栏 船名航次 / 港口 / 运费条款 -->
+                  <div class="col-span-5 flex flex-col justify-between">
+                    <div class="p-3 border-b" style="border-color: var(--border-soft);">
+                      <div class="caps-label mb-1" style="color: var(--muted);">DOCUMENTARY CREDIT REF.</div>
+                      <div class="font-mono-num font-semibold">LC-SG-2026-88412</div>
+                      <div class="text-xs mt-1" style="color: var(--muted);">ISSUING BANK: DBS BANK LTD, SINGAPORE</div>
+                    </div>
+                    <div class="p-3 border-b grid grid-cols-2 gap-2" style="border-color: var(--border-soft);">
+                      <div>
+                        <div class="caps-label" style="color: var(--muted);">OCEAN VESSEL</div>
+                        <div class="font-mono-num font-semibold mt-0.5">COSCO DENALI</div>
+                      </div>
+                      <div>
+                        <div class="caps-label" style="color: var(--muted);">VOYAGE NO.</div>
+                        <div class="font-mono-num font-semibold mt-0.5">048W</div>
+                      </div>
+                    </div>
+                    <div class="p-3 border-b" style="border-color: var(--border-soft);">
+                      <div class="caps-label" style="color: var(--muted);">PORT OF LOADING</div>
+                      <div class="font-mono-num font-semibold mt-0.5">SHANGHAI, CHINA</div>
+                    </div>
+                    <div class="p-3 border-b" style="border-color: var(--border-soft);">
+                      <div class="caps-label" style="color: var(--muted);">PORT OF DISCHARGE</div>
+                      <div class="font-mono-num font-semibold mt-0.5">NHAVA SHEVA, INDIA</div>
+                    </div>
+                    <div class="p-3">
+                      <div class="caps-label" style="color: var(--muted);">FREIGHT &amp; CHARGES</div>
+                      <div class="font-mono-num font-semibold mt-0.5">FREIGHT PREPAID · CY-CY</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 货描与箱量明细表 -->
+                <div class="p-3 border-b text-xs" style="border-color: var(--border);">
+                  <div class="grid grid-cols-12 pb-1.5 mb-2 border-b font-semibold" style="border-color: var(--border); color: var(--muted);">
+                    <div class="col-span-3 caps-label">MARKS &amp; CONTAINER</div>
+                    <div class="col-span-2 caps-label">NO. OF PKGS</div>
+                    <div class="col-span-4 caps-label">DESCRIPTION OF GOODS</div>
+                    <div class="col-span-2 caps-label text-right">GROSS WT</div>
+                    <div class="col-span-1 caps-label text-right">CBM</div>
+                  </div>
+                  <div class="grid grid-cols-12 font-mono-num leading-relaxed">
+                    <div class="col-span-3 pr-2">
+                      N/M<br>
+                      CSNU7428190<br>
+                      40'GP / SEAL:<br>
+                      CN992841
+                    </div>
+                    <div class="col-span-2 font-semibold">
+                      120 CTNS<br>
+                      <span style="color: var(--muted); font-weight: 400;">PALLETIZED</span>
+                    </div>
+                    <div class="col-span-4 pr-2">
+                      SHIPPER'S LOAD &amp; COUNT<br>
+                      LED INDUSTRIAL HIGH-BAY LUMINAIRES,<br>
+                      LED DRIVERS &amp; MOUNTING KITS<br>
+                      HS CODE: 8539.52 / 8504.40<br>
+                      INV NO.: INV-2026-003
+                    </div>
+                    <div class="col-span-2 text-right font-semibold">
+                      2,480.00<br>
+                      KGS
+                    </div>
+                    <div class="col-span-1 text-right font-semibold">
+                      18.60
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 底部装船批注与日期（叠加 R27 琥珀锚点框） -->
+                <div class="grid grid-cols-12 p-3 text-xs items-center relative">
+                  <div class="col-span-6 pr-3">
+                    <div class="caps-label" style="color: var(--muted);">NUMBER OF ORIGINAL B(S)/L</div>
+                    <div class="font-mono-num font-semibold mt-0.5">THREE (3) ORIGINALS</div>
+                    <div class="mt-1" style="color: var(--muted);">PLACE OF ISSUE: SHANGHAI, CHINA</div>
+                  </div>
+                  <div class="col-span-6 p-2.5 rounded border" style="border-color: var(--border-soft); background: var(--bg);">
+                    <div class="caps-label" style="color: var(--muted);">LADEN ON BOARD THE VESSEL</div>
+                    <div class="relative inline-block font-mono-num font-bold mt-1.5 px-1 py-0.5" style="font-size: 13px; color: var(--fg);">
+                      CLEAN ON BOARD: 2026-03-17
+                      <!-- R27 琥珀证据定位框 -->
+                      <div id="ev-bl-r27"
+                           class="tdg-evidence-box"
+                           data-finding="R27"
+                           data-severity="warn"
+                           data-active="false"
+                           onclick="selectFinding('R27', 'bl')"
+                           style="inset: -2px -5px;">
+                        <span class="tdg-ruler-tag">
+                          <i class="ph-bold ph-warning" aria-hidden="true"></i>
+                          R27 · Page 1 [0.54, 0.84]
+                        </span>
+                      </div>
+                    </div>
+                    <div class="font-mono-num mt-1" style="color: var(--muted);">AS AGENT FOR THE CARRIER · COSCO SHANGHAI</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==================== 文档 2：CI_2026_003.pdf ==================== -->
+            <div id="doc-view-ci" class="doc-pane hidden">
+              <div class="tdg-paper-sheet" id="paper-ci">
+                <!-- 发票抬头 -->
+                <div class="p-4 border-b-2 flex items-start justify-between" style="border-color: var(--fg);">
+                  <div>
+                    <div class="font-bold" style="font-size: 15px; letter-spacing: 0.03em;">SHANGHAI MINGHUI OPTOELECTRONICS CO., LTD.</div>
+                    <div class="font-mono-num text-xs mt-0.5" style="color: var(--muted);">NO. 888 JINKE ROAD, PUDONG NEW AREA, SHANGHAI 201203, CHINA</div>
+                    <div class="font-mono-num text-xs" style="color: var(--muted);">TEL: +86-21-5080-9910 · EXPORT LICENSE: 310115MA1K902X</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-bold tracking-wider" style="font-size: 17px; color: var(--accent);">COMMERCIAL INVOICE</div>
+                    <div class="font-mono-num text-xs mt-0.5" style="color: var(--muted);">ORIGINAL · PAGE 1 OF 1</div>
+                  </div>
+                </div>
+
+                <!-- 买方抬头与发票元数据 -->
+                <div class="grid grid-cols-12 border-b text-xs" style="border-color: var(--border);">
+                  <div class="col-span-7 p-3 border-r" style="border-color: var(--border);">
+                    <div class="caps-label mb-1.5" style="color: var(--muted);">TO / CONSIGNEE</div>
+                    <div class="font-mono-num font-semibold leading-snug" style="color: var(--fg);">
+                      <div class="relative inline-block px-1 py-0.5 mb-0.5">
+                        APEX GLOBAL TRADING PVT LTD
+                        <!-- R24 参照定位框（CI 端正确值） -->
+                        <div id="ev-ci-r24"
+                             class="tdg-evidence-box"
+                             data-finding="R24"
+                             data-severity="p0"
+                             data-active="false"
+                             onclick="selectFinding('R24', 'ci')"
+                             style="inset: -2px -5px;">
+                          <span class="tdg-ruler-tag">R24 (CI Ref) · Page 1 [0.06, 0.21]</span>
+                        </div>
+                      </div>
+                      <div>PLOT 42, MIDC INDUSTRIAL AREA,</div>
+                      <div>NAVI MUMBAI 400705, MAHARASHTRA, INDIA</div>
+                    </div>
+                  </div>
+                  <div class="col-span-5 p-3 space-y-1.5 font-mono-num">
+                    <div class="flex justify-between">
+                      <span style="color: var(--muted);">INVOICE NO.:</span>
+                      <span class="font-semibold">INV-2026-003</span>
+                    </div>
+                    <div class="flex justify-between relative py-0.5 px-1 -mx-1">
+                      <span style="color: var(--muted);">INVOICE DATE:</span>
+                      <span class="font-bold" style="color: var(--warn);">2026-03-19</span>
+                      <!-- R27 发票日期锚点框 -->
+                      <div id="ev-ci-r27"
+                           class="tdg-evidence-box"
+                           data-finding="R27"
+                           data-severity="warn"
+                           data-active="false"
+                           onclick="selectFinding('R27', 'ci')"
+                           style="inset: -2px -3px;">
+                        <span class="tdg-ruler-tag">R27 · Page 1 [0.64, 0.22]</span>
+                      </div>
+                    </div>
+                    <div class="flex justify-between">
+                      <span style="color: var(--muted);">L/C NO.:</span>
+                      <span class="font-semibold">LC-SG-2026-88412</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span style="color: var(--muted);">TRADE TERM:</span>
+                      <span class="font-semibold">CIF NHAVA SHEVA</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 发票明细表（精确栅格行，保证 R01 红框 100% 贴合第 2 行无位移漂移） -->
+                <div class="p-4 text-xs">
+                  <div class="grid grid-cols-12 gap-2 pb-1.5 border-b-2" style="border-color: var(--fg); color: var(--muted);">
+                    <div class="col-span-1 caps-label">LINE</div>
+                    <div class="col-span-5 caps-label">DESCRIPTION &amp; HS CODE</div>
+                    <div class="col-span-2 caps-label text-right">QTY</div>
+                    <div class="col-span-2 caps-label text-right">UNIT PRICE</div>
+                    <div class="col-span-2 caps-label text-right">AMOUNT</div>
+                  </div>
+
+                  <div class="font-mono-num divide-y" style="border-color: var(--border-soft);">
+                    <!-- Line 1 -->
+                    <div class="grid grid-cols-12 gap-2 py-2.5 items-center">
+                      <div class="col-span-1">01</div>
+                      <div class="col-span-5">
+                        <div class="font-semibold" style="font-family: var(--font-body);">Industrial LED High-Bay 200W IP65 (SKU-LED-200)</div>
+                        <div style="color: var(--muted);">HS CODE: 8539.5200 · 40 CTNS</div>
+                      </div>
+                      <div class="col-span-2 text-right">800 PCS</div>
+                      <div class="col-span-2 text-right">$24.50</div>
+                      <div class="col-span-2 text-right font-semibold">$19,600.00</div>
+                    </div>
+
+                    <!-- Line 2：R01 算术差 +$50.00 行（带精准贴合红框） -->
+                    <div class="relative grid grid-cols-12 gap-2 py-3 px-1 -mx-1 my-1 items-center"
+                         style="background: color-mix(in oklab, var(--danger), transparent 95%);">
+                      <div class="col-span-1 font-bold" style="color: var(--danger);">02</div>
+                      <div class="col-span-5">
+                        <div class="font-semibold" style="font-family: var(--font-body);">Constant-Current LED Driver 150W (SKU-DRV-150)</div>
+                        <div style="color: var(--muted);">HS CODE: 8504.4099 · 35 CTNS</div>
+                      </div>
+                      <div class="col-span-2 text-right font-semibold">1,250 PCS</div>
+                      <div class="col-span-2 text-right font-semibold">$14.80</div>
+                      <div class="col-span-2 text-right font-bold" style="color: var(--danger);">$18,550.00</div>
+
+                      <!-- 叠加在 Line 2 的朱砂红定位框 R01 -->
+                      <div id="ev-ci-r01"
+                           class="tdg-evidence-box"
+                           data-finding="R01"
+                           data-severity="p0"
+                           data-active="false"
+                           onclick="selectFinding('R01', 'ci')"
+                           style="inset: -2px -4px;">
+                        <span class="tdg-ruler-tag">
+                          <i class="ph-bold ph-calculator" aria-hidden="true"></i>
+                          R01 · Page 1 [0.06, 0.56] · 1,250 × $14.80 = $18,500.00 (Δ +$50.00)
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Line 3 -->
+                    <div class="grid grid-cols-12 gap-2 py-2.5 items-center">
+                      <div class="col-span-1">03</div>
+                      <div class="col-span-5">
+                        <div class="font-semibold" style="font-family: var(--font-body);">Explosion-Proof Floodlight 400W (SKU-LED-400)</div>
+                        <div style="color: var(--muted);">HS CODE: 8539.5200 · 33 CTNS</div>
+                      </div>
+                      <div class="col-span-2 text-right">200 PCS</div>
+                      <div class="col-span-2 text-right">$38.00</div>
+                      <div class="col-span-2 text-right font-semibold">$7,600.00</div>
+                    </div>
+
+                    <!-- Line 4 -->
+                    <div class="grid grid-cols-12 gap-2 py-2.5 items-center border-b" style="border-color: var(--border);">
+                      <div class="col-span-1">04</div>
+                      <div class="col-span-5">
+                        <div class="font-semibold" style="font-family: var(--font-body);">Stainless Mounting Bracket Kit (SKU-MNT-010)</div>
+                        <div style="color: var(--muted);">HS CODE: 7326.9090 · 12 CTNS</div>
+                      </div>
+                      <div class="col-span-2 text-right">400 SETS</div>
+                      <div class="col-span-2 text-right">$6.125</div>
+                      <div class="col-span-2 text-right font-semibold">$2,450.00</div>
+                    </div>
+                  </div>
+
+                  <!-- 发票总计与签章 -->
+                  <div class="mt-4 pt-3 border-t flex items-end justify-between text-xs" style="border-color: var(--border);">
+                    <div>
+                      <div class="caps-label" style="color: var(--muted);">SAY TOTAL U.S. DOLLARS</div>
+                      <div class="font-mono-num font-semibold mt-0.5">FORTY-EIGHT THOUSAND TWO HUNDRED ONLY</div>
+                      <div class="font-mono-num mt-1" style="color: var(--muted);">TOTAL PACKAGES: 120 CTNS · COUNTRY OF ORIGIN: CHINA</div>
+                    </div>
+                    <div class="text-right font-mono-num">
+                      <div class="caps-label" style="color: var(--muted);">TOTAL CIF AMOUNT</div>
+                      <div class="font-bold mt-0.5" style="font-size: 16px; color: var(--fg);">USD 48,200.00</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==================== 文档 3：PL_2026_002.xlsx（冻结表头电子表格） ==================== -->
+            <div id="doc-view-pl" class="doc-pane hidden">
+              <div class="rounded-md border overflow-hidden" style="background: var(--surface); border-color: var(--border); box-shadow: var(--elev-raised);">
+                <div class="overflow-auto tdg-scroll" style="max-height: 540px;">
+                  <table class="tdg-excel-table font-mono-num">
+                    <thead>
+                      <tr>
+                        <th class="tdg-excel-colhdr" style="width: 34px; left: 0; z-index: 12;"></th>
+                        <th class="tdg-excel-colhdr">A</th>
+                        <th class="tdg-excel-colhdr">B</th>
+                        <th class="tdg-excel-colhdr">C</th>
+                        <th class="tdg-excel-colhdr">D</th>
+                        <th class="tdg-excel-colhdr">E</th>
+                        <th class="tdg-excel-colhdr">F</th>
+                        <th class="tdg-excel-colhdr">G</th>
+                        <th class="tdg-excel-colhdr">H</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <!-- Meta Rows 1-4 -->
+                      <tr>
+                        <td class="tdg-excel-rowhdr">1</td>
+                        <td colspan="8" class="font-bold" style="font-size: 13px; color: var(--accent); background: var(--bg);">
+                          PACKING LIST · SHANGHAI MINGHUI OPTOELECTRONICS CO., LTD.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td class="tdg-excel-rowhdr">2</td>
+                        <td style="color: var(--muted);">INVOICE NO.</td>
+                        <td class="font-semibold">INV-2026-003</td>
+                        <td style="color: var(--muted);">L/C NO.</td>
+                        <td colspan="2" class="font-semibold">LC-SG-2026-88412</td>
+                        <td style="color: var(--muted);">DATE</td>
+                        <td colspan="2">2026-03-19</td>
+                      </tr>
+                      <tr>
+                        <td class="tdg-excel-rowhdr">3</td>
+                        <td style="color: var(--muted);">CONSIGNEE</td>
+                        <td colspan="4" class="font-semibold">APEX GLOBAL TRADING PVT LTD</td>
+                        <td style="color: var(--muted);">VESSEL</td>
+                        <td colspan="2">COSCO DENALI / 048W</td>
+                      </tr>
+                      <tr>
+                        <td class="tdg-excel-rowhdr">4</td>
+                        <td colspan="8" style="color: var(--muted); background: var(--bg);">
+                          PORT OF LOADING: SHANGHAI, CHINA → PORT OF DISCHARGE: NHAVA SHEVA, INDIA
+                        </td>
+                      </tr>
+
+                      <!-- Frozen Table Header Row 5 -->
+                      <tr>
+                        <td class="tdg-excel-rowhdr" style="top: 27px; z-index: 11;">5</td>
+                        <td class="tdg-excel-frozen">Line</td>
+                        <td class="tdg-excel-frozen">SKU &amp; Goods Description</td>
+                        <td class="tdg-excel-frozen">HS Code</td>
+                        <td class="tdg-excel-frozen text-right">CTNS</td>
+                        <td class="tdg-excel-frozen text-right">Qty (PCS)</td>
+                        <td class="tdg-excel-frozen text-right">Net Weight (kg)</td>
+                        <td class="tdg-excel-frozen text-right">Gross Weight (kg)</td>
+                        <td class="tdg-excel-frozen text-right">Volume (CBM)</td>
+                      </tr>
+
+                      <!-- Data Rows 6-11 -->
+                      <tr onclick="inspectExcelCell('F6', '640.00', 'Line 1 Net Weight 640.00 kg ≤ Gross Weight 688.00 kg (PASS)')">
+                        <td class="tdg-excel-rowhdr">6</td>
+                        <td>01</td>
+                        <td style="font-family: var(--font-body);">SKU-LED-200 High-Bay 200W IP65</td>
+                        <td>8539.5200</td>
+                        <td class="text-right">40</td>
+                        <td class="text-right">800</td>
+                        <td class="text-right">640.00</td>
+                        <td class="text-right">688.00</td>
+                        <td class="text-right">6.20</td>
+                      </tr>
+                      <tr onclick="inspectExcelCell('F7', '525.00', 'Line 2 Net Weight 525.00 kg ≤ Gross Weight 562.50 kg (PASS)')">
+                        <td class="tdg-excel-rowhdr">7</td>
+                        <td>02</td>
+                        <td style="font-family: var(--font-body);">SKU-DRV-150 LED Driver 150W</td>
+                        <td>8504.4099</td>
+                        <td class="text-right">35</td>
+                        <td class="text-right">1,250</td>
+                        <td class="text-right">525.00</td>
+                        <td class="text-right">562.50</td>
+                        <td class="text-right">4.80</td>
+                      </tr>
+                      <tr onclick="inspectExcelCell('F8', '310.00', 'Line 3 Net Weight 310.00 kg ≤ Gross Weight 339.50 kg (PASS)')">
+                        <td class="tdg-excel-rowhdr">8</td>
+                        <td>03</td>
+                        <td style="font-family: var(--font-body);">SKU-LED-300 Floodlight 300W</td>
+                        <td>8539.5200</td>
+                        <td class="text-right">15</td>
+                        <td class="text-right">120</td>
+                        <td class="text-right">310.00</td>
+                        <td class="text-right">339.50</td>
+                        <td class="text-right">2.40</td>
+                      </tr>
+
+                      <!-- Row 9: R09 净重 > 毛重 物理倒挂 -->
+                      <tr id="excel-row-9" style="background: color-mix(in oklab, var(--danger), transparent 96%);">
+                        <td class="tdg-excel-rowhdr" style="color: var(--danger); background: color-mix(in oklab, var(--danger), transparent 88%);">9</td>
+                        <td class="font-bold" style="color: var(--danger);">04</td>
+                        <td class="font-semibold" style="font-family: var(--font-body);">SKU-LED-400 Explosion-Proof 400W</td>
+                        <td>8539.5200</td>
+                        <td class="text-right">18</td>
+                        <td class="text-right">200</td>
+                        <td id="excel-cell-f9"
+                            class="tdg-excel-cell-err text-right"
+                            data-active="false"
+                            onclick="selectFinding('R09', 'pl'); inspectExcelCell('F9', '420.50', 'R09 致命告警：Packing List!F9 净重 420.50 kg > G9 毛重 410.00 kg（倒挂 +10.50 kg）')">
+                          420.50
+                        </td>
+                        <td id="excel-cell-g9"
+                            class="tdg-excel-cell-err text-right"
+                            data-active="false"
+                            onclick="selectFinding('R09', 'pl'); inspectExcelCell('G9', '410.00', 'R09 致命告警：Packing List!G9 毛重 410.00 kg < F9 净重 420.50 kg（疑似净毛重填反）')">
+                          410.00
+                        </td>
+                        <td class="text-right">3.40</td>
+                      </tr>
+
+                      <tr onclick="inspectExcelCell('F10', '435.00', 'Line 5 Net Weight 435.00 kg ≤ Gross Weight 480.00 kg (PASS)')">
+                        <td class="tdg-excel-rowhdr">10</td>
+                        <td>05</td>
+                        <td style="font-family: var(--font-body);">SKU-MNT-010 Mounting Bracket Kit</td>
+                        <td>7326.9090</td>
+                        <td class="text-right">12</td>
+                        <td class="text-right">400</td>
+                        <td class="text-right">435.00</td>
+                        <td class="text-right">480.00</td>
+                        <td class="text-right">1.80</td>
+                      </tr>
+
+                      <!-- Total Row 11 -->
+                      <tr style="background: var(--surface-warm); font-weight: 700;">
+                        <td class="tdg-excel-rowhdr">11</td>
+                        <td colspan="3">TOTAL (5 PACKING LINES)</td>
+                        <td class="text-right">120</td>
+                        <td class="text-right">2,770</td>
+                        <td class="text-right">2,330.50</td>
+                        <td class="text-right">2,480.00</td>
+                        <td class="text-right">18.60</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- 表格底部异常坐标卡槽 + Sheet 标签 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t text-xs"
+                     style="background: var(--surface-warm); border-color: var(--border);">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-t font-mono-num font-semibold border border-b-0"
+                          style="background: var(--surface); border-color: var(--border); color: var(--accent);">
+                      Packing List
+                    </span>
+                    <span class="px-2.5 py-1 font-mono-num" style="color: var(--muted);">Container Summary</span>
+                  </div>
+                  <div class="inline-flex items-center gap-1.5 font-mono-num font-semibold" style="color: var(--danger);">
+                    <i class="ph-fill ph-warning-circle" aria-hidden="true"></i>
+                    <span>R09 Anchor: Packing List!F9 (420.50) &gt; G9 (410.00) · Δ +10.50 kg</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==================== 文档 4：LC_MT700.pdf（SWIFT MT700 原文） ==================== -->
+            <div id="doc-view-lc" class="doc-pane hidden">
+              <div class="tdg-paper-sheet" id="paper-lc">
+                <div class="p-4 border-b-2 flex items-start justify-between" style="border-color: var(--fg);">
+                  <div>
+                    <div class="caps-label" style="color: var(--accent);">SWIFT FIN 700 · ISSUE OF A DOCUMENTARY CREDIT</div>
+                    <div class="font-mono-num font-bold mt-0.5" style="font-size: 14px;">IRREVOCABLE DOCUMENTARY CREDIT · UCP 600</div>
+                  </div>
+                  <div class="text-right font-mono-num text-xs">
+                    <div>SENDER: <strong>DBSGSGSGXXX</strong></div>
+                    <div>RECEIVER: <strong>BKCHCNBJ300</strong></div>
+                  </div>
+                </div>
+
+                <div class="p-4 font-mono-num text-xs leading-relaxed space-y-2.5 relative">
+                  <div class="grid grid-cols-12 gap-2 border-b pb-2" style="border-color: var(--border-soft);">
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:27: SEQ OF TOTAL</div>
+                    <div class="col-span-9">1/1</div>
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:40A: FORM OF L/C</div>
+                    <div class="col-span-9">IRREVOCABLE</div>
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:20: CREDIT NUMBER</div>
+                    <div class="col-span-9 font-bold">LC-SG-2026-88412</div>
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:31C: ISSUE DATE</div>
+                    <div class="col-span-9">2026-02-28</div>
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:32B: CURRENCY/AMT</div>
+                    <div class="col-span-9 font-bold">USD 48,200.00 (TOLERANCE 0/0)</div>
+                  </div>
+
+                  <!-- :50: Applicant (叠加 R24 L/C 基线锚点框) -->
+                  <div class="grid grid-cols-12 gap-2 border-b pb-2.5" style="border-color: var(--border-soft);">
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:50: APPLICANT</div>
+                    <div class="col-span-9 font-semibold py-0.5">
+                      <div class="relative inline-block px-1 py-0.5 mb-0.5">
+                        APEX GLOBAL TRADING PVT LTD
+                        <div id="ev-lc-r24"
+                             class="tdg-evidence-box"
+                             data-finding="R24"
+                             data-severity="p0"
+                             data-active="false"
+                             onclick="selectFinding('R24', 'lc')"
+                             style="inset: -2px -5px;">
+                          <span class="tdg-ruler-tag">R24 (L/C Master) · Page 1 [0.24, 0.36]</span>
+                        </div>
+                      </div>
+                      <div>PLOT 42, MIDC INDUSTRIAL AREA,</div>
+                      <div>NAVI MUMBAI 400705, INDIA</div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-12 gap-2 border-b pb-2" style="border-color: var(--border-soft);">
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:59: BENEFICIARY</div>
+                    <div class="col-span-9">
+                      SHANGHAI MINGHUI OPTOELECTRONICS CO., LTD.<br>
+                      NO. 888 JINKE ROAD, PUDONG NEW AREA, SHANGHAI 201203, CHINA
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-12 gap-2 border-b pb-2 relative" style="border-color: var(--border-soft);">
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:44E: LOADING PORT</div>
+                    <div class="col-span-9">SHANGHAI, CHINA</div>
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:44F: DISCHARGE PORT</div>
+                    <div class="col-span-9">NHAVA SHEVA, INDIA</div>
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:44C: LATEST SHIP DT</div>
+                    <div class="col-span-9 font-bold">
+                      <span class="relative inline-block px-1">
+                        2026-03-22
+                        <div id="ev-lc-r27"
+                             class="tdg-evidence-box"
+                             data-finding="R27"
+                             data-severity="warn"
+                             data-active="false"
+                             onclick="selectFinding('R27', 'lc')"
+                             style="inset: -2px -5px;">
+                          <span class="tdg-ruler-tag">R27 (L/C §44C) · Page 1 [0.24, 0.62]</span>
+                        </div>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-12 gap-2">
+                    <div class="col-span-3 font-semibold" style="color: var(--muted);">:46A: DOCS REQUIRED</div>
+                    <div class="col-span-9" style="color: var(--fg-2);">
+                      1. SIGNED COMMERCIAL INVOICE IN 3 ORIGINALS SHOWING EXACT APPLICANT NAME.<br>
+                      2. FULL SET 3/3 CLEAN ON BOARD OCEAN B/L MARKED FREIGHT PREPAID.<br>
+                      3. DETAILED PACKING LIST STATING NET &amp; GROSS WEIGHT PER ITEM.<br>
+                      4. SUBJECT TO UCP 600 (2007 REVISION, ICC PUB. NO. 600).
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==================== 已安全擦除存证态（点击 Wipe Originals Now 确认后替换显示） ==================== -->
+            <div id="doc-view-wiped" class="hidden max-w-2xl mx-auto my-2">
+              <div class="rounded-lg border p-6 space-y-5"
+                   style="background: var(--surface); border-color: var(--border); box-shadow: var(--elev-raised);">
+
+                <!-- 印章头部 -->
+                <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b" style="border-color: var(--border-soft);">
+                  <div class="flex items-start gap-3">
+                    <div class="w-11 h-11 rounded-md flex items-center justify-center shrink-0"
+                         style="background: color-mix(in oklab, var(--success), transparent 88%); color: var(--success); border: 1px solid color-mix(in oklab, var(--success), transparent 70%);">
+                      <i class="ph-fill ph-seal-check text-2xl" aria-hidden="true"></i>
+                    </div>
+                    <div>
+                      <div class="tdg-badge tdg-badge-success mb-1.5">
+                        ORIGINALS SAFELY WIPED · 180-DAY CUSTODY ACTIVE
+                      </div>
+                      <h2 class="font-bold" style="font-size: var(--text-xl); color: var(--fg); line-height: var(--leading-tight);">
+                        本票原件已安全擦除 · 脱敏存证生效
+                      </h2>
+                    </div>
+                  </div>
+                  <button type="button" onclick="resetDemoState()" class="tdg-btn tdg-btn-secondary tdg-btn-sm">
+                    <i class="ph-bold ph-arrow-counter-clockwise" aria-hidden="true"></i>
+                    <span>复位演示原件</span>
+                  </button>
+                </div>
+
+                <!-- 180 天存证声明 -->
+                <p class="text-sm leading-relaxed" style="color: var(--fg-2);">
+                  本票 4 份原始单证文件（PDF / Excel）及解析中间层中的商业敏感明文（单价、金额、重量明细与客户详细地址）已完成物理删除与数据库 <span class="font-mono-num">PRAGMA secure_delete=ON</span> 覆写，不可恢复。以下脱敏审计元数据与原件 64 位 SHA-256 指纹将安全留存 <strong>180 天</strong>，供内部风控与贸易合规追溯。
+                </p>
+
+                <!-- 存证真值表 -->
+                <div class="rounded-md border p-4 space-y-2.5 text-xs font-mono-num"
+                     style="background: var(--bg); border-color: var(--border);">
+                  <div class="grid grid-cols-12 gap-2">
+                    <span class="col-span-4" style="color: var(--muted);">AUDIT RUN ID</span>
+                    <span class="col-span-8 font-semibold">INV-2026-003 (L/C Mode · Revision 4)</span>
+                  </div>
+                  <div class="grid grid-cols-12 gap-2">
+                    <span class="col-span-4" style="color: var(--muted);">WIPED TIMESTAMP</span>
+                    <span id="wipe-ts-val" class="col-span-8 font-semibold">—</span>
+                  </div>
+                  <div class="grid grid-cols-12 gap-2">
+                    <span class="col-span-4" style="color: var(--muted);">TRIGGER &amp; OPERATOR</span>
+                    <span class="col-span-8">MANUAL_IMMEDIATE · lin.zhe@minghui-opto.cn</span>
+                  </div>
+                  <div class="grid grid-cols-12 gap-2">
+                    <span class="col-span-4" style="color: var(--muted);">RULESET &amp; HITS</span>
+                    <span class="col-span-8">Ruleset v1.0 (30 Rules) · Hit: R24, R01, R09, R27</span>
+                  </div>
+                  <div class="grid grid-cols-12 gap-2">
+                    <span class="col-span-4" style="color: var(--muted);">CUSTODY UNTIL</span>
+                    <span id="wipe-until-val" class="col-span-8 font-semibold" style="color: var(--success);">— (180 天存证期)</span>
+                  </div>
+                </div>
+
+                <!-- 64 位 SHA-256 哈希清单 -->
+                <div class="space-y-2">
+                  <div class="caps-label" style="color: var(--muted);">原件 64 位 SHA-256 完整性存证指纹（4 FILES）</div>
+                  <div class="space-y-2 font-mono-num text-xs">
+                    <div class="p-2.5 rounded border flex items-center justify-between gap-2" style="background: var(--surface); border-color: var(--border-soft);">
+                      <div class="min-w-0">
+                        <div class="font-semibold" style="color: var(--fg);">CI_2026_003.pdf <span style="color: var(--muted);">(218 KB · WIPED)</span></div>
+                        <div class="truncate mt-0.5" style="color: var(--muted);">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</div>
+                      </div>
+                      <button type="button" onclick="copyText('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', '已复制 CI_2026_003.pdf SHA-256 哈希')"
+                              class="tdg-btn tdg-btn-secondary tdg-btn-sm shrink-0">复制</button>
+                    </div>
+                    <div class="p-2.5 rounded border flex items-center justify-between gap-2" style="background: var(--surface); border-color: var(--border-soft);">
+                      <div class="min-w-0">
+                        <div class="font-semibold" style="color: var(--fg);">PL_2026_002.xlsx <span style="color: var(--muted);">(46 KB · WIPED)</span></div>
+                        <div class="truncate mt-0.5" style="color: var(--muted);">9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</div>
+                      </div>
+                      <button type="button" onclick="copyText('9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', '已复制 PL_2026_002.xlsx SHA-256 哈希')"
+                              class="tdg-btn tdg-btn-secondary tdg-btn-sm shrink-0">复制</button>
+                    </div>
+                    <div class="p-2.5 rounded border flex items-center justify-between gap-2" style="background: var(--surface); border-color: var(--border-soft);">
+                      <div class="min-w-0">
+                        <div class="font-semibold" style="color: var(--fg);">Draft_BL_2026_003.pdf <span style="color: var(--muted);">(312 KB · WIPED)</span></div>
+                        <div class="truncate mt-0.5" style="color: var(--muted);">4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a</div>
+                      </div>
+                      <button type="button" onclick="copyText('4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a', '已复制 Draft_BL_2026_003.pdf SHA-256 哈希')"
+                              class="tdg-btn tdg-btn-secondary tdg-btn-sm shrink-0">复制</button>
+                    </div>
+                    <div class="p-2.5 rounded border flex items-center justify-between gap-2" style="background: var(--surface); border-color: var(--border-soft);">
+                      <div class="min-w-0">
+                        <div class="font-semibold" style="color: var(--fg);">LC_MT700.pdf <span style="color: var(--muted);">(154 KB · WIPED)</span></div>
+                        <div class="truncate mt-0.5" style="color: var(--muted);">7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730</div>
+                      </div>
+                      <button type="button" onclick="copyText('7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730', '已复制 LC_MT700.pdf SHA-256 哈希')"
+                              class="tdg-btn tdg-btn-secondary tdg-btn-sm shrink-0">复制</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-soft);">
+                  <button type="button" onclick="copyWipeReceipt()" class="tdg-btn tdg-btn-secondary tdg-btn-sm">
+                    <i class="ph-bold ph-copy" aria-hidden="true"></i>
+                    <span>复制脱敏存证回执（文本）</span>
+                  </button>
+                  <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="text-xs font-medium inline-flex items-center gap-1" style="color: var(--accent);">
+                    <span>前往 180 天存证总账</span>
+                    <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+      </main>
+
+      <!-- 4. 底部克制单行法律免责声明栏 -->
+      <footer class="shrink-0 px-4 py-1.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
+              style="background: var(--surface); border-color: var(--border); color: var(--muted);">
+        <span class="truncate">
+          TradeDocGuard 仅提供出运前 30 项确定性硬规则防错预检辅助，不替代银行 UCP 600 法律审单或海关专业裁定；交单与订舱前请人工复核原件与特殊软条款。
+        </span>
+        <span class="font-mono-num shrink-0" style="font-size: 11px;">
+          Ruleset v1.0 · 30 Deterministic Rules · Decimal Exact
+        </span>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- ==================== 模态框 1：三态《勘误清单》 ==================== -->
+  <div id="modal-amendment" class="tdg-modal-backdrop" data-open="false" role="dialog" aria-modal="true" aria-labelledby="amendment-modal-title">
+    <div class="tdg-modal-card">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b" style="border-color: var(--border);">
+        <div>
+          <h2 id="amendment-modal-title" class="font-bold text-base" style="color: var(--fg);">
+            Copy Amendment Sheet / 复制《勘误清单》
+          </h2>
+          <p class="text-xs mt-0.5" style="color: var(--muted);">
+            自动汇总已确认的原件错误（不含轨道 A 解析纠偏），按责任单据分组，可直接发海外船代或国内工厂。
+          </p>
+        </div>
+        <button type="button" onclick="closeModal('modal-amendment')" class="p-1.5 rounded hover:opacity-80" style="color: var(--muted);" aria-label="关闭弹窗">
+          <i class="ph-bold ph-x text-base" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <!-- 语言三态切换 -->
+      <div class="px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2" style="background: var(--bg); border-color: var(--border-soft);">
+        <div class="inline-flex rounded-md p-0.5 border" style="background: var(--surface-warm); border-color: var(--border);" role="tablist" aria-label="勘误清单语态切换">
+          <button type="button" class="amend-lang-btn px-3 py-1 rounded text-xs font-medium" data-lang="en" onclick="setAmendmentLang('en')">
+            EN（英文 · 海外船代）
+          </button>
+          <button type="button" class="amend-lang-btn px-3 py-1 rounded text-xs font-medium" data-lang="zh" onclick="setAmendmentLang('zh')">
+            中文（国内工厂/财务）
+          </button>
+          <button type="button" class="amend-lang-btn px-3 py-1 rounded text-xs font-medium" data-lang="bi" onclick="setAmendmentLang('bi')">
+            双语（跨国抄送归档）
+          </button>
+        </div>
+        <span class="tdg-badge tdg-badge-neutral">Exporter 轻署名页脚</span>
+      </div>
+
+      <!-- 勘误正文预览 -->
+      <div class="p-5 overflow-y-auto tdg-scroll flex-1">
+        <pre id="amendment-preview"
+             class="p-4 rounded-md border font-mono-num text-xs leading-relaxed whitespace-pre-wrap select-all m-0"
+             style="background: var(--bg); border-color: var(--border); color: var(--fg);"></pre>
+      </div>
+
+      <div class="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-2" style="background: var(--surface); border-color: var(--border);">
+        <button type="button" onclick="copyBLOnlyAmendment()" class="tdg-btn tdg-btn-secondary tdg-btn-sm">
+          <i class="ph-bold ph-anchor" aria-hidden="true"></i>
+          <span>仅复制发船代部分 (Draft B/L)</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeModal('modal-amendment')" class="tdg-btn tdg-btn-secondary tdg-btn-sm">关闭</button>
+          <button type="button" onclick="copyFullAmendment()" class="tdg-btn tdg-btn-primary tdg-btn-sm">
+            <i class="ph-bold ph-copy" aria-hidden="true"></i>
+            <span>一键复制全部</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 模态框 2：导出草稿水印 CI/PL PDF ==================== -->
+  <div id="modal-export" class="tdg-modal-backdrop" data-open="false" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="tdg-modal-card" style="max-width: 580px;">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b" style="border-color: var(--border);">
+        <div>
+          <h2 id="export-modal-title" class="font-bold text-base" style="color: var(--fg);">
+            Export Draft CI/PL PDF · 导出修正版草稿参考单证
+          </h2>
+          <p class="text-xs mt-0.5" style="color: var(--muted);">
+            仅支持内部单据（CI / PL）导出草稿参考版，每页强制加盖不可移除草稿水印。
+          </p>
+        </div>
+        <button type="button" onclick="closeModal('modal-export')" class="p-1.5 rounded hover:opacity-80" style="color: var(--muted);" aria-label="关闭弹窗">
+          <i class="ph-bold ph-x text-base" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto tdg-scroll space-y-4">
+        <!-- 外部单据提醒 -->
+        <div class="p-3 rounded-md border text-xs flex items-start gap-2"
+             style="background: color-mix(in oklab, var(--warn), transparent 92%); border-color: color-mix(in oklab, var(--warn), transparent 72%); color: var(--warn);">
+          <i class="ph-fill ph-lock-simple text-sm mt-0.5 shrink-0" aria-hidden="true"></i>
+          <span>
+            <strong>外部单据锁定提示：</strong>Draft B/L 的 <span class="font-mono-num">R24</span> 收货人后缀错误属于船代外部单据，不会在本草稿 PDF 中重出，请通过《勘误清单》发船代改单。
+          </span>
+        </div>
+
+        <!-- 导出勾选清单 -->
+        <div class="space-y-2">
+          <div class="caps-label" style="color: var(--muted);">选择拟导出文件</div>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer" style="border-color: var(--border); background: var(--surface);">
+            <input type="checkbox" checked class="mt-0.5 export-doc-chk">
+            <div class="text-xs">
+              <div class="font-semibold" style="color: var(--fg);">修正版商业发票草稿 · <span class="font-mono-num">INV-2026-003_DRAFT_CI.pdf</span></div>
+              <div class="font-mono-num mt-0.5" style="color: var(--muted);">应用内部草稿修正：R01 Line 2 金额 $18,550.00 → $18,500.00</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer" style="border-color: var(--border); background: var(--surface);">
+            <input type="checkbox" checked class="mt-0.5 export-doc-chk">
+            <div class="text-xs">
+              <div class="font-semibold" style="color: var(--fg);">修正版装箱单草稿 · <span class="font-mono-num">PL_2026_002_DRAFT_PL.pdf</span></div>
+              <div class="font-mono-num mt-0.5" style="color: var(--muted);">应用内部草稿修正：R09 Row 9 毛净重校准 NW 410.00 kg / GW 420.50 kg</div>
+            </div>
+          </label>
+          <label class="flex items-start gap-2.5 p-2.5 rounded-md border cursor-pointer" style="border-color: var(--border); background: var(--surface);">
+            <input type="checkbox" checked class="mt-0.5">
+            <div class="text-xs">
+              <div class="font-semibold" style="color: var(--fg);">附带 30 项确定性规则审计摘要页</div>
+              <div class="mt-0.5" style="color: var(--muted);">记录核销进度、规则版本与双轨处理轨迹</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- 水印预览条 -->
+        <div class="p-3 rounded-md border text-center font-mono-num text-xs font-bold tracking-widest"
+             style="background: var(--surface-warm); border-color: var(--border); color: var(--fg-2); border-style: dashed;">
+          MANDATORY WATERMARK: DRAFT REFERENCE — VERIFY BEFORE SUBMISSION
+        </div>
+
+        <!-- 强制人工复核勾选 -->
+        <label class="flex items-start gap-2.5 p-3 rounded-md border cursor-pointer"
+               style="background: var(--bg); border-color: var(--accent);">
+          <input type="checkbox" id="chk-human-review" onchange="updateExportBtnState()" class="mt-0.5">
+          <span class="text-xs leading-relaxed" style="color: var(--fg);">
+            <strong>人工复核确认（必选）：</strong>我已对照右侧单据原文完成逐项核对，知晓本工具为 30 项确定性硬规则防错预检辅助，不替代银行 UCP 600 法律审单，交单前将自行复核原件与全部信用证特殊软条款。
+          </span>
+        </label>
+      </div>
+
+      <div class="px-5 py-3 border-t flex items-center justify-end gap-2" style="background: var(--surface); border-color: var(--border);">
+        <button type="button" onclick="closeModal('modal-export')" class="tdg-btn tdg-btn-secondary tdg-btn-sm">取消</button>
+        <button type="button" id="btn-confirm-export" disabled onclick="confirmExportDraftPdf()" class="tdg-btn tdg-btn-primary tdg-btn-sm">
+          <i class="ph-bold ph-download-simple" aria-hidden="true"></i>
+          <span>确认复核并导出草稿 PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 模态框 3：立即删除本票原件二次确认 ==================== -->
+  <div id="modal-wipe" class="tdg-modal-backdrop" data-open="false" role="dialog" aria-modal="true" aria-labelledby="wipe-modal-title">
+    <div class="tdg-modal-card" style="max-width: 540px;">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b" style="border-color: var(--border);">
+        <div class="flex items-center gap-2">
+          <i class="ph-fill ph-warning-octagon text-xl" style="color: var(--danger);" aria-hidden="true"></i>
+          <h2 id="wipe-modal-title" class="font-bold text-base" style="color: var(--fg);">
+            确认立即删除本票原件并擦除敏感明文？
+          </h2>
+        </div>
+        <button type="button" onclick="closeModal('modal-wipe')" class="p-1.5 rounded hover:opacity-80" style="color: var(--muted);" aria-label="关闭弹窗">
+          <i class="ph-bold ph-x text-base" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <p class="leading-relaxed" style="color: var(--fg-2);">
+          为保障外贸商业底价与客户名单安全，确认后系统将立即对票次 <strong class="font-mono-num">INV-2026-003</strong> 执行不可逆原件擦除：
+        </p>
+
+        <div class="p-3 rounded-md border font-mono-num space-y-1.5" style="background: var(--bg); border-color: var(--border);">
+          <div class="caps-label mb-1" style="color: var(--muted);">将被物理删除的 4 份原件</div>
+          <div class="flex justify-between"><span>CI_2026_003.pdf</span><span style="color: var(--danger);">218 KB · 物理删除</span></div>
+          <div class="flex justify-between"><span>PL_2026_002.xlsx</span><span style="color: var(--danger);">46 KB · 物理删除</span></div>
+          <div class="flex justify-between"><span>Draft_BL_2026_003.pdf</span><span style="color: var(--danger);">312 KB · 物理删除</span></div>
+          <div class="flex justify-between"><span>LC_MT700.pdf</span><span style="color: var(--danger);">154 KB · 物理删除</span></div>
+        </div>
+
+        <ul class="space-y-1.5 pl-4 list-disc leading-relaxed" style="color: var(--fg-2);">
+          <li>原件文件及抽取中间层中的单价、总额、重量明细与地址明文将立即彻底清空且不可恢复；</li>
+          <li>无法再预览右侧原文红框或导出修正版草稿 CI/PL PDF；</li>
+          <li>系统将保留 4 份文件的 <strong>64 位 SHA-256 哈希</strong>与脱敏规则审计存证 <strong>180 天</strong>。</li>
+        </ul>
+
+        <label class="flex items-start gap-2.5 p-3 rounded-md border cursor-pointer"
+               style="background: color-mix(in oklab, var(--danger), transparent 95%); border-color: color-mix(in oklab, var(--danger), transparent 68%);">
+          <input type="checkbox" id="chk-wipe-confirm" onchange="updateWipeBtnState()" class="mt-0.5">
+          <span style="color: var(--fg);">
+            我已确认复制所需《勘误清单》或完成草稿导出，知晓立即删除原件不可撤销。
+          </span>
+        </label>
+      </div>
+
+      <div class="px-5 py-3 border-t flex items-center justify-end gap-2" style="background: var(--surface); border-color: var(--border);">
+        <button type="button" onclick="closeModal('modal-wipe')" class="tdg-btn tdg-btn-secondary tdg-btn-sm">取消</button>
+        <button type="button" id="btn-confirm-wipe" disabled onclick="executeWipeOriginals()" class="tdg-btn tdg-btn-danger-solid tdg-btn-sm">
+          <i class="ph-bold ph-trash" aria-hidden="true"></i>
+          <span>确认立即删除原件</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局非阻塞 Toast -->
+  <div id="tdg-toast" class="tdg-toast" data-open="false" role="status" aria-live="polite">
+    <i id="toast-icon" class="ph-fill ph-check-circle text-lg shrink-0" style="color: var(--success);" aria-hidden="true"></i>
+    <div id="toast-body" class="flex-1 text-xs leading-snug"></div>
+    <button type="button" onclick="hideToast()" class="p-0.5 opacity-75 hover:opacity-100" aria-label="关闭通知">
+      <i class="ph ph-x text-sm" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <script>
+    /* =====================================================================
+     * TradeDocGuard 双栏审单与红框溯源台 — 确定性状态机与真实交互脚本
+     * ===================================================================== */
+
+    const INITIAL_FINDINGS = [
+      {
+        id: 'R24',
+        severity: 'p0',
+        originalSeverity: 'p0',
+        group: '实体 Diff',
+        title: '收货人严格字符比对（Consignee Strict Diff）',
+        ruleRef: 'UCP 600 Art. 14(d) · 实体防漂移红线',
+        summary: 'Draft B/L 收货人公司后缀为 PRIVATE LIMITED，与 CI 及 L/C 开证申请人 PVT LTD 存在实质词元漂移，交单极易触发银行不符点拒付。',
+        redactedSummary: 'Draft B/L 与 CI / L/C 存在收货人实质词元后缀差异（商业抬头明文已按合规策略擦除）。',
+        primaryDoc: 'bl',
+        primaryAnchorId: 'ev-bl-r24',
+        coordLabel: 'R24 · Page 1 [0.18, 0.24]',
+        ownership: 'EXTERNAL',
+        targetDocName: 'Draft B/L (Draft_BL_2026_003.pdf)',
+        verified: false,
+        expanded: true,
+        track: 'B', // 默认指向轨道 B 展示外部单据锁定只读语义
+        resolutionStatus: 'NONE', // NONE | PARSE_FIXED | ORIGINAL_CONFIRMED | WAIVED
+        parseFieldLabel: 'Draft B/L · Page 1 Consignee 抽取原文',
+        parseValue: 'APEX GLOBAL TRADING PRIVATE LIMITED',
+        amendSuggested: 'APEX GLOBAL TRADING PVT LTD',
+        amendNote: '请严格按 L/C :50: 与商业发票抬头更正后缀为 PVT LTD',
+        diff: {
+          prefix: 'APEX GLOBAL TRADING ',
+          del: 'PVT LTD',
+          ins: 'PRIVATE LIMITED',
+          formatNote: '已自动忽略提单 35 字符折行与多空格（仅实质词元标红）'
+        },
+        docValues: [
+          { doc: 'ci', tag: 'CI · P1', value: 'APEX GLOBAL TRADING PVT LTD', mismatch: false, anchorId: 'ev-ci-r24', coord: 'R24 (CI Ref) · Page 1 [0.06, 0.21]' },
+          { doc: 'bl', tag: 'Draft B/L · P1', value: 'APEX GLOBAL TRADING PRIVATE LIMITED', mismatch: 'p0', anchorId: 'ev-bl-r24', coord: 'R24 · Page 1 [0.18, 0.24]' },
+          { doc: 'lc', tag: 'L/C · P1', value: 'APEX GLOBAL TRADING PVT LTD', mismatch: false, anchorId: 'ev-lc-r24', coord: 'R24 (L/C Master) · Page 1 [0.24, 0.36]' }
+        ]
+      },
+      {
+        id: 'R01',
+        severity: 'p0',
+        originalSeverity: 'p0',
+        group: '单内算术',
+        title: '商业发票行金额算术核验（CI Line Arithmetic）',
+        ruleRef: 'Decimal Exact · 容差 ±$0.02',
+        summary: '第 2 行（SKU-DRV-150）数量 × 单价 = $18,500.00，但发票票面印制为 $18,550.00，算术多计 +$50.00。',
+        redactedSummary: '商业发票第 2 行存在金额乘积偏差（商业单价与金额明文已按合规策略擦除）。',
+        primaryDoc: 'ci',
+        primaryAnchorId: 'ev-ci-r01',
+        coordLabel: 'R01 · Page 1 [0.06, 0.56]',
+        ownership: 'INTERNAL',
+        targetDocName: 'Commercial Invoice (CI_2026_003.pdf)',
+        verified: false,
+        expanded: false,
+        track: 'B',
+        resolutionStatus: 'NONE',
+        parseFieldLabel: 'CI · Page 1 Line 2 抽取行金额 (USD)',
+        parseValue: '18550.00',
+        amendSuggested: '$18,500.00 (1,250 × $14.80)',
+        amendNote: '通知财务更正第 2 行金额并同步核对总金额',
+        draftInternalApply: true,
+        draftInternalValue: '$18,500.00',
+        mathStrip: {
+          formula: '1,250 × $14.80 = $18,500.00',
+          actual: '票面 $18,550.00',
+          delta: '差 +$50.00'
+        },
+        docValues: [
+          { doc: 'ci', tag: 'CI · P1 Line 2', value: '$18,550.00 (应为 $18,500.00)', mismatch: 'p0', anchorId: 'ev-ci-r01', coord: 'R01 · Page 1 [0.06, 0.56]' },
+          { doc: 'lc', tag: 'L/C · §32B', value: 'Credit Max USD 48,200.00', mismatch: false, anchorId: 'ev-lc-r24', coord: 'L/C §32B · Page 1 [0.24, 0.28]' }
+        ]
+      },
+      {
+        id: 'R09',
+        severity: 'p0',
+        originalSeverity: 'p0',
+        group: '物理合规',
+        title: '逐行净重大于毛重物理倒挂（NW > GW）',
+        ruleRef: '海关舱单与装箱物理约束',
+        summary: '装箱单 Excel 工作表 Packing List 第 9 行（SKU-LED-400）净重 420.50 kg 大于毛重 410.00 kg，物理倒挂 +10.50 kg。',
+        redactedSummary: '装箱单第 9 行存在毛净重物理倒挂异常（重量明细明文已按合规策略擦除）。',
+        primaryDoc: 'pl',
+        primaryAnchorId: 'excel-cell-f9',
+        coordLabel: 'Packing List!F9:G9',
+        ownership: 'INTERNAL',
+        targetDocName: 'Packing List (PL_2026_002.xlsx)',
+        verified: false,
+        expanded: false,
+        track: 'B',
+        resolutionStatus: 'NONE',
+        parseFieldLabel: 'PL · Packing List!F9 净重 / G9 毛重 (kg)',
+        parseValue: 'NW 420.50 / GW 410.00',
+        amendSuggested: 'NW 410.00 kg / GW 420.50 kg（疑似净毛重列填反）',
+        amendNote: '请工厂仓库复磅核实 SKU-LED-400 的 18 箱毛净重',
+        draftInternalApply: true,
+        draftInternalValue: 'NW 410.00 kg / GW 420.50 kg',
+        mathStrip: {
+          formula: 'Packing List!F9 净重 420.50 kg',
+          actual: '> G9 毛重 410.00 kg',
+          delta: '物理倒挂 +10.50 kg'
+        },
+        docValues: [
+          { doc: 'pl', tag: 'PL · Packing List!F9', value: 'NW 420.50 kg', mismatch: 'p0', anchorId: 'excel-cell-f9', coord: 'Packing List!F9' },
+          { doc: 'pl', tag: 'PL · Packing List!G9', value: 'GW 410.00 kg', mismatch: 'p0', anchorId: 'excel-cell-g9', coord: 'Packing List!G9' },
+          { doc: 'bl', tag: 'Draft B/L · P1', value: 'Total GW 2,480.00 kg', mismatch: false, anchorId: 'ev-bl-r24', coord: 'Draft B/L · Page 1' }
+        ]
+      },
+      {
+        id: 'R27',
+        severity: 'warn',
+        originalSeverity: 'warn',
+        group: '日期不等式',
+        title: '商业发票日晚于装船日（Invoice Date > SOB）',
+        ruleRef: 'UCP 600 Art. 14(i) · P1 实务预警（可豁免）',
+        summary: '商业发票签发日（2026-03-19）晚于提单装船日（2026-03-17）2 天。按 UCP 600 实务允许发票后签，但须确认未超交单期且 L/C 无禁止后签软条款。',
+        redactedSummary: '商业发票日期晚于提单装船日期（已按 UCP 600 实务完成人工豁免核销）。',
+        primaryDoc: 'ci',
+        primaryAnchorId: 'ev-ci-r27',
+        coordLabel: 'R27 · Page 1 [0.64, 0.22]',
+        ownership: 'INTERNAL',
+        targetDocName: 'Commercial Invoice (CI_2026_003.pdf)',
+        verified: true,
+        expanded: false,
+        track: 'B',
+        resolutionStatus: 'WAIVED',
+        waiveReason: '已复核 L/C :47A: 无限制条款，在最迟装运日 2026-03-22 及 21 天交单期内，予以豁免。',
+        parseFieldLabel: 'CI · Page 1 Invoice Date',
+        parseValue: '2026-03-19',
+        amendSuggested: '2026-03-17（如需与装船日对齐）',
+        amendNote: '如买方清关要求发票不晚于装船日，可微调发票日期',
+        draftInternalApply: false,
+        draftInternalValue: '2026-03-17',
+        docValues: [
+          { doc: 'ci', tag: 'CI · Date', value: '2026-03-19', mismatch: 'warn', anchorId: 'ev-ci-r27', coord: 'R27 · Page 1 [0.64, 0.22]' },
+          { doc: 'bl', tag: 'Draft B/L · SOB', value: '2026-03-17', mismatch: false, anchorId: 'ev-bl-r27', coord: 'R27 · Page 1 [0.54, 0.84]' },
+          { doc: 'lc', tag: 'L/C · §44C', value: 'Latest 2026-03-22', mismatch: false, anchorId: 'ev-lc-r27', coord: 'R27 (L/C §44C) · Page 1 [0.24, 0.62]' }
+        ]
+      }
+    ];
+
+    const PASSED_RULES_26 = [
+      { id: 'R02', group: '单内算术', name: '商业发票各行金额合计等于总金额', evidence: 'USD 48,200.00 (Tolerance ±0.05)' },
+      { id: 'R03', group: '单内算术', name: '商业发票币种与 L/C 币种一致', evidence: 'USD = USD (LC :32B:)' },
+      { id: 'R04', group: '单内算术', name: '装箱单各行箱数加总等于总箱数', evidence: '40+35+15+18+12 = 120 CTNS' },
+      { id: 'R05', group: '单内算术', name: '装箱单各行净重加总等于总净重', evidence: '2,330.50 kg = 2,330.50 kg' },
+      { id: 'R06', group: '单内算术', name: '装箱单各行毛重加总等于总毛重', evidence: '2,480.00 kg = 2,480.00 kg' },
+      { id: 'R07', group: '单内算术', name: '装箱单各行体积加总等于总 CBM', evidence: '18.60 CBM = 18.60 CBM' },
+      { id: 'R08', group: '单内算术', name: '发票总额不超 L/C 信用证上限金额', evidence: 'USD 48,200.00 ≤ USD 48,200.00' },
+      { id: 'R10', group: '物理合规', name: '单据总量净重不超过总毛重', evidence: 'Total NW 2,330.50 ≤ GW 2,480.00 kg' },
+      { id: 'R11', group: '物理合规', name: '体积、重量与箱数均严格为正数', evidence: '120 CTNS · 18.60 CBM > 0' },
+      { id: 'R12', group: '物理合规', name: 'HS 编码格式合规（6-10 位纯数字）', evidence: '8539.5200 / 8504.4099 / 7326.9090' },
+      { id: 'R13', group: '物理合规', name: '集装箱箱号 ISO 6346 校验位核验', evidence: 'CSNU7428190 (Valid Check Digit)' },
+      { id: 'R14', group: '跨单钩稽', name: 'CI / PL / Draft B/L 总箱数三单一致', evidence: '120 CTNS = 120 CTNS = 120 CTNS' },
+      { id: 'R15', group: '跨单钩稽', name: 'PL 与 Draft B/L 总毛重一致（±0.5kg）', evidence: '2,480.00 kg = 2,480.00 kg' },
+      { id: 'R16', group: '跨单钩稽', name: 'CI 与 PL 总件数一致', evidence: '2,770 PCS = 2,770 PCS' },
+      { id: 'R17', group: '跨单钩稽', name: 'PL 与 Draft B/L 总体积 CBM 一致', evidence: '18.60 CBM = 18.60 CBM' },
+      { id: 'R18', group: '跨单钩稽', name: '起运港与目的港三单一致', evidence: 'SHANGHAI → NHAVA SHEVA' },
+      { id: 'R19', group: '跨单钩稽', name: 'Draft B/L 货描统称与 CI 无矛盾', evidence: 'LED Luminaires & Drivers (UCP 600)' },
+      { id: 'R20', group: '跨单钩稽', name: '发票号与提单引用编号一致', evidence: 'INV-2026-003 = INV-2026-003' },
+      { id: 'R21', group: '跨单钩稽', name: '贸易术语与提单运费条款兼容', evidence: 'CIF NHAVA SHEVA ↔ FREIGHT PREPAID' },
+      { id: 'R22', group: '跨单钩稽', name: '原产国声明无跨单冲突', evidence: 'CHINA (CI & B/L)' },
+      { id: 'R23', group: '实体 Diff', name: '发货人（Shipper）跨单严格一致', evidence: 'SHANGHAI MINGHUI OPTOELECTRONICS...' },
+      { id: 'R25', group: '实体 Diff', name: '通知人（Notify Party）无漂移冲突', evidence: 'SAME AS CONSIGNEE (IEC 0314098211)' },
+      { id: 'R26', group: '实体 Diff', name: 'L/C 信用证编号跨单严格一致', evidence: 'LC-SG-2026-88412' },
+      { id: 'R28', group: '日期不等式', name: '提单装船日不晚于 L/C 最迟装运日', evidence: '2026-03-17 ≤ 2026-03-22 (:44C:)' },
+      { id: 'R29', group: '日期不等式', name: '提单装船日不早于 L/C 开证日', evidence: '2026-03-17 ≥ 2026-02-28 (:31C:)' },
+      { id: 'R30', group: '日期不等式', name: '交单预估日处于 L/C 有效期与 21 天内', evidence: '2026-03-19 ≤ 2026-04-15 (:31D:)' }
+    ];
+
+    let state = {
+      findings: JSON.parse(JSON.stringify(INITIAL_FINDINGS)),
+      selectedId: 'R24',
+      activeDoc: 'bl',
+      filter: 'issues', // issues | p0 | p1 | all
+      zoom: 100,
+      showOtherBoxes: true,
+      amendLang: 'en',
+      wiped: false,
+      masterPromoted: false
+    };
+
+    let toastTimer = null;
+
+    /* ===== 初始化 ===== */
+    function init() {
+      renderAll();
+      selectFinding('R24', 'bl', false);
+      updateAmendmentLangButtons();
+    }
+
+    function renderAll() {
+      renderTopMetrics();
+      renderFindingsList();
+      renderDocTabsDots();
+      updateAmendmentCountPill();
+    }
+
+    /* ===== 顶栏红绿灯与核销进度 ===== */
+    function renderTopMetrics() {
+      const p0Count = state.findings.filter(f => f.severity === 'p0').length;
+      const p1Count = state.findings.filter(f => f.severity === 'warn').length;
+      const fixedPassCount = state.findings.filter(f => f.severity === 'pass').length;
+      const passTotal = PASSED_RULES_26.length + fixedPassCount;
+      const issueCount = p0Count + p1Count;
+
+      document.getElementById('count-p0').textContent = `${p0Count} P0 Critical`;
+      document.getElementById('count-p1').textContent = `${p1Count} P1 Warning`;
+      document.getElementById('count-pass').textContent = `${passTotal} Passed`;
+
+      document.getElementById('tab-cnt-issues').textContent = issueCount;
+      document.getElementById('tab-cnt-p0').textContent = p0Count;
+      document.getElementById('tab-cnt-p1').textContent = p1Count;
+
+      const totalTrackable = state.findings.length;
+      const verifiedCount = state.findings.filter(f => f.verified).length;
+      document.getElementById('verified-label').textContent = `Verified ${verifiedCount} / ${totalTrackable}`;
+      const pct = Math.round((verifiedCount / totalTrackable) * 100);
+      document.getElementById('verified-bar').style.width = `${pct}%`;
+
+      // 更新筛选药丸激活态
+      document.querySelectorAll('.tdg-filter-pill').forEach(btn => {
+        btn.setAttribute('data-active', btn.dataset.filter === state.filter ? 'true' : 'false');
+      });
+    }
+
+    function renderDocTabsDots() {
+      const hasErr = (docKey) => state.findings.some(f => f.severity !== 'pass' && f.docValues.some(dv => dv.doc === docKey && dv.mismatch));
+      ['ci', 'pl', 'bl'].forEach(k => {
+        const dot = document.getElementById(`dot-${k}`);
+        if (dot) dot.style.display = hasErr(k) ? 'inline-block' : 'none';
+      });
+    }
+
+    /* ===== 渲染左栏不符点卡片流 ===== */
+    function renderFindingsList() {
+      const container = document.getElementById('findings-list');
+      const filtered = state.findings.filter(f => {
+        if (state.filter === 'issues') return true; // 展示 4 条核心核销项（含已纠转绿方便回溯）
+        if (state.filter === 'p0') return f.severity === 'p0';
+        if (state.filter === 'p1') return f.severity === 'warn';
+        return true;
+      });
+
+      let html = '';
+
+      filtered.forEach(f => {
+        const isSelected = state.selectedId === f.id;
+        const sevAttr = f.severity === 'warn' ? 'warn' : (f.severity === 'pass' ? 'pass' : 'p0');
+        const sevBadge = f.severity === 'p0'
+          ? `<span class="tdg-badge tdg-badge-danger"><i class="ph-fill ph-x-circle"></i>P0 CRITICAL</span>`
+          : f.severity === 'warn'
+            ? `<span class="tdg-badge tdg-badge-warn"><i class="ph-fill ph-warning"></i>P1 WARNING</span>`
+            : `<span class="tdg-badge tdg-badge-success"><i class="ph-fill ph-check-circle"></i>已纠解析转绿</span>`;
+
+        const resTag = f.resolutionStatus === 'ORIGINAL_CONFIRMED'
+          ? `<span class="tdg-badge tdg-badge-danger" style="font-size:10px;">已入勘误单</span>`
+          : f.resolutionStatus === 'WAIVED'
+            ? `<span class="tdg-badge tdg-badge-neutral" style="font-size:10px;">UCP 600 豁免</span>`
+            : f.resolutionStatus === 'PARSE_FIXED'
+              ? `<span class="tdg-badge tdg-badge-success" style="font-size:10px;">免费重跑通过</span>`
+              : '';
+
+        // 字符级 Diff 签名条（R24）
+        let diffHtml = '';
+        if (f.diff && !state.wiped) {
+          diffHtml = `
+            <div class="mt-2.5 p-2.5 rounded-md border" style="background: var(--bg); border-color: var(--border-soft);">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="caps-label" style="color: var(--muted); font-size: 10px;">CHAR-LEVEL ENTITY DIFF</span>
+                <span class="text-xs" style="color: var(--muted); font-size: 11px;">${escapeHtml(f.diff.formatNote)}</span>
+              </div>
+              <div class="font-mono-num text-xs leading-relaxed break-words" style="color: var(--fg);">
+                <span>${escapeHtml(f.diff.prefix)}</span><del class="tdg-diff-del">${escapeHtml(f.diff.del)}</del> <ins class="tdg-diff-ins">${escapeHtml(f.diff.ins)}</ins>
+              </div>
+            </div>
+          `;
+        }
+
+        // 算术 / 物理核验条（R01 / R09）
+        let mathHtml = '';
+        if (f.mathStrip && !state.wiped) {
+          mathHtml = `
+            <div class="mt-2.5 px-2.5 py-2 rounded-md border flex flex-wrap items-center justify-between gap-2 font-mono-num text-xs"
+                 style="background: var(--bg); border-color: var(--border-soft);">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-semibold" style="color: var(--fg);">${escapeHtml(f.mathStrip.formula)}</span>
+                <span style="color: var(--muted);">vs</span>
+                <span class="font-semibold" style="color: var(--danger);">${escapeHtml(f.mathStrip.actual)}</span>
+              </div>
+              <span class="tdg-badge tdg-badge-danger">${escapeHtml(f.mathStrip.delta)}</span>
+            </div>
+          `;
+        }
+
+        // 擦除脱敏态占位条
+        let redactedHtml = '';
+        if (state.wiped) {
+          redactedHtml = `
+            <div class="mt-2 px-2.5 py-1.5 rounded border font-mono-num text-xs flex items-center gap-1.5"
+                 style="background: var(--surface-warm); border-color: var(--border); color: var(--muted);">
+              <i class="ph-bold ph-eye-slash" aria-hidden="true"></i>
+              <span>[REDACTED · 商业单价/金额/抬头明文已擦除，保留规则命中 ID 与 SHA-256 存证]</span>
+            </div>
+          `;
+        }
+
+        // 多单并排值徽章
+        let docChipsHtml = '';
+        if (!state.wiped) {
+          docChipsHtml = `
+            <div class="mt-2.5 flex flex-wrap gap-1.5">
+              ${f.docValues.map(dv => `
+                <button type="button"
+                        class="tdg-doc-chip"
+                        data-mismatch="${dv.mismatch === 'p0' ? 'true' : (dv.mismatch === 'warn' ? 'warn' : 'false')}"
+                        onclick="event.stopPropagation(); jumpToAnchor('${f.id}', '${dv.doc}', '${dv.anchorId}', '${escapeAttr(dv.coord)}')"
+                        title="点击立即定位右侧 ${escapeAttr(dv.tag)} 原文">
+                  <span class="tdg-doc-chip-tag">${escapeHtml(dv.tag)}</span>
+                  <span class="font-mono-num truncate max-w-[205px]">${escapeHtml(dv.value)}</span>
+                  <i class="ph-bold ph-arrow-up-right text-xs shrink-0" style="color: var(--muted);"></i>
+                </button>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        // 行内双轨纠偏展开区
+        let dualTrackHtml = '';
+        if (f.expanded && !state.wiped) {
+          const isExternal = f.ownership === 'EXTERNAL';
+          dualTrackHtml = `
+            <div class="tdg-drawer-panel mt-3 pt-3 border-t space-y-2.5" style="border-color: var(--border-soft);" onclick="event.stopPropagation()">
+              <div class="flex items-center justify-between">
+                <span class="caps-label" style="color: var(--fg-2);">行内双轨纠偏（强制二选一，严防外部单误洗绿）</span>
+                ${f.resolutionStatus === 'PARSE_FIXED'
+                  ? `<button type="button" onclick="undoParseFix('${f.id}')" class="text-xs underline" style="color: var(--muted);">撤销解析重跑</button>`
+                  : `<span class="font-mono-num text-xs" style="color: var(--muted);">${isExternal ? '外部单据 · 只读保护' : '内部单据 · 可出草稿'}</span>`}
+              </div>
+
+              <!-- 强制二选一单选组 -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="tdg-track-opt flex items-start gap-2" data-track="A" data-checked="${f.track === 'A'}">
+                  <input type="radio" name="track-${f.id}" ${f.track === 'A' ? 'checked' : ''} onchange="setFindingTrack('${f.id}', 'A')" class="mt-0.5">
+                  <div class="text-xs leading-snug">
+                    <div class="font-semibold" style="color: var(--fg);">Track A · 仅纠正解析抽取误差</div>
+                    <div class="mt-0.5" style="color: var(--muted); font-size: 11px;">免费重跑 30 条规则 · 不入《勘误清单》</div>
+                  </div>
+                </label>
+
+                <label class="tdg-track-opt flex items-start gap-2" data-track="B" data-checked="${f.track === 'B'}">
+                  <input type="radio" name="track-${f.id}" ${f.track === 'B' ? 'checked' : ''} onchange="setFindingTrack('${f.id}', 'B')" class="mt-0.5">
+                  <div class="text-xs leading-snug">
+                    <div class="font-semibold" style="color: var(--fg);">Track B · 确认原件有错</div>
+                    <div class="mt-0.5" style="color: var(--muted); font-size: 11px;">${isExternal ? '外部 Draft B/L 只读禁洗绿 · 强制入勘误单' : '写入《勘误清单》· 可生成草稿水印 PDF'}</div>
+                  </div>
+                </label>
+              </div>
+
+              ${f.track === 'A' ? `
+                <!-- 轨道 A 表单 -->
+                <div class="p-2.5 rounded-md border space-y-2" style="background: var(--bg); border-color: var(--border);">
+                  <div class="flex items-center justify-between text-xs">
+                    <label for="parse-in-${f.id}" class="font-medium" style="color: var(--fg-2);">${escapeHtml(f.parseFieldLabel)}</label>
+                    <span class="font-mono-num" style="color: var(--success); font-size: 11px;">0 扣票次</span>
+                  </div>
+                  <input id="parse-in-${f.id}" type="text" class="tdg-input font-mono-num" value="${escapeAttr(f.parseValue)}" oninput="updateFieldVal('${f.id}', 'parseValue', this.value)">
+                  <div class="flex items-center justify-between gap-2 pt-1">
+                    <span class="text-xs" style="color: var(--muted); font-size: 11px;">仅当右侧原件印刷无误、系抽取误读时使用</span>
+                    <button type="button" onclick="applyTrackA('${f.id}')" class="tdg-btn tdg-btn-primary tdg-btn-sm">
+                      <i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i>
+                      <span>保存并免费重跑</span>
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <!-- 轨道 B 表单 -->
+                <div class="p-2.5 rounded-md border space-y-2" style="background: var(--surface-warm); border-color: var(--border);">
+                  ${isExternal ? `
+                    <div class="flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded border"
+                         style="background: var(--surface); border-color: color-mix(in oklab, var(--danger), transparent 70%); color: var(--danger);">
+                      <i class="ph-fill ph-lock-simple" aria-hidden="true"></i>
+                      <span>外部单据（Draft B/L）只读禁止洗绿 · 必须发《勘误清单》通知船代修改</span>
+                    </div>
+                  ` : ''}
+                  <div class="grid grid-cols-1 gap-1.5">
+                    <label for="amend-in-${f.id}" class="text-xs font-medium" style="color: var(--fg-2);">
+                      建议更正为（写入《勘误清单》）
+                    </label>
+                    <input id="amend-in-${f.id}" type="text" class="tdg-input font-mono-num" value="${escapeAttr(f.amendSuggested)}" oninput="updateFieldVal('${f.id}', 'amendSuggested', this.value)">
+                  </div>
+                  ${!isExternal ? `
+                    <label class="flex items-center gap-2 text-xs cursor-pointer" style="color: var(--fg-2);">
+                      <input type="checkbox" ${f.draftInternalApply ? 'checked' : ''} onchange="updateFieldVal('${f.id}', 'draftInternalApply', this.checked)">
+                      <span>同步写入内部草稿修正值（导出 DRAFT REFERENCE 水印 CI/PL PDF）</span>
+                    </label>
+                  ` : ''}
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    ${f.originalSeverity === 'warn' ? `
+                      <button type="button" onclick="waiveWarning('${f.id}')" class="tdg-btn tdg-btn-secondary tdg-btn-sm">
+                        <i class="ph-bold ph-hand-palm" aria-hidden="true"></i>
+                        <span>按 UCP 600 人工豁免</span>
+                      </button>
+                    ` : `<span class="text-xs" style="color: var(--muted); font-size: 11px;">责任单据：${escapeHtml(f.targetDocName)}</span>`}
+                    <button type="button" onclick="applyTrackB('${f.id}')" class="tdg-btn tdg-btn-danger tdg-btn-sm">
+                      <i class="ph-bold ph-list-checks" aria-hidden="true"></i>
+                      <span>确认原件错并写入勘误单</span>
+                    </button>
+                  </div>
+                </div>
+              `}
+            </div>
+          `;
+        }
+
+        html += `
+          <article id="card-${f.id}"
+                   class="tdg-finding-card tdg-stagger-item"
+                   data-severity="${sevAttr}"
+                   data-selected="${isSelected}"
+                   tabindex="0"
+                   onclick="selectFinding('${f.id}')">
+            <!-- 顶行：规则号 + 严重级 + 核销勾选 -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="tdg-badge tdg-badge-neutral font-bold" style="color: var(--fg);">${f.id}</span>
+                ${sevBadge}
+                ${resTag}
+              </div>
+              <button type="button"
+                      onclick="event.stopPropagation(); toggleVerified('${f.id}')"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-medium shrink-0 transition-colors"
+                      style="${f.verified
+                        ? 'background: color-mix(in oklab, var(--success), transparent 90%); border-color: color-mix(in oklab, var(--success), transparent 65%); color: var(--success);'
+                        : 'background: var(--surface); border-color: var(--border); color: var(--muted);'}"
+                      title="按 Space 或点击切换已核销状态">
+                <i class="${f.verified ? 'ph-fill ph-check-square' : 'ph ph-square'} text-sm" aria-hidden="true"></i>
+                <span>${f.verified ? '已核销' : '标已核销'}</span>
+              </button>
+            </div>
+
+            <!-- 标题与人话结论 -->
+            <div class="mt-2">
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-semibold text-sm" style="color: var(--fg);">${escapeHtml(f.title)}</h3>
+                <span class="hidden sm:inline font-mono-num shrink-0" style="font-size: 11px; color: var(--muted);">${escapeHtml(f.group)}</span>
+              </div>
+              <p class="mt-1 text-xs leading-relaxed" style="color: var(--fg-2);">
+                ${escapeHtml(state.wiped ? f.redactedSummary : f.summary)}
+              </p>
+            </div>
+
+            ${diffHtml}
+            ${mathHtml}
+            ${redactedHtml}
+            ${docChipsHtml}
+
+            <!-- 底行操作与实务依据 -->
+            <div class="mt-2.5 pt-2 border-t flex items-center justify-between gap-2 text-xs" style="border-color: var(--border-soft);">
+              <span class="truncate" style="color: var(--muted); font-size: 11px;">${escapeHtml(f.ruleRef)}</span>
+              ${!state.wiped ? `
+                <button type="button"
+                        onclick="event.stopPropagation(); toggleExpand('${f.id}')"
+                        class="inline-flex items-center gap-1 font-medium shrink-0"
+                        style="color: var(--accent);">
+                  <i class="ph-bold ${f.expanded ? 'ph-caret-up' : 'ph-sliders-horizontal'}" aria-hidden="true"></i>
+                  <span>${f.expanded ? '收起双轨纠偏' : '行内双轨纠偏'}</span>
+                </button>
+              ` : `<span class="font-mono-num" style="color: var(--muted); font-size: 11px;">已锁定存证</span>`}
+            </div>
+
+            ${dualTrackHtml}
+          </article>
+        `;
+      });
+
+      // 当切换到「全部 30 项」时渲染 26 条已通过规则账本
+      if (state.filter === 'all') {
+        html += `
+          <div class="pt-2">
+            <div class="flex items-center justify-between px-1 mb-2">
+              <span class="caps-label" style="color: var(--success);">PASSED DETERMINISTIC RULES · 26 项已通过校验</span>
+              <span class="font-mono-num text-xs" style="color: var(--muted);">Ruleset v1.0</span>
+            </div>
+            <div class="rounded-md border divide-y overflow-hidden" style="background: var(--surface); border-color: var(--border); --tw-divide-opacity: 1;">
+              ${PASSED_RULES_26.map(r => `
+                <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs" style="border-color: var(--border-soft);">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i class="ph-fill ph-check-circle shrink-0" style="color: var(--success);"></i>
+                    <span class="font-mono-num font-semibold shrink-0" style="color: var(--fg);">${r.id}</span>
+                    <span class="truncate" style="color: var(--fg-2);">${escapeHtml(r.name)}</span>
+                  </div>
+                  <span class="font-mono-num shrink-0 hidden sm:inline" style="color: var(--muted); font-size: 11px;">
+                    ${state.wiped ? '[已脱敏 PASS]' : escapeHtml(r.evidence)}
+                  </span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    /* ===== 核心交互：选中不符点并同步右栏文档 + 红框/Excel 单元格 ===== */
+    function selectFinding(id, preferredDoc = null, shouldScrollCard = false) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      state.selectedId = id;
+      renderFindingsList();
+
+      if (shouldScrollCard) {
+        const cardEl = document.getElementById(`card-${id}`);
+        if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      if (state.wiped) return;
+
+      const targetDoc = preferredDoc || f.primaryDoc;
+      const dvMatch = f.docValues.find(d => d.doc === targetDoc);
+      const anchorId = dvMatch ? dvMatch.anchorId : f.primaryAnchorId;
+      const coordText = dvMatch ? dvMatch.coord : f.coordLabel;
+
+      switchDoc(targetDoc, false);
+      highlightEvidence(id, targetDoc, anchorId, coordText);
+    }
+
+    function jumpToAnchor(findingId, docKey, anchorId, coordText) {
+      state.selectedId = findingId;
+      renderFindingsList();
+      if (state.wiped) return;
+      switchDoc(docKey, false);
+      highlightEvidence(findingId, docKey, anchorId, coordText);
+    }
+
+    function switchDoc(docKey, updateHighlight = true) {
+      if (state.wiped) return;
+      state.activeDoc = docKey;
+
+      // Tab 激活态
+      document.querySelectorAll('.tdg-doc-tab').forEach(tab => {
+        tab.setAttribute('data-active', tab.dataset.doc === docKey ? 'true' : 'false');
+      });
+
+      // 文档画布切换
+      ['bl', 'ci', 'pl', 'lc'].forEach(k => {
+        const pane = document.getElementById(`doc-view-${k}`);
+        if (pane) pane.classList.toggle('hidden', k !== docKey);
+      });
+
+      // 工具栏切换（PDF vs Excel）
+      const isExcel = docKey === 'pl';
+      document.getElementById('toolbar-pdf').classList.toggle('hidden', isExcel);
+      document.getElementById('toolbar-excel').classList.toggle('hidden', !isExcel);
+
+      if (updateHighlight) {
+        const current = state.findings.find(f => f.id === state.selectedId);
+        if (current) {
+          const dv = current.docValues.find(d => d.doc === docKey);
+          if (dv) {
+            highlightEvidence(current.id, docKey, dv.anchorId, dv.coord);
+          } else {
+            // 如果当前文档有其他规则锚点，读取显示提示
+            const readout = document.getElementById('active-coord-readout');
+            if (readout) {
+              readout.innerHTML = `<i class="ph-bold ph-file-text"></i> ${docKey.toUpperCase()} · Page 1`;
+            }
+          }
+        }
+      }
+    }
+
+    function highlightEvidence(findingId, docKey, anchorId, coordText) {
+      // 清除全部 PDF 框激活态
+      document.querySelectorAll('.tdg-evidence-box').forEach(box => {
+        box.setAttribute('data-active', 'false');
+        box.style.display = state.showOtherBoxes ? 'block' : 'none';
+      });
+      // 清除 Excel 高亮脉冲
+      ['excel-cell-f9', 'excel-cell-g9'].forEach(cid => {
+        const cell = document.getElementById(cid);
+        if (cell) cell.setAttribute('data-active', 'false');
+      });
+
+      if (docKey === 'pl') {
+        const f9 = document.getElementById('excel-cell-f9');
+        const g9 = document.getElementById('excel-cell-g9');
+        if (f9 && g9) {
+          void f9.offsetWidth; // 重触发脉冲动画
+          f9.setAttribute('data-active', 'true');
+          g9.setAttribute('data-active', 'true');
+          f9.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        const badge = document.getElementById('excel-cell-badge');
+        const fx = document.getElementById('excel-formula-val');
+        if (anchorId === 'excel-cell-g9') {
+          badge.textContent = 'Cell G9';
+          fx.textContent = '410.00  (R09 告警：毛重 410.00 kg < F9 净重 420.50 kg，倒挂 +10.50 kg)';
+        } else {
+          badge.textContent = 'Cell F9';
+          fx.textContent = '420.50  (R09 告警：净重 420.50 kg > G9 毛重 410.00 kg，倒挂 +10.50 kg)';
+        }
+        return;
+      }
+
+      // PDF 锚点高亮与滚入
+      const targetBox = document.getElementById(anchorId);
+      const readout = document.getElementById('active-coord-readout');
+      const f = state.findings.find(item => item.id === findingId);
+      if (readout) {
+        readout.className = f && f.severity === 'warn' ? 'tdg-badge tdg-badge-warn' : 'tdg-badge tdg-badge-danger';
+        readout.innerHTML = `<i class="ph-bold ph-crosshair"></i> ${escapeHtml(coordText)}`;
+      }
+      if (targetBox) {
+        targetBox.style.display = 'block';
+        void targetBox.offsetWidth;
+        targetBox.setAttribute('data-active', 'true');
+        targetBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function refocusEvidence() {
+      selectFinding(state.selectedId, state.activeDoc, false);
+    }
+
+    function focusExcelAnomaly() {
+      selectFinding('R09', 'pl', false);
+    }
+
+    function inspectExcelCell(cellAddr, val, note) {
+      document.getElementById('excel-cell-badge').textContent = `Cell ${cellAddr}`;
+      document.getElementById('excel-formula-val').textContent = `${val}  (${note})`;
+    }
+
+    function toggleOtherBoxes(show) {
+      state.showOtherBoxes = show;
+      document.querySelectorAll('.tdg-evidence-box').forEach(box => {
+        const isActive = box.getAttribute('data-active') === 'true';
+        box.style.display = (isActive || show) ? 'block' : 'none';
+      });
+    }
+
+    function adjustZoom(delta) {
+      state.zoom = Math.max(80, Math.min(130, state.zoom + delta));
+      document.getElementById('pdf-zoom-label').textContent = `${state.zoom}%`;
+      document.querySelectorAll('.tdg-paper-sheet').forEach(sheet => {
+        sheet.style.zoom = `${state.zoom}%`;
+      });
+    }
+
+    /* ===== 筛选与核销 ===== */
+    function setFilter(filterKey) {
+      state.filter = filterKey;
+      renderAll();
+    }
+
+    function toggleVerified(id) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f.verified = !f.verified;
+      renderAll();
+      showToast(f.verified ? `${f.id} 已标记为「已核销」` : `${f.id} 已取消核销标记`, f.verified ? 'success' : 'info');
+    }
+
+    function toggleExpand(id) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f.expanded = !f.expanded;
+      state.selectedId = id;
+      renderFindingsList();
+    }
+
+    /* ===== 双轨纠偏逻辑 ===== */
+    function setFindingTrack(id, track) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f.track = track;
+      renderFindingsList();
+    }
+
+    function updateFieldVal(id, key, val) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f[key] = val;
+    }
+
+    function applyTrackA(id) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f.severity = 'pass';
+      f.resolutionStatus = 'PARSE_FIXED';
+      f.verified = true;
+      f.expanded = false;
+      renderAll();
+      showToast(`Track A 已生效：${f.id} 解析值已更新并免费重跑 30 条规则通过（0 扣票次，未进入《勘误清单》）。`, 'success');
+    }
+
+    function undoParseFix(id) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f.severity = f.originalSeverity;
+      f.resolutionStatus = 'NONE';
+      f.verified = false;
+      renderAll();
+      showToast(`已撤销 ${f.id} 的解析重跑，恢复原始校验状态。`, 'info');
+    }
+
+    function applyTrackB(id) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      if (!f.amendSuggested || !f.amendSuggested.trim()) {
+        showToast('请填写建议对方更正后的正确值后再写入勘误清单。', 'warn');
+        return;
+      }
+      f.severity = f.originalSeverity; // 严禁洗绿！保持原异常语义
+      f.resolutionStatus = 'ORIGINAL_CONFIRMED';
+      f.verified = true;
+      f.expanded = false;
+      renderAll();
+      const msg = f.ownership === 'EXTERNAL'
+        ? `Track B 已生效：${f.id}（外部 Draft B/L 只读禁洗绿）已写入《勘误清单》。`
+        : `Track B 已生效：${f.id} 已写入《勘误清单》${f.draftInternalApply ? '并同步草稿 PDF 修正值' : ''}。`;
+      showToast(msg, 'success');
+    }
+
+    function waiveWarning(id) {
+      const f = state.findings.find(item => item.id === id);
+      if (!f) return;
+      f.resolutionStatus = 'WAIVED';
+      f.verified = true;
+      f.expanded = false;
+      renderAll();
+      showToast(`${f.id} 已按 UCP 600 实务完成人工豁免并记入核销进度。`, 'success');
+    }
+
+    /* ===== 三态《勘误清单》生成与复制 ===== */
+    function getAmendmentItems() {
+      // 所有非 PARSE_FIXED 且非 WAIVED 的异常项（含未处理和已确认 Track B）均归入勘误清单
+      return state.findings.filter(f => f.resolutionStatus !== 'PARSE_FIXED' && f.resolutionStatus !== 'WAIVED' && f.severity !== 'pass');
+    }
+
+    function updateAmendmentCountPill() {
+      const items = getAmendmentItems();
+      const pill = document.getElementById('amendment-count-pill');
+      if (pill) pill.textContent = `${items.length} 项入单`;
+    }
+
+    function buildAmendmentText(lang, blOnly = false) {
+      let items = getAmendmentItems();
+      if (blOnly) items = items.filter(i => i.ownership === 'EXTERNAL');
+
+      if (items.length === 0) {
+        return lang === 'en'
+          ? 'No pending original-document amendments for INV-2026-003.\n\n— Generated via TradeDocGuard · Pre-Shipment Document Guardrail (Exporter Plan)'
+          : '票次 INV-2026-003 当前暂无待修改的原件勘误项。\n\n— 由 TradeDocGuard 出运前单证防错预检台生成（Exporter 外贸版）';
+      }
+
+      if (lang === 'en') {
+        const lines = [
+          'SUBJECT: URGENT DOCUMENT AMENDMENT REQUEST — INV-2026-003 / B/L COSU6389412050 (L/C LC-SG-2026-88412)',
+          '',
+          'Dear Team / Shipping Agent,',
+          'During pre-shipment L/C compliance verification, please kindly amend the following discrepancies prior to final release:',
+          ''
+        ];
+        items.forEach((item, idx) => {
+          const loc = item.id === 'R24'
+            ? 'Draft B/L (Draft_BL_2026_003.pdf, Page 1 · Box 3 Consignee)'
+            : item.id === 'R01'
+              ? 'Commercial Invoice (CI_2026_003.pdf, Page 1 · Line 2 SKU-DRV-150)'
+              : 'Packing List (PL_2026_002.xlsx, Sheet "Packing List" · Cell F9:G9)';
+          const cur = item.id === 'R24'
+            ? 'APEX GLOBAL TRADING PRIVATE LIMITED'
+            : item.id === 'R01'
+              ? '$18,550.00 (1,250 PCS × $14.80)'
+              : 'Net Weight 420.50 kg > Gross Weight 410.00 kg';
+          lines.push(`${idx + 1}. [${item.id}] ${loc}`);
+          lines.push(`   - Current  : ${cur}`);
+          lines.push(`   - Amend To : ${item.amendSuggested}`);
+          lines.push(`   - Reason   : ${item.id === 'R24' ? 'Strict L/C Applicant matching required under UCP 600 Art. 14(d).' : item.id === 'R01' ? 'Line arithmetic mismatch (+$50.00 overstatement).' : 'Physical weight inversion (NW exceeds GW by +10.50 kg).'}`);
+          lines.push('');
+        });
+        lines.push('Please send back the revised draft copy for final confirmation before cutoff.');
+        lines.push('Best regards,');
+        lines.push('Shanghai Minghui Optoelectronics Co., Ltd.');
+        lines.push('');
+        lines.push('— Generated via TradeDocGuard · Pre-Shipment Document Guardrail (Exporter Plan)');
+        return lines.join('\n');
+      }
+
+      if (lang === 'zh') {
+        const lines = [
+          '【单证改单勘误清单】票号：INV-2026-003 ｜ 提单号：COSU6389412050 ｜ L/C：LC-SG-2026-88412',
+          '',
+          '您好，出运前单证核对发现以下原件错误，请在截单前协助更正并回传确认件：',
+          ''
+        ];
+        items.forEach((item, idx) => {
+          const loc = item.id === 'R24'
+            ? '致船代 · 提单草稿 Draft_BL_2026_003.pdf（第 1 页 · 收货人栏）'
+            : item.id === 'R01'
+              ? '致财务/制单 · 商业发票 CI_2026_003.pdf（第 1 页 · 第 2 行 SKU-DRV-150）'
+              : '致工厂/仓库 · 装箱单 PL_2026_002.xlsx（Packing List 表 · F9:G9 单元格）';
+          const cur = item.id === 'R24'
+            ? 'APEX GLOBAL TRADING PRIVATE LIMITED'
+            : item.id === 'R01'
+              ? '票面金额 $18,550.00（1,250 × $14.80 应为 $18,500.00）'
+              : '净重 420.50 kg > 毛重 410.00 kg（倒挂 +10.50 kg）';
+          lines.push(`${idx + 1}. [${item.id}] ${loc}`);
+          lines.push(`   - 原文现值：${cur}`);
+          lines.push(`   - 建议改为：${item.amendSuggested}`);
+          lines.push(`   - 备注说明：${item.amendNote}`);
+          lines.push('');
+        });
+        lines.push('感谢配合，修改后请发最新草稿件复核。');
+        lines.push('— 由 TradeDocGuard 出运前单证防错预检台生成（Exporter 外贸版）');
+        return lines.join('\n');
+      }
+
+      // 双语模式
+      const lines = [
+        'DOCUMENT AMENDMENT SHEET / 出运前单证改单勘误清单',
+        'REF: INV-2026-003 | B/L: COSU6389412050 | L/C: LC-SG-2026-88412',
+        '----------------------------------------------------------------------',
+        ''
+      ];
+      items.forEach((item, idx) => {
+        if (item.id === 'R24') {
+          lines.push(`${idx + 1}. [R24 · Draft B/L P1 Consignee / 船代提单草稿第1页收货人]`);
+          lines.push('   Current / 现值  : APEX GLOBAL TRADING PRIVATE LIMITED');
+          lines.push(`   Amend To / 改为 : ${item.amendSuggested}`);
+          lines.push('   Note / 说明     : Match L/C :50: exact wording / 严格对齐信用证抬头后缀防拒付');
+          lines.push('');
+        } else if (item.id === 'R01') {
+          lines.push(`${idx + 1}. [R01 · CI P1 Line 2 / 商业发票第1页第2行]`);
+          lines.push('   Current / 现值  : $18,550.00 (1,250 × $14.80 = $18,500.00, Δ +$50.00)');
+          lines.push(`   Amend To / 改为 : ${item.amendSuggested}`);
+          lines.push('   Note / 说明     : Correct line arithmetic error / 修正行金额多计 $50.00');
+          lines.push('');
+        } else if (item.id === 'R09') {
+          lines.push(`${idx + 1}. [R09 · PL Packing List!F9:G9 / 装箱单第9行毛净重]`);
+          lines.push('   Current / 现值  : NW 420.50 kg > GW 410.00 kg (Inverted +10.50 kg)');
+          lines.push(`   Amend To / 改为 : ${item.amendSuggested}`);
+          lines.push('   Note / 说明     : Verify carton weights at factory / 工厂复磅修正毛净重倒挂');
+          lines.push('');
+        }
+      });
+      lines.push('— Generated via TradeDocGuard · Pre-Shipment Document Guardrail (Exporter Plan)');
+      lines.push('— 由 TradeDocGuard 出运前单证防错预检台生成（Exporter 外贸版）');
+      return lines.join('\n');
+    }
+
+    function openAmendmentModal() {
+      document.getElementById('amendment-preview').textContent = buildAmendmentText(state.amendLang);
+      openModal('modal-amendment');
+    }
+
+    function setAmendmentLang(lang) {
+      state.amendLang = lang;
+      updateAmendmentLangButtons();
+      document.getElementById('amendment-preview').textContent = buildAmendmentText(lang);
+    }
+
+    function updateAmendmentLangButtons() {
+      document.querySelectorAll('.amend-lang-btn').forEach(btn => {
+        const active = btn.dataset.lang === state.amendLang;
+        btn.style.background = active ? 'var(--surface)' : 'transparent';
+        btn.style.color = active ? 'var(--fg)' : 'var(--muted)';
+        btn.style.boxShadow = active ? 'var(--elev-ring)' : 'none';
+      });
+    }
+
+    function copyFullAmendment() {
+      const text = buildAmendmentText(state.amendLang);
+      copyText(text, '已复制《勘误清单》至剪贴板，可直接粘贴至微信或邮件。');
+    }
+
+    function copyBLOnlyAmendment() {
+      const text = buildAmendmentText(state.amendLang, true);
+      copyText(text, '已仅复制发给海外船代（Draft B/L）的改单段落。');
+    }
+
+    /* ===== 导出草稿水印 CI/PL PDF ===== */
+    function openExportModal() {
+      if (state.wiped) {
+        showToast('本票原件已安全擦除，无法再导出修正版草稿 PDF。', 'warn');
+        return;
+      }
+      document.getElementById('chk-human-review').checked = false;
+      updateExportBtnState();
+      openModal('modal-export');
+    }
+
+    function updateExportBtnState() {
+      const checked = document.getElementById('chk-human-review').checked;
+      document.getElementById('btn-confirm-export').disabled = !checked;
+    }
+
+    function confirmExportDraftPdf() {
+      const ts = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+      closeModal('modal-export');
+      showToast(`已记录人工复核签收 (${ts})，正在下载带 DRAFT REFERENCE — VERIFY BEFORE SUBMISSION 水印的 CI/PL 草稿 PDF。`, 'success');
+    }
+
+    /* ===== 一键沉淀主数据 ===== */
+    function promoteToMasterData() {
+      if (state.wiped) {
+        showToast('原件敏感明文已擦除，如需管理主数据请前往「客户抬头与 HS 编码库」。', 'warn');
+        return;
+      }
+      state.masterPromoted = true;
+      const btn = document.getElementById('btn-promote-master');
+      document.getElementById('promote-label').textContent = '已同步抬头与 HS 至主数据';
+      btn.style.borderColor = 'color-mix(in oklab, var(--success), transparent 55%)';
+      btn.style.color = 'var(--success)';
+      showToast(
+        '已沉淀 2 组标准抬头（SHANGHAI MINGHUI / APEX GLOBAL TRADING PVT LTD）与 3 个合法 HS 编码（8539.5200 / 8504.4099 / 7326.9090）。',
+        'success',
+        { label: '查看主数据库 →', href: '阶段1_主数据资产_客户抬头与HS编码库.html' }
+      );
+    }
+
+    /* ===== 单票立即擦除原件与 180 天存证态切换 ===== */
+    function openWipeModal() {
+      if (state.wiped) return;
+      document.getElementById('chk-wipe-confirm').checked = false;
+      updateWipeBtnState();
+      openModal('modal-wipe');
+    }
+
+    function updateWipeBtnState() {
+      const checked = document.getElementById('chk-wipe-confirm').checked;
+      document.getElementById('btn-confirm-wipe').disabled = !checked;
+    }
+
+    function executeWipeOriginals() {
+      closeModal('modal-wipe');
+      state.wiped = true;
+
+      // 填充实时擦除时间与 +180 天存证到期日
+      const now = new Date();
+      const until = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
+      const localStr = now.toLocaleString('zh-CN', { hour12: false });
+      const isoStr = now.toISOString();
+      const untilStr = until.toISOString().slice(0, 10);
+
+      document.getElementById('wipe-ts-val').textContent = `${localStr} (${isoStr})`;
+      document.getElementById('wipe-until-val').textContent = `${untilStr} · 180 天存证留存`;
+
+      // 切换右栏为存证态
+      document.getElementById('right-doc-header').classList.add('hidden');
+      ['bl', 'ci', 'pl', 'lc'].forEach(k => document.getElementById(`doc-view-${k}`).classList.add('hidden'));
+      document.getElementById('doc-view-wiped').classList.remove('hidden');
+
+      // 更新顶栏擦除按钮为只读存证徽标
+      const wipeBtn = document.getElementById('btn-wipe-trigger');
+      wipeBtn.disabled = true;
+      wipeBtn.className = 'tdg-btn tdg-btn-secondary tdg-btn-sm';
+      wipeBtn.innerHTML = `<i class="ph-fill ph-seal-check" style="color: var(--success);"></i><span>原件已安全擦除 · 存证生效</span>`;
+
+      document.getElementById('retention-badge').innerHTML = `<i class="ph-fill ph-shield-check" style="color: var(--success);"></i>180 天存证留存`;
+      document.getElementById('wiped-left-banner').classList.remove('hidden');
+      document.getElementById('btn-export-pdf').disabled = true;
+
+      renderFindingsList();
+      showToast('本票 4 份原件与商业敏感明文已完成物理擦除，右栏已切换至 180 天 SHA-256 存证回执态。', 'success');
+    }
+
+    function resetDemoState() {
+      state.wiped = false;
+      state.masterPromoted = false;
+      state.findings = JSON.parse(JSON.stringify(INITIAL_FINDINGS));
+      state.selectedId = 'R24';
+      state.activeDoc = 'bl';
+      state.filter = 'issues';
+
+      document.getElementById('right-doc-header').classList.remove('hidden');
+      document.getElementById('doc-view-wiped').classList.add('hidden');
+      document.getElementById('wiped-left-banner').classList.add('hidden');
+      document.getElementById('btn-export-pdf').disabled = false;
+
+      const promoteBtn = document.getElementById('btn-promote-master');
+      document.getElementById('promote-label').textContent = 'Promote to Master Data / 沉淀抬头与 HS';
+      promoteBtn.style.borderColor = '';
+      promoteBtn.style.color = '';
+
+      const wipeBtn = document.getElementById('btn-wipe-trigger');
+      wipeBtn.disabled = false;
+      wipeBtn.className = 'tdg-btn tdg-btn-danger tdg-btn-sm';
+      wipeBtn.innerHTML = `<i class="ph-bold ph-trash"></i><span>Wipe Originals Now / 立即删除本票原件</span>`;
+
+      document.getElementById('retention-badge').innerHTML = `<i class="ph ph-clock-countdown"></i>6d 14h 自动擦除`;
+
+      renderAll();
+      selectFinding('R24', 'bl', false);
+      showToast('已复位演示状态：4 份原件与红框溯源预览已恢复。', 'info');
+    }
+
+    function copyWipeReceipt() {
+      const ts = document.getElementById('wipe-ts-val').textContent;
+      const until = document.getElementById('wipe-until-val').textContent;
+      const text = [
+        'TRADEDOCGUARD 180-DAY WIPE CUSTODY RECEIPT',
+        'Audit Run : INV-2026-003 (L/C Mode)',
+        `Wiped At  : ${ts}`,
+        `Custody   : ${until}`,
+        'Files SHA-256:',
+        '- CI_2026_003.pdf       : e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        '- PL_2026_002.xlsx      : 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+        '- Draft_BL_2026_003.pdf : 4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
+        '- LC_MT700.pdf          : 7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730'
+      ].join('\n');
+      copyText(text, '已复制脱敏存证回执（含全部 64 位 SHA-256 哈希）。');
+    }
+
+    /* ===== 键盘流快捷键（J/K 切错、Space 标已核销、1-4 切单、Esc 关弹窗） ===== */
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      const isInput = ['input', 'textarea', 'select'].includes(tag) || (e.target && e.target.isContentEditable);
+
+      const openModalEl = document.querySelector('.tdg-modal-backdrop[data-open="true"]');
+      if (e.key === 'Escape' && openModalEl) {
+        closeModal(openModalEl.id);
+        return;
+      }
+      if (isInput || openModalEl) return;
+
+      const visibleIds = state.findings
+        .filter(f => {
+          if (state.filter === 'p0') return f.severity === 'p0';
+          if (state.filter === 'p1') return f.severity === 'warn';
+          return true;
+        })
+        .map(f => f.id);
+
+      if (!visibleIds.length) return;
+      const curIdx = visibleIds.indexOf(state.selectedId);
+
+      if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const nextIdx = (curIdx + 1) % visibleIds.length;
+        selectFinding(visibleIds[nextIdx], null, true);
+      } else if (e.key === 'k' || e.key === 'K' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const prevIdx = (curIdx - 1 + visibleIds.length) % visibleIds.length;
+        selectFinding(visibleIds[prevIdx], null, true);
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        toggleVerified(state.selectedId);
+      } else if (['1', '2', '3', '4'].includes(e.key) && !state.wiped) {
+        const docMap = { '1': 'ci', '2': 'pl', '3': 'bl', '4': 'lc' };
+        switchDoc(docMap[e.key], true);
+      }
+    });
+
+    /* ===== 模态与通用工具 ===== */
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute('data-open', 'true');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute('data-open', 'false');
+    }
+
+    // 点击遮罩关闭弹窗
+    document.querySelectorAll('.tdg-modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeModal(backdrop.id);
+      });
+    });
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+      showToast(successMsg, 'success');
+    }
+
+    function showToast(message, type = 'success', link = null) {
+      const toast = document.getElementById('tdg-toast');
+      const icon = document.getElementById('toast-icon');
+      const body = document.getElementById('toast-body');
+
+      icon.className = type === 'warn'
+        ? 'ph-fill ph-warning text-lg shrink-0'
+        : type === 'info'
+          ? 'ph-fill ph-info text-lg shrink-0'
+          : 'ph-fill ph-check-circle text-lg shrink-0';
+      icon.style.color = type === 'warn' ? 'var(--warn)' : (type === 'info' ? 'var(--accent-on)' : 'var(--success)');
+
+      body.innerHTML = escapeHtml(message) + (link
+        ? ` <a href="${escapeAttr(link.href)}" class="underline font-semibold ml-1" style="color: var(--accent-on);">${escapeHtml(link.label)}</a>`
+        : '');
+
+      toast.setAttribute('data-open', 'true');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 3400);
+    }
+
+    function hideToast() {
+      document.getElementById('tdg-toast').setAttribute('data-open', 'false');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/`/g, '&#96;');
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audit Tasks — TradeDocGuard</title>
+
+  <!-- Tailwind CSS CDN (layout, spacing, responsive utilities only) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter + Noto Sans SC + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <style>
+    /* ===== Pasted verbatim from output/tokens.css ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    /* Base reset & archival paper canvas */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tdg-mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tdg-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ===== Core Components from DESIGN.md §6 ===== */
+    /* 1. Primary / Secondary / Danger Buttons */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+    .tdg-btn-danger-solid {
+      background: var(--danger);
+      color: var(--accent-on);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger-solid:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), black 12%);
+      border-color: color-mix(in oklab, var(--danger), black 12%);
+    }
+    .tdg-btn-danger-solid:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), black 20%);
+    }
+
+    /* 3. Form Input */
+    .tdg-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-input::placeholder {
+      color: var(--muted);
+    }
+    .tdg-input:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input:active:not(:disabled) {
+      border-color: var(--accent-active);
+    }
+    .tdg-input[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+    .tdg-input:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    /* 4. Semantic Status & Rule Badges (Single status badge per row) */
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 3px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      line-height: var(--leading-tight);
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+    .tdg-badge-wiped {
+      color: var(--muted);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+
+    /* ===== Motion from DESIGN.md §7 (Color-Response Only) ===== */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-drawer-panel {
+      transition: opacity var(--motion-base) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+
+    /* ===== Workbench Shell Layout ===== */
+    .tdg-sidebar {
+      width: 220px;
+      background: var(--surface-warm);
+      border-right: 1px solid var(--border);
+    }
+
+    .tdg-brand-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--fg);
+      border-radius: var(--radius-md);
+      padding: 4px 6px;
+      margin: -4px -6px;
+      transition: background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-brand-link:hover {
+      background: color-mix(in oklab, var(--fg), transparent 95%);
+    }
+    .tdg-brand-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 38px;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-md);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: var(--fg-2);
+      text-decoration: none;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-nav-item:hover {
+      background: color-mix(in oklab, var(--fg), transparent 95%);
+      color: var(--fg);
+    }
+    .tdg-nav-item:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-nav-item[aria-current="page"] {
+      background: var(--surface);
+      color: var(--accent);
+      font-weight: 600;
+      border-color: var(--border);
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-nav-item[aria-current="page"]::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      background: var(--accent);
+    }
+
+    /* Top Global Status Bar */
+    .tdg-topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Quota Status Capsule (80% Warning State) */
+    .tdg-quota-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 92%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-quota-pill:hover {
+      background: color-mix(in oklab, var(--warn), transparent 86%);
+      border-color: var(--warn);
+    }
+    .tdg-quota-pill:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Bilingual Segmented Toggle */
+    .tdg-lang-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .tdg-lang-btn {
+      height: 24px;
+      padding: 0 9px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-lang-btn:hover {
+      color: var(--fg);
+    }
+    .tdg-lang-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--fg);
+      box-shadow: var(--elev-ring);
+    }
+    .tdg-lang-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* User Menu Trigger & Dropdown */
+    .tdg-user-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      padding: 0 8px 0 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fg);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-user-btn:hover {
+      background: var(--surface-warm);
+      border-color: var(--border);
+    }
+    .tdg-user-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tdg-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 248px;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+      z-index: 40;
+      padding: var(--space-2);
+    }
+    .tdg-dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--fg-2);
+      text-decoration: none;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-dropdown-item:hover {
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-dropdown-item-danger:hover {
+      background: color-mix(in oklab, var(--danger), transparent 93%);
+      color: var(--danger);
+    }
+
+    /* Status Filter Pills (Mutually Exclusive) */
+    .tdg-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-2);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-filter-pill:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-filter-pill:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-filter-pill[aria-checked="true"] {
+      background: var(--fg);
+      border-color: var(--fg);
+      color: var(--surface);
+    }
+    .tdg-pill-count {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-variant-numeric: tabular-nums;
+      opacity: 0.78;
+    }
+    .tdg-filter-pill[aria-checked="true"] .tdg-pill-count {
+      opacity: 0.88;
+    }
+    .tdg-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+    .tdg-dot-danger { background: var(--danger); }
+    .tdg-dot-warn { background: var(--warn); }
+    .tdg-dot-success { background: var(--success); }
+    .tdg-dot-muted { background: var(--muted); }
+    .tdg-filter-pill[aria-checked="true"] .tdg-status-dot {
+      box-shadow: 0 0 0 1px color-mix(in oklab, var(--surface), transparent 55%);
+    }
+
+    /* Ledger Table Card */
+    .tdg-table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-raised);
+      overflow: hidden;
+    }
+
+    .tdg-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .tdg-table thead th {
+      background: var(--surface-warm);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      text-align: left;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .tdg-table tbody tr.tdg-audit-row {
+      border-bottom: 1px solid var(--border-soft);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-table tbody tr.tdg-audit-row:last-child {
+      border-bottom: none;
+    }
+    .tdg-table tbody tr.tdg-audit-row:hover {
+      background: color-mix(in oklab, var(--accent), var(--surface) 97%);
+    }
+    .tdg-table tbody tr.tdg-audit-row:focus-visible {
+      outline: none;
+      background: color-mix(in oklab, var(--accent), var(--surface) 95%);
+      box-shadow: inset 3px 0 0 0 var(--accent);
+    }
+
+    .tdg-table tbody td {
+      padding: 12px 16px;
+      vertical-align: middle;
+    }
+
+    /* Document Kit Archival Chips (neutral, non-semantic so never competes with single status badge) */
+    .tdg-doc-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      color: var(--fg-2);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.45;
+      letter-spacing: 0.04em;
+    }
+
+    /* Row Actions */
+    .tdg-row-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--fg);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-row-link:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+    }
+    .tdg-row-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-wipe-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-wipe-btn:hover {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-wipe-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Pagination Bar */
+    .tdg-pagination-bar {
+      background: var(--surface-warm);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+    }
+    .tdg-page-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 32px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-2);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-page-btn:hover:not(:disabled) {
+      border-color: var(--fg-2);
+      color: var(--fg);
+      background: var(--surface-warm);
+    }
+    .tdg-page-btn[aria-current="page"] {
+      background: var(--fg);
+      border-color: var(--fg);
+      color: var(--surface);
+      font-weight: 600;
+    }
+    .tdg-page-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .tdg-page-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* Modal Backdrop & Dialog */
+    .tdg-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 56%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-modal-card {
+      width: 100%;
+      max-width: 484px;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+      overflow: hidden;
+    }
+    .tdg-modal-icon-danger {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+      color: var(--danger);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Non-blocking Toast */
+    .tdg-toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 60;
+      max-width: 420px;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--success);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-float);
+      padding: 12px 14px;
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+
+    /* Subtle text helpers mapped purely to tokens */
+    .tdg-text-fg { color: var(--fg); }
+    .tdg-text-fg2 { color: var(--fg-2); }
+    .tdg-text-muted { color: var(--muted); }
+    .tdg-text-warn { color: var(--warn); }
+    .tdg-text-danger { color: var(--danger); }
+    .tdg-text-success { color: var(--success); }
+    .tdg-bg-warm { background: var(--surface-warm); }
+    .tdg-border-b { border-bottom: 1px solid var(--border-soft); }
+    .tdg-border-t { border-top: 1px solid var(--border-soft); }
+    .tdg-border-box { border: 1px solid var(--border-soft); }
+
+    .tdg-role-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--fg-2);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .tdg-search-wrap {
+      position: relative;
+    }
+    .tdg-search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 15px;
+    }
+    .tdg-search-input {
+      padding-left: 34px;
+      padding-right: 32px;
+    }
+    .tdg-search-clear {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-search-clear:hover {
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+
+    /* Mobile Drawer Overlay */
+    .tdg-mobile-overlay {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 58%);
+      z-index: 45;
+    }
+
+    /* Responsive table adjustments below desktop */
+    @media (max-width: 1023px) {
+      .tdg-table {
+        table-layout: auto;
+        min-width: 880px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-btn,
+      .tdg-drawer-panel,
+      .tdg-modal-backdrop,
+      .tdg-toast,
+      .tdg-audit-row,
+      .tdg-filter-pill {
+        animation: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex">
+
+  <!-- Mobile / Tablet Sidebar Drawer Backdrop -->
+  <div id="mobileOverlay" class="tdg-mobile-overlay hidden lg:hidden" onclick="toggleMobileSidebar(false)" aria-hidden="true"></div>
+
+  <!-- ===== 1. Left Fixed Sidebar (220px desktop, slide-over on tablet/mobile) ===== -->
+  <aside id="appSidebar"
+         class="tdg-sidebar fixed lg:sticky top-0 left-0 z-50 h-screen flex flex-col shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-200"
+         aria-label="Primary Workspace Navigation">
+
+    <!-- Brand Identity (links to Landing Page) -->
+    <div class="h-[56px] px-4 flex items-center justify-between tdg-border-b shrink-0">
+      <a href="阶段1_公开门面_落地页与免费试跑.html" class="tdg-brand-link" title="TradeDocGuard Home">
+        <!-- Precision Archival Caliper Mark (zero hardcoded hex) -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="19" height="19" rx="3.5" fill="var(--surface)" stroke="var(--fg)" stroke-width="1.5"/>
+          <path d="M7 8H13.5M7 12H17M7 16H11.5" stroke="var(--fg)" stroke-width="1.5" stroke-linecap="round"/>
+          <rect x="13.5" y="13.5" width="5" height="5" rx="1" stroke="var(--danger)" stroke-width="1.5"/>
+        </svg>
+        <span class="font-semibold tracking-[-0.015em]" style="font-size: 15px; color: var(--fg);">TradeDocGuard</span>
+      </a>
+      <button type="button"
+              class="lg:hidden inline-flex items-center justify-center w-7 h-7 rounded"
+              style="color: var(--muted);"
+              onclick="toggleMobileSidebar(false)"
+              aria-label="Close navigation">
+        <i class="ph ph-x text-base"></i>
+      </button>
+    </div>
+
+    <!-- Strictly 3 Primary Business Navigation Entries -->
+    <nav class="flex-1 px-3 py-4 flex flex-col gap-1" aria-label="Workspace Modules">
+      <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-nav-item" aria-current="page">
+        <i class="ph-fill ph-files text-[17px]" aria-hidden="true"></i>
+        <span data-i18n="navAudits">Audits</span>
+      </a>
+      <a href="阶段1_主数据资产_客户抬头与HS编码库.html" class="tdg-nav-item">
+        <i class="ph ph-address-book-tabs text-[17px]" aria-hidden="true"></i>
+        <span data-i18n="navMasterData">Master Data</span>
+      </a>
+      <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-nav-item">
+        <i class="ph ph-sliders-horizontal text-[17px]" aria-hidden="true"></i>
+        <span data-i18n="navSettings">Settings</span>
+      </a>
+    </nav>
+
+    <!-- Bottom Workspace Identity & Role -->
+    <div class="px-4 py-3.5 tdg-border-t shrink-0">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span class="text-[13px] font-semibold truncate tdg-text-fg"
+              title="EastBay Precision Export Co., Ltd.">EastBay Precision Export Co.</span>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span class="tdg-role-chip" data-i18n="roleAdmin">Admin</span>
+        <span class="tdg-mono text-[11px] tdg-text-muted" title="Billing currency locked to workspace region">USD · $49/mo</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== 2. Right Main Workbench Column ===== -->
+  <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+
+    <!-- Top Global Status Bar -->
+    <header class="tdg-topbar sticky top-0 z-30 px-4 md:px-6 lg:px-8 flex items-center justify-between gap-3 shrink-0">
+      <!-- Left: Mobile trigger + clean breadcrumb -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button"
+                class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded tdg-border-box"
+                style="background: var(--surface); color: var(--fg);"
+                onclick="toggleMobileSidebar(true)"
+                aria-label="Open navigation menu">
+          <i class="ph ph-list text-lg"></i>
+        </button>
+
+        <div class="flex items-center gap-2 text-[13px] min-w-0">
+          <span class="tdg-text-muted hidden sm:inline" data-i18n="crumbWorkspace">Workspace</span>
+          <span class="tdg-text-muted hidden sm:inline" aria-hidden="true">/</span>
+          <span class="font-medium tdg-text-fg truncate" data-i18n="crumbAudits">Audit Tasks</span>
+        </div>
+      </div>
+
+      <!-- Right: Quota Status Capsule + Bilingual Switch + User Account Menu -->
+      <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <!-- Monthly Quota Capsule (≥80% Warning State -> links to Settings) -->
+        <a href="阶段1_账户与合规_配额计费与隐私设置.html"
+           class="tdg-quota-pill"
+           id="quotaCapsule"
+           title="Exporter Plan ($49/mo USD · fixed) · 34 / 40 audits used (85%) · 4 grace buffer available">
+          <i class="ph-fill ph-warning text-[14px]" aria-hidden="true"></i>
+          <span id="quotaCapsuleText" class="tdg-tabular">Low Quota · 6 / 40 Left</span>
+        </a>
+
+        <!-- Bilingual Switch (EN / 中文 · Never changes pricing or currency) -->
+        <div class="tdg-lang-switch" role="group" aria-label="Interface language">
+          <button type="button" id="langBtnEn" class="tdg-lang-btn" aria-pressed="true" onclick="setLang('en')">EN</button>
+          <button type="button" id="langBtnZh" class="tdg-lang-btn" aria-pressed="false" onclick="setLang('zh')">中文</button>
+        </div>
+
+        <!-- User Account Menu -->
+        <div class="relative">
+          <button type="button"
+                  id="userMenuBtn"
+                  class="tdg-user-btn"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  onclick="toggleUserMenu(event)">
+            <span class="tdg-avatar" aria-hidden="true">LC</span>
+            <span class="hidden md:inline text-[13px] tdg-text-fg">Lin Chen</span>
+            <i class="ph ph-caret-down text-[13px] tdg-text-muted" aria-hidden="true"></i>
+          </button>
+
+          <div id="userMenuDropdown" class="tdg-dropdown hidden" role="menu" aria-labelledby="userMenuBtn">
+            <div class="px-2.5 py-2 tdg-border-b mb-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[13px] font-semibold tdg-text-fg">Lin Chen</span>
+                <span class="tdg-role-chip" data-i18n="roleAdmin">Admin</span>
+              </div>
+              <div class="text-[12px] tdg-text-muted truncate mt-0.5">lin.chen@eastbay-export.com</div>
+              <div class="tdg-mono text-[11px] tdg-text-muted mt-1.5" data-i18n="planBillingNote">Exporter · $49/mo USD (locked)</div>
+            </div>
+            <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-dropdown-item" role="menuitem">
+              <i class="ph ph-sliders-horizontal text-[15px]" aria-hidden="true"></i>
+              <span data-i18n="menuQuotaPrivacy">Quota &amp; Privacy Settings</span>
+            </a>
+            <div class="my-1 tdg-border-t"></div>
+            <a href="阶段1_账号门禁_登录与注册.html" class="tdg-dropdown-item tdg-dropdown-item-danger" role="menuitem">
+              <i class="ph ph-sign-out text-[15px]" aria-hidden="true"></i>
+              <span data-i18n="menuSignOut">Sign Out</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace Content -->
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 md:px-6 lg:px-8 py-6 flex flex-col">
+
+      <!-- ===== 3. Page Header & Primary CTA ===== -->
+      <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5 tdg-stagger-item">
+        <div>
+          <h1 class="font-semibold tracking-[-0.015em]"
+              style="font-size: var(--text-2xl); line-height: var(--leading-tight); color: var(--fg);"
+              data-i18n="pageTitle">Audit Tasks</h1>
+          <p class="mt-1.5 flex items-center gap-1.5 text-[13px] tdg-text-muted">
+            <i class="ph ph-shield-check text-[15px] shrink-0" aria-hidden="true"></i>
+            <span data-i18n="pageSubtitle">Originals auto-wiped after 7 days · Re-runs within the same audit cost 0 quota</span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <a href="阶段1_审单工作流_新建审单与上传瞬检.html" class="tdg-btn tdg-btn-primary">
+            <i class="ph-bold ph-plus text-[15px]" aria-hidden="true"></i>
+            <span data-i18n="ctaNewAudit">New Audit</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- ===== 4. Status Filter Pills & Keyword Search Toolbar ===== -->
+      <section class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4 tdg-stagger-item"
+               aria-label="Filter and search audits">
+
+        <!-- 5 Mutually Exclusive Status Filter Pills -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0" role="radiogroup" aria-label="Audit status filter" id="statusPillGroup">
+          <button type="button" class="tdg-filter-pill" role="radio" aria-checked="true" data-status="all" onclick="setStatusFilter('all')">
+            <span data-i18n="pillAll">All</span>
+            <span class="tdg-pill-count" id="count-all">(24)</span>
+          </button>
+          <button type="button" class="tdg-filter-pill" role="radio" aria-checked="false" data-status="fatal" onclick="setStatusFilter('fatal')">
+            <span class="tdg-status-dot tdg-dot-danger" aria-hidden="true"></span>
+            <span data-i18n="pillFatal">Fatal Errors</span>
+            <span class="tdg-pill-count" id="count-fatal">(6)</span>
+          </button>
+          <button type="button" class="tdg-filter-pill" role="radio" aria-checked="false" data-status="warn" onclick="setStatusFilter('warn')">
+            <span class="tdg-status-dot tdg-dot-warn" aria-hidden="true"></span>
+            <span data-i18n="pillWarn">Warnings Only</span>
+            <span class="tdg-pill-count" id="count-warn">(5)</span>
+          </button>
+          <button type="button" class="tdg-filter-pill" role="radio" aria-checked="false" data-status="passed" onclick="setStatusFilter('passed')">
+            <span class="tdg-status-dot tdg-dot-success" aria-hidden="true"></span>
+            <span data-i18n="pillPassed">Passed</span>
+            <span class="tdg-pill-count" id="count-passed">(8)</span>
+          </button>
+          <button type="button" class="tdg-filter-pill" role="radio" aria-checked="false" data-status="wiped" onclick="setStatusFilter('wiped')">
+            <span class="tdg-status-dot tdg-dot-muted" aria-hidden="true"></span>
+            <span data-i18n="pillWiped">Wiped</span>
+            <span class="tdg-pill-count" id="count-wiped">(5)</span>
+          </button>
+        </div>
+
+        <!-- Keyword Search Input -->
+        <div class="tdg-search-wrap w-full lg:w-[324px] shrink-0">
+          <i class="ph ph-magnifying-glass tdg-search-icon" aria-hidden="true"></i>
+          <input type="text"
+                 id="searchInput"
+                 maxlength="100"
+                 class="tdg-input tdg-search-input"
+                 placeholder="Search Invoice No., B/L No., or Buyer..."
+                 aria-label="Search audits by invoice number, bill of lading number, or buyer"
+                 autocomplete="off">
+          <button type="button"
+                  id="searchClearBtn"
+                  class="tdg-search-clear hidden"
+                  onclick="clearSearch()"
+                  aria-label="Clear search">
+            <i class="ph ph-x text-[14px]"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- ===== 5. Paginated Audit Tasks Ledger Table (20 / page) ===== -->
+      <section class="tdg-table-card tdg-stagger-item flex-1 flex flex-col" aria-label="Audit task list">
+        <div class="overflow-x-auto flex-1">
+          <table class="tdg-table">
+            <thead>
+              <tr>
+                <th style="width: 22%;" data-i18n="colAuditDoc">Audit / Doc No.</th>
+                <th style="width: 22%;" data-i18n="colBuyer">Buyer / Consignee</th>
+                <th style="width: 16%;" data-i18n="colDocKit">Document Kit</th>
+                <th style="width: 14%;" data-i18n="colStatus">Audit Status</th>
+                <th style="width: 14%;">
+                  <span class="inline-flex items-center gap-1" id="colCountdownHeader" title="Calculated against local timezone; originals physically deleted at expiration">
+                    <span data-i18n="colCountdown">Auto-Wipe</span>
+                    <i class="ph ph-info text-[13px]" aria-hidden="true"></i>
+                  </span>
+                </th>
+                <th style="width: 12%; text-align: right;" data-i18n="colActions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody">
+              <!-- Populated deterministically by script -->
+            </tbody>
+          </table>
+
+          <!-- Filtered No-Match Empty State (shown only when filter/search returns 0 rows) -->
+          <div id="noMatchState" class="hidden py-14 px-6 text-center">
+            <div class="inline-flex items-center justify-center w-10 h-10 rounded-md mb-3 tdg-bg-warm tdg-border-box">
+              <i class="ph ph-magnifying-glass text-[20px] tdg-text-muted" aria-hidden="true"></i>
+            </div>
+            <p class="text-[14px] font-semibold tdg-text-fg" data-i18n="emptyTitle">No matching shipments found</p>
+            <p class="text-[13px] tdg-text-muted mt-1" data-i18n="emptyDesc">Try adjusting the status filter or clearing your search keyword.</p>
+            <button type="button" class="tdg-btn tdg-btn-secondary mt-4" onclick="resetFilters()">
+              <i class="ph ph-arrow-counter-clockwise text-[15px]" aria-hidden="true"></i>
+              <span data-i18n="emptyReset">Reset Filters</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pagination Footer Control Bar -->
+        <div id="paginationBar" class="tdg-pagination-bar flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div id="paginationSummary" class="tdg-mono text-[12px] tdg-text-muted">
+            Showing 1–20 of 24 audits · 20 / page
+          </div>
+          <div class="flex items-center gap-1.5" id="paginationControls" aria-label="Pagination">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Legal Disclaimer Footer Strip -->
+      <footer class="mt-4 pt-3 flex items-start sm:items-center gap-2 text-[12px] tdg-text-muted">
+        <i class="ph ph-scales text-[14px] mt-0.5 sm:mt-0 shrink-0" aria-hidden="true"></i>
+        <span data-i18n="disclaimer">TradeDocGuard is a pre-shipment discrepancy assistant and does not replace bank UCP 600 legal examination or statutory customs filings. Review special L/C soft clauses prior to presentation.</span>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- ===== 6. Single-Audit Quick Wipe Secondary Confirmation Modal ===== -->
+  <div id="wipeModalBackdrop"
+       class="tdg-modal-backdrop hidden"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="wipeModalTitle"
+       onclick="handleBackdropClick(event)">
+    <div class="tdg-modal-card" onclick="event.stopPropagation()">
+      <!-- Modal Header -->
+      <div class="px-5 pt-5 pb-4 flex items-start gap-3.5 tdg-border-b">
+        <div class="tdg-modal-icon-danger" aria-hidden="true">
+          <i class="ph-fill ph-warning-octagon text-[20px]"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h2 id="wipeModalTitle" class="text-[16px] font-semibold leading-snug tdg-text-fg" data-i18n="wipeTitle">
+            Wipe Originals &amp; Sensitive Data Now?
+          </h2>
+          <p class="text-[13px] tdg-text-muted mt-0.5" data-i18n="wipeLead">
+            This action physically deletes source documents and cannot be undone.
+          </p>
+        </div>
+        <button type="button"
+                id="wipeModalCloseBtn"
+                class="inline-flex items-center justify-center w-7 h-7 rounded tdg-text-muted"
+                onclick="closeWipeModal()"
+                aria-label="Close modal">
+          <i class="ph ph-x text-[16px]"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="px-5 py-4 space-y-4">
+        <!-- Target Shipment Summary -->
+        <div class="px-3.5 py-3 tdg-bg-warm tdg-border-box" style="border-radius: var(--radius-md);">
+          <div class="flex items-center justify-between gap-2">
+            <span id="wipeTargetDoc" class="tdg-mono text-[13px] font-semibold tdg-text-fg">INV-2026-010 · MSCU7845120</span>
+            <span id="wipeTargetFiles" class="tdg-mono text-[12px] tdg-text-muted">4 files · 14 pp</span>
+          </div>
+          <div id="wipeTargetBuyer" class="text-[13px] tdg-text-fg2 truncate mt-1">RheinMetall Precision Components GmbH</div>
+        </div>
+
+        <!-- Irreversible Risk Disclosure List -->
+        <ul class="space-y-2.5 text-[13px] tdg-text-fg2">
+          <li class="flex items-start gap-2.5">
+            <i class="ph ph-file-x text-[16px] tdg-text-danger mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span data-i18n="wipePoint1">Immediately and physically deletes all uploaded PDF / Excel originals for this shipment.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <i class="ph ph-eraser text-[16px] tdg-text-danger mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span data-i18n="wipePoint2">Permanently clears extracted unit prices, invoice totals, and consignee plaintext. Operation is irreversible.</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <i class="ph ph-fingerprint text-[16px] tdg-text-muted mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span data-i18n="wipePoint3">Retains only a 180-day redacted SHA-256 evidence receipt (file hashes, matched rule codes, and audit timestamp).</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 tdg-bg-warm tdg-border-t flex items-center justify-end gap-2.5">
+        <button type="button" id="wipeCancelBtn" class="tdg-btn tdg-btn-secondary" onclick="closeWipeModal()">
+          <span data-i18n="btnCancel">Cancel</span>
+        </button>
+        <button type="button" id="wipeConfirmBtn" class="tdg-btn tdg-btn-danger-solid" onclick="executeWipe()">
+          <i class="ph ph-trash text-[15px]" id="wipeConfirmIcon" aria-hidden="true"></i>
+          <span id="wipeConfirmLabel" data-i18n="btnConfirmWipe">Confirm Wipe</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-blocking Feedback Toast -->
+  <div id="toastBanner" class="tdg-toast hidden" role="status" aria-live="polite">
+    <div class="flex items-start gap-2.5">
+      <i class="ph-fill ph-check-circle text-[18px] tdg-text-success mt-0.5 shrink-0" aria-hidden="true"></i>
+      <div class="min-w-0">
+        <div id="toastTitle" class="text-[13px] font-semibold tdg-text-fg">Originals wiped safely</div>
+        <div id="toastDetail" class="tdg-mono text-[12px] tdg-text-muted mt-0.5 truncate">180-day receipt active · sha256:e4c9a103f7b2</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ===== 1. Bilingual Dictionary (Pricing & USD currency remain locked across locales) ===== */
+    const I18N = {
+      en: {
+        docTitle: "Audit Tasks — TradeDocGuard",
+        navAudits: "Audits",
+        navMasterData: "Master Data",
+        navSettings: "Settings",
+        roleAdmin: "Admin",
+        crumbWorkspace: "Workspace",
+        crumbAudits: "Audit Tasks",
+        quotaCapsule: "Low Quota · 6 / 40 Left",
+        quotaTitle: "Exporter Plan ($49/mo USD · fixed) · 34 / 40 audits used (85%) · 4 grace buffer available",
+        planBillingNote: "Exporter · $49/mo USD (locked)",
+        menuQuotaPrivacy: "Quota & Privacy Settings",
+        menuSignOut: "Sign Out",
+        pageTitle: "Audit Tasks",
+        pageSubtitle: "Originals auto-wiped after 7 days · Re-runs within the same audit cost 0 quota",
+        ctaNewAudit: "New Audit",
+        pillAll: "All",
+        pillFatal: "Fatal Errors",
+        pillWarn: "Warnings Only",
+        pillPassed: "Passed",
+        pillWiped: "Wiped",
+        searchPlaceholder: "Search Invoice No., B/L No., or Buyer...",
+        colAuditDoc: "Audit / Doc No.",
+        colBuyer: "Buyer / Consignee",
+        colDocKit: "Document Kit",
+        colStatus: "Audit Status",
+        colCountdown: "Auto-Wipe",
+        colCountdownTitle: "Calculated against local timezone; originals physically deleted at expiration",
+        colActions: "Actions",
+        emptyTitle: "No matching shipments found",
+        emptyDesc: "Try adjusting the status filter or clearing your search keyword.",
+        emptyReset: "Reset Filters",
+        disclaimer: "TradeDocGuard is a pre-shipment discrepancy assistant and does not replace bank UCP 600 legal examination or statutory customs filings. Review special L/C soft clauses prior to presentation.",
+        wipeTitle: "Wipe Originals & Sensitive Data Now?",
+        wipeLead: "This action physically deletes source documents and cannot be undone.",
+        wipePoint1: "Immediately and physically deletes all uploaded PDF / Excel originals for this shipment.",
+        wipePoint2: "Permanently clears extracted unit prices, invoice totals, and consignee plaintext. Operation is irreversible.",
+        wipePoint3: "Retains only a 180-day redacted SHA-256 evidence receipt (file hashes, matched rule codes, and audit timestamp).",
+        btnCancel: "Cancel",
+        btnConfirmWipe: "Confirm Wipe",
+        btnWiping: "Wiping...",
+        openAudit: "Open Audit",
+        viewReceipt: "Receipt",
+        wipeAction: "Wipe",
+        wipedBuyerPlaceholder: "Sensitive details wiped",
+        wipedBuyerSub: "180-day redacted evidence",
+        scanReviewNote: "Scan review",
+        statusFatal: (n) => `${n} Fatal`,
+        statusWarn: (n) => n === 1 ? "1 Warning" : `${n} Warnings`,
+        statusPassed: "Passed",
+        statusWiped: "Wiped · Hash",
+        statusWipedTitle: "Originals & commercial plaintext deleted; SHA-256 receipt retained for 180 days",
+        filesPages: (f, p) => `${f} files · ${p} pp`,
+        countdownDays: (d, h) => `${d}d ${h}h left`,
+        countdownHours: (h, m) => `${h}h ${m}m left`,
+        countdownSoon: "<1h left",
+        countdownWiped: (d) => `Wiped · ${d}d left`,
+        countdownTooltip: (dt) => `Scheduled auto-wipe: ${dt} (local time)`,
+        paginationSummary: (start, end, total) => `Showing ${start}–${end} of ${total} audits · 20 / page`,
+        prevPage: "Previous",
+        nextPage: "Next",
+        toastWipedTitle: (inv) => `${inv} originals wiped safely`,
+        toastWipedDetail: (hash) => `180-day evidence active · sha256:${hash}`
+      },
+      zh: {
+        docTitle: "审单任务列表 — TradeDocGuard",
+        navAudits: "审单任务台",
+        navMasterData: "客户抬头主数据",
+        navSettings: "配额与隐私设置",
+        roleAdmin: "管理员",
+        crumbWorkspace: "工作区",
+        crumbAudits: "审单任务列表",
+        quotaCapsule: "额度预警 · 剩 6 / 40 票",
+        quotaTitle: "外贸企业版（$49/月 USD · 结算币种锁定）· 已用 34 / 40 票（85%）· 含 4 票弹性缓冲",
+        planBillingNote: "外贸企业版 · $49/月 USD（币种锁定）",
+        menuQuotaPrivacy: "配额与隐私设置",
+        menuSignOut: "退出登录",
+        pageTitle: "审单任务列表",
+        pageSubtitle: "当前原件默认留存 7 天后自动物理擦除 · 同票纠偏重跑不重复扣额",
+        ctaNewAudit: "新建审单",
+        pillAll: "全部",
+        pillFatal: "有致命红灯",
+        pillWarn: "仅预警",
+        pillPassed: "已通过",
+        pillWiped: "已擦除存证",
+        searchPlaceholder: "搜索发票号、提单号或买家名称...",
+        colAuditDoc: "票次 / 单号",
+        colBuyer: "买家 / 收货人",
+        colDocKit: "单据齐套度",
+        colStatus: "审单状态",
+        colCountdown: "原件擦除倒计时",
+        colCountdownTitle: "按本地时区换算，到期后原件将自动物理擦除",
+        colActions: "操作",
+        emptyTitle: "未找到匹配的审单票次",
+        emptyDesc: "可尝试切换上方状态筛选或清空搜索关键词。",
+        emptyReset: "重置筛选条件",
+        disclaimer: "TradeDocGuard 为出运前防错辅助工具，不替代银行 UCP 600 法律审核或报关法定申报，交单及装船前请人工复核银行特殊软条款。",
+        wipeTitle: "确认立即擦除本票原件与敏感明文？",
+        wipeLead: "此操作将立即物理删除原始单证文件且不可恢复。",
+        wipePoint1: "立即物理删除本票上传的全部 PDF / Excel 原始单证文件；",
+        wipePoint2: "永久清空系统抽取的单价、金额与收货人明文信息，操作不可恢复；",
+        wipePoint3: "仅保留 180 天脱敏 SHA-256 存证回执（含文件哈希、命中规则编号与操作时间戳）。",
+        btnCancel: "取消",
+        btnConfirmWipe: "确认立即擦除",
+        btnWiping: "擦除中…",
+        openAudit: "进入审单",
+        viewReceipt: "查看存证",
+        wipeAction: "立即擦除",
+        wipedBuyerPlaceholder: "原件敏感信息已擦除",
+        wipedBuyerSub: "180 天脱敏存证",
+        scanReviewNote: "含扫描复核",
+        statusFatal: (n) => `有致命红灯 · ${n} 项`,
+        statusWarn: (n) => `仅预警 · ${n} 项`,
+        statusPassed: "已通过",
+        statusWiped: "已擦除存证",
+        statusWipedTitle: "原件及敏感商业字段已清除，仅保留脱敏哈希与规则命中摘要 180 天",
+        filesPages: (f, p) => `${f} 份 · ${p} 页`,
+        countdownDays: (d, h) => `剩 ${d} 天 ${h} 时`,
+        countdownHours: (h, m) => `剩 ${h} 时 ${m} 分`,
+        countdownSoon: "即将自动擦除 (<1 时)",
+        countdownWiped: (d) => `已擦除 · 存证剩 ${d} 天`,
+        countdownTooltip: (dt) => `预计 ${dt} 自动物理擦除`,
+        paginationSummary: (start, end, total) => `共 ${total} 条，当前第 ${start}–${end} 条 · 每页 20 条`,
+        prevPage: "上一页",
+        nextPage: "下一页",
+        toastWipedTitle: (inv) => `${inv} 原件已安全擦除`,
+        toastWipedDetail: (hash) => `已转入 180 天存证态 · sha256:${hash}`
+      }
+    };
+
+    /* ===== 2. Realistic Pre-Shipment Audit Mock Dataset (24 shipments · 20/page · covers INV-2026-001..010) ===== */
+    const AUDITS = [
+      {
+        id: "INV-2026-010",
+        blNo: "MSCU7845120",
+        updatedAt: "2026-12-14 14:22",
+        buyer: "RheinMetall Precision Components GmbH",
+        port: "Hamburg, DE",
+        docs: ["CI", "PL", "B/L", "L/C"],
+        files: 4,
+        pages: 14,
+        hasL2Scan: false,
+        status: "fatal",
+        p0: 3,
+        p1: 1,
+        wipeType: "days",
+        d: 6,
+        h: 23,
+        expiresAt: "2026-12-21 14:22",
+        hash: null
+      },
+      {
+        id: "INV-2026-009",
+        blNo: "MAEU9103482",
+        updatedAt: "2026-12-14 11:05",
+        buyer: "Thames Valley Industrial Supply Ltd.",
+        port: "Felixstowe, UK",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 9,
+        hasL2Scan: true,
+        status: "fatal",
+        p0: 2,
+        p1: 0,
+        wipeType: "days",
+        d: 6,
+        h: 20,
+        expiresAt: "2026-12-21 11:05",
+        hash: null
+      },
+      {
+        id: "INV-2026-008",
+        blNo: "COSU6391844",
+        updatedAt: "2026-12-14 09:40",
+        buyer: "Pacific Rim Solar & Grid Equipment Pty Ltd",
+        port: "Sydney, AU",
+        docs: ["CI", "PL", "B/L", "PO"],
+        files: 4,
+        pages: 11,
+        hasL2Scan: true,
+        status: "warn",
+        p0: 0,
+        p1: 2,
+        wipeType: "days",
+        d: 6,
+        h: 18,
+        expiresAt: "2026-12-21 09:40",
+        hash: null
+      },
+      {
+        id: "INV-2026-007",
+        blNo: "HLCU4429108",
+        updatedAt: "2026-12-13 17:50",
+        buyer: "Nordic Marine Fasteners & Offshore Engineering AB",
+        port: "Gothenburg, SE",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 8,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "days",
+        d: 6,
+        h: 2,
+        expiresAt: "2026-12-20 17:50",
+        hash: null
+      },
+      {
+        id: "INV-2026-006",
+        blNo: "CMAU8812035",
+        updatedAt: "2026-12-13 15:18",
+        buyer: "Al-Futtaim Electromechanical Trading LLC",
+        port: "Jebel Ali, AE",
+        docs: ["CI", "PL", "B/L", "L/C"],
+        files: 4,
+        pages: 16,
+        hasL2Scan: true,
+        status: "fatal",
+        p0: 1,
+        p1: 2,
+        wipeType: "days",
+        d: 5,
+        h: 23,
+        expiresAt: "2026-12-20 15:18",
+        hash: null
+      },
+      {
+        id: "INV-2026-005",
+        blNo: "OOLU••••760",
+        updatedAt: "2026-12-12 16:30",
+        buyer: null,
+        port: null,
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 7,
+        hasL2Scan: false,
+        status: "wiped",
+        p0: 0,
+        p1: 0,
+        wipeType: "wiped",
+        evidenceDays: 178,
+        expiresAt: null,
+        hash: "9a4f1c8e2b70"
+      },
+      {
+        id: "INV-2026-004",
+        blNo: "EGLV1450923",
+        updatedAt: "2026-12-12 10:12",
+        buyer: "Rotterdam EuroPort Cold-Chain Logistics B.V.",
+        port: "Rotterdam, NL",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 10,
+        hasL2Scan: false,
+        status: "warn",
+        p0: 0,
+        p1: 1,
+        wipeType: "days",
+        d: 4,
+        h: 19,
+        expiresAt: "2026-12-19 10:12",
+        hash: null
+      },
+      {
+        id: "INV-2026-003",
+        blNo: "ONEY3087519",
+        updatedAt: "2026-12-11 19:05",
+        buyer: "Kanto Medical Optical Instruments Co., Ltd.",
+        port: "Yokohama, JP",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 6,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "days",
+        d: 4,
+        h: 4,
+        expiresAt: "2026-12-18 19:05",
+        hash: null
+      },
+      {
+        id: "INV-2026-002",
+        blNo: "ZIMU5520411",
+        updatedAt: "2026-12-08 09:10",
+        buyer: "Midwest Automated Packaging Systems Inc.",
+        port: "Long Beach, US",
+        docs: ["CI", "PL", "B/L", "PO"],
+        files: 4,
+        pages: 12,
+        hasL2Scan: false,
+        status: "fatal",
+        p0: 2,
+        p1: 1,
+        wipeType: "hours",
+        h: 18,
+        m: 20,
+        expiresAt: "2026-12-15 09:10",
+        hash: null
+      },
+      {
+        id: "INV-2026-001",
+        blNo: "SUDU7741298",
+        updatedAt: "2026-12-07 15:35",
+        buyer: "Grupo Industrial Atlantico Sul Ltda.",
+        port: "Santos, BR",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 9,
+        hasL2Scan: true,
+        status: "warn",
+        p0: 0,
+        p1: 1,
+        wipeType: "soon",
+        expiresAt: "2026-12-14 15:35",
+        hash: null
+      },
+      {
+        id: "INV-2025-894",
+        blNo: "MAEU8219044",
+        updatedAt: "2026-12-11 14:15",
+        buyer: "Atelier Lumiere Architectural Fixtures SAS",
+        port: "Le Havre, FR",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 8,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "days",
+        d: 3,
+        h: 23,
+        expiresAt: "2026-12-18 14:15",
+        hash: null
+      },
+      {
+        id: "INV-2025-893",
+        blNo: "MSCU6194280",
+        updatedAt: "2026-12-11 10:42",
+        buyer: "Great Lakes Hydraulic Valve Distributors Corp.",
+        port: "Vancouver, CA",
+        docs: ["CI", "PL", "B/L", "L/C"],
+        files: 4,
+        pages: 15,
+        hasL2Scan: false,
+        status: "fatal",
+        p0: 1,
+        p1: 0,
+        wipeType: "days",
+        d: 3,
+        h: 19,
+        expiresAt: "2026-12-18 10:42",
+        hash: null
+      },
+      {
+        id: "INV-2025-892",
+        blNo: "COSU••••312",
+        updatedAt: "2026-12-10 18:20",
+        buyer: null,
+        port: null,
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 9,
+        hasL2Scan: false,
+        status: "wiped",
+        p0: 0,
+        p1: 0,
+        wipeType: "wiped",
+        evidenceDays: 176,
+        expiresAt: null,
+        hash: "4d82e7b109a3"
+      },
+      {
+        id: "INV-2025-891",
+        blNo: "HLCU5109274",
+        updatedAt: "2026-12-10 16:04",
+        buyer: "Vistula Precision CNC Tooling Sp. z o.o.",
+        port: "Gdansk, PL",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 7,
+        hasL2Scan: true,
+        status: "warn",
+        p0: 0,
+        p1: 2,
+        wipeType: "days",
+        d: 3,
+        h: 1,
+        expiresAt: "2026-12-17 16:04",
+        hash: null
+      },
+      {
+        id: "INV-2025-890",
+        blNo: "CMAU7401822",
+        updatedAt: "2026-12-10 11:30",
+        buyer: "Iberia Renewable Inverters & Switchgear S.L.",
+        port: "Valencia, ES",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 8,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "days",
+        d: 2,
+        h: 20,
+        expiresAt: "2026-12-17 11:30",
+        hash: null
+      },
+      {
+        id: "INV-2025-889",
+        blNo: "OOLU••••908",
+        updatedAt: "2026-12-09 19:45",
+        buyer: null,
+        port: null,
+        docs: ["CI", "PL", "B/L", "PO"],
+        files: 4,
+        pages: 13,
+        hasL2Scan: false,
+        status: "wiped",
+        p0: 0,
+        p1: 0,
+        wipeType: "wiped",
+        evidenceDays: 175,
+        expiresAt: null,
+        hash: "c17b50f84d29"
+      },
+      {
+        id: "INV-2025-888",
+        blNo: "EGLV2980415",
+        updatedAt: "2026-12-09 14:12",
+        buyer: "Lombardia Food Processing Machinery S.r.l.",
+        port: "Genoa, IT",
+        docs: ["CI", "PL", "B/L", "L/C"],
+        files: 4,
+        pages: 14,
+        hasL2Scan: false,
+        status: "fatal",
+        p0: 2,
+        p1: 1,
+        wipeType: "days",
+        d: 1,
+        h: 23,
+        expiresAt: "2026-12-16 14:12",
+        hash: null
+      },
+      {
+        id: "INV-2025-887",
+        blNo: "ONEY4918203",
+        updatedAt: "2026-12-09 09:50",
+        buyer: "Busan Marine Automation Systems Inc.",
+        port: "Busan, KR",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 6,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "days",
+        d: 1,
+        h: 19,
+        expiresAt: "2026-12-16 09:50",
+        hash: null
+      },
+      {
+        id: "INV-2025-886",
+        blNo: "MAEU7730195",
+        updatedAt: "2026-12-08 21:10",
+        buyer: "Antwerp Polymer & Specialty Resins NV",
+        port: "Antwerp, BE",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 10,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "days",
+        d: 1,
+        h: 6,
+        expiresAt: "2026-12-15 21:10",
+        hash: null
+      },
+      {
+        id: "INV-2025-885",
+        blNo: "COSU5829017",
+        updatedAt: "2026-12-08 16:40",
+        buyer: "Straits Precision Lab Diagnostics Pte. Ltd.",
+        port: "Singapore, SG",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 7,
+        hasL2Scan: false,
+        status: "warn",
+        p0: 0,
+        p1: 1,
+        wipeType: "days",
+        d: 1,
+        h: 1,
+        expiresAt: "2026-12-15 16:40",
+        hash: null
+      },
+      {
+        id: "INV-2025-884",
+        blNo: "ZIMU••••641",
+        updatedAt: "2026-12-06 11:25",
+        buyer: null,
+        port: null,
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 8,
+        hasL2Scan: false,
+        status: "wiped",
+        p0: 0,
+        p1: 0,
+        wipeType: "wiped",
+        evidenceDays: 172,
+        expiresAt: null,
+        hash: "7e2a09d41c65"
+      },
+      {
+        id: "INV-2025-883",
+        blNo: "HLCU6610492",
+        updatedAt: "2026-12-08 06:20",
+        buyer: "Andes Mining Filtration & Pumps S.A.",
+        port: "Valparaiso, CL",
+        docs: ["CI", "PL", "B/L", "PO"],
+        files: 4,
+        pages: 11,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "hours",
+        h: 15,
+        m: 30,
+        expiresAt: "2026-12-15 06:20",
+        hash: null
+      },
+      {
+        id: "INV-2025-882",
+        blNo: "CMAU••••119",
+        updatedAt: "2026-12-05 14:08",
+        buyer: null,
+        port: null,
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 7,
+        hasL2Scan: false,
+        status: "wiped",
+        p0: 0,
+        p1: 0,
+        wipeType: "wiped",
+        evidenceDays: 171,
+        expiresAt: null,
+        hash: "2b91f4c08e37"
+      },
+      {
+        id: "INV-2025-881",
+        blNo: "MSCU4902731",
+        updatedAt: "2026-12-08 03:05",
+        buyer: "Monterrey Automotive Stamping & Die S.A. de C.V.",
+        port: "Manzanillo, MX",
+        docs: ["CI", "PL", "B/L"],
+        files: 3,
+        pages: 9,
+        hasL2Scan: false,
+        status: "passed",
+        p0: 0,
+        p1: 0,
+        wipeType: "hours",
+        h: 12,
+        m: 15,
+        expiresAt: "2026-12-15 03:05",
+        hash: null
+      }
+    ];
+
+    /* ===== 3. Application State ===== */
+    const DETAIL_URL = "阶段1_审单工作流_双栏审单与红框溯源台.html";
+    const PAGE_SIZE = 20;
+
+    let currentLang = "en";
+    let activeStatus = "all";
+    let searchQuery = "";
+    let currentPage = 1;
+    let pendingWipeId = null;
+    let isWiping = false;
+    let toastTimer = null;
+
+    /* ===== 4. Safe Text Escaping ===== */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /* ===== 5. Filter & Pill Counts ===== */
+    function updateStatusCounts() {
+      const counts = { all: AUDITS.length, fatal: 0, warn: 0, passed: 0, wiped: 0 };
+      for (const item of AUDITS) {
+        if (counts[item.status] !== undefined) counts[item.status]++;
+      }
+      document.getElementById("count-all").textContent = `(${counts.all})`;
+      document.getElementById("count-fatal").textContent = `(${counts.fatal})`;
+      document.getElementById("count-warn").textContent = `(${counts.warn})`;
+      document.getElementById("count-passed").textContent = `(${counts.passed})`;
+      document.getElementById("count-wiped").textContent = `(${counts.wiped})`;
+    }
+
+    function getFilteredAudits() {
+      const q = searchQuery.trim().toLowerCase();
+      return AUDITS.filter((item) => {
+        if (activeStatus !== "all" && item.status !== activeStatus) {
+          return false;
+        }
+        if (!q) return true;
+
+        const idMatch = item.id.toLowerCase().includes(q);
+        const blMatch = item.status !== "wiped" && item.blNo.toLowerCase().includes(q);
+        const buyerMatch = item.status !== "wiped" && item.buyer && item.buyer.toLowerCase().includes(q);
+        return idMatch || blMatch || buyerMatch;
+      });
+    }
+
+    /* ===== 6. Render Table & Pagination ===== */
+    function renderTable() {
+      const t = I18N[currentLang];
+      const tbody = document.getElementById("auditTableBody");
+      const noMatchState = document.getElementById("noMatchState");
+      const paginationBar = document.getElementById("paginationBar");
+
+      updateStatusCounts();
+
+      const filtered = getFilteredAudits();
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      if (total === 0) {
+        tbody.innerHTML = "";
+        noMatchState.classList.remove("hidden");
+        paginationBar.classList.add("hidden");
+        return;
+      }
+
+      noMatchState.classList.add("hidden");
+      paginationBar.classList.remove("hidden");
+
+      const startIdx = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      tbody.innerHTML = pageItems.map((item) => {
+        const isWiped = item.status === "wiped";
+
+        // Col 1: Audit / Doc No.
+        const blStyle = isWiped ? "tdg-text-muted" : "tdg-text-fg2";
+        const col1 = `
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="tdg-mono text-[13px] font-semibold tdg-text-fg">${escapeHtml(item.id)}</span>
+            <span class="tdg-text-muted text-[12px]" aria-hidden="true">·</span>
+            <span class="tdg-mono text-[12px] ${blStyle}">${escapeHtml(item.blNo)}</span>
+          </div>
+          <div class="tdg-mono text-[12px] tdg-text-muted mt-0.5">${escapeHtml(item.updatedAt)}</div>
+        `;
+
+        // Col 2: Buyer / Consignee
+        const col2 = isWiped
+          ? `
+            <div class="flex items-center gap-1.5 text-[13px] italic tdg-text-muted">
+              <i class="ph ph-lock-simple text-[14px] shrink-0" aria-hidden="true"></i>
+              <span class="truncate">${escapeHtml(t.wipedBuyerPlaceholder)}</span>
+            </div>
+            <div class="text-[12px] tdg-text-muted mt-0.5">${escapeHtml(t.wipedBuyerSub)}</div>
+          `
+          : `
+            <div class="text-[13px] font-medium tdg-text-fg truncate" title="${escapeHtml(item.buyer)}">${escapeHtml(item.buyer)}</div>
+            <div class="text-[12px] tdg-text-muted truncate mt-0.5">${escapeHtml(item.port)}</div>
+          `;
+
+        // Col 3: Document Kit (neutral chips + tabular file/page count)
+        const docChips = item.docs.map((d) => `<span class="tdg-doc-chip">${escapeHtml(d)}</span>`).join("");
+        const scanSuffix = item.hasL2Scan
+          ? `<span class="tdg-text-muted"> · ${escapeHtml(t.scanReviewNote)}</span>`
+          : "";
+        const col3 = `
+          <div class="flex items-center gap-1 flex-wrap">${docChips}</div>
+          <div class="tdg-mono text-[12px] tdg-text-muted mt-1">${escapeHtml(t.filesPages(item.files, item.pages))}${scanSuffix}</div>
+        `;
+
+        // Col 4: Single Audit Status Badge (strictly 1 badge per row, icon + text)
+        let statusBadge = "";
+        if (item.status === "fatal") {
+          statusBadge = `
+            <span class="tdg-badge tdg-badge-danger">
+              <i class="ph-fill ph-x-circle text-[13px]" aria-hidden="true"></i>
+              <span>${escapeHtml(t.statusFatal(item.p0))}</span>
+            </span>`;
+        } else if (item.status === "warn") {
+          statusBadge = `
+            <span class="tdg-badge tdg-badge-warn">
+              <i class="ph-fill ph-warning-circle text-[13px]" aria-hidden="true"></i>
+              <span>${escapeHtml(t.statusWarn(item.p1))}</span>
+            </span>`;
+        } else if (item.status === "passed") {
+          statusBadge = `
+            <span class="tdg-badge tdg-badge-success">
+              <i class="ph-fill ph-check-circle text-[13px]" aria-hidden="true"></i>
+              <span>${escapeHtml(t.statusPassed)}</span>
+            </span>`;
+        } else {
+          statusBadge = `
+            <span class="tdg-badge tdg-badge-wiped" title="${escapeHtml(t.statusWipedTitle)}">
+              <i class="ph ph-shield-check text-[13px]" aria-hidden="true"></i>
+              <span>${escapeHtml(t.statusWiped)}</span>
+            </span>`;
+        }
+
+        // Col 5: Original Auto-Wipe Countdown or Wiped SHA-256 Receipt
+        let col5 = "";
+        if (isWiped) {
+          col5 = `
+            <div class="tdg-mono text-[12px] tdg-text-muted">${escapeHtml(t.countdownWiped(item.evidenceDays))}</div>
+            <div class="tdg-mono text-[11px] tdg-text-muted mt-0.5 truncate" title="sha256:${escapeHtml(item.hash)}">sha256:${escapeHtml(item.hash)}</div>
+          `;
+        } else if (item.wipeType === "soon") {
+          col5 = `
+            <div class="inline-flex items-center gap-1 tdg-mono text-[12px] font-semibold tdg-text-danger" title="${escapeHtml(t.countdownTooltip(item.expiresAt))}">
+              <i class="ph ph-timer text-[14px] shrink-0" aria-hidden="true"></i>
+              <span>${escapeHtml(t.countdownSoon)}</span>
+            </div>
+          `;
+        } else if (item.wipeType === "hours") {
+          col5 = `
+            <div class="inline-flex items-center gap-1 tdg-mono text-[12px] font-medium tdg-text-warn" title="${escapeHtml(t.countdownTooltip(item.expiresAt))}">
+              <i class="ph ph-clock-countdown text-[14px] shrink-0" aria-hidden="true"></i>
+              <span>${escapeHtml(t.countdownHours(item.h, item.m))}</span>
+            </div>
+          `;
+        } else {
+          col5 = `
+            <div class="tdg-mono text-[12px] tdg-text-fg2" title="${escapeHtml(t.countdownTooltip(item.expiresAt))}">
+              ${escapeHtml(t.countdownDays(item.d, item.h))}
+            </div>
+          `;
+        }
+
+        // Col 6: Actions
+        const primaryActionLabel = isWiped ? t.viewReceipt : t.openAudit;
+        const wipeButtonHtml = isWiped
+          ? ""
+          : `<button type="button" class="tdg-wipe-btn" onclick="openWipeModal(event, '${escapeHtml(item.id)}')" aria-label="${escapeHtml(t.wipeAction)} ${escapeHtml(item.id)}">
+               <i class="ph ph-trash text-[14px]" aria-hidden="true"></i>
+               <span>${escapeHtml(t.wipeAction)}</span>
+             </button>`;
+
+        const col6 = `
+          <div class="inline-flex items-center justify-end gap-1.5">
+            <a href="${DETAIL_URL}" class="tdg-row-link" onclick="event.stopPropagation()">
+              <span>${escapeHtml(primaryActionLabel)}</span>
+            </a>
+            ${wipeButtonHtml}
+          </div>
+        `;
+
+        return `
+          <tr class="tdg-audit-row"
+              tabindex="0"
+              onclick="navigateToAudit()"
+              onkeydown="handleRowKeydown(event)">
+            <td>${col1}</td>
+            <td>${col2}</td>
+            <td>${col3}</td>
+            <td>${statusBadge}</td>
+            <td>${col5}</td>
+            <td style="text-align: right;">${col6}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Update Pagination Summary & Controls
+      const rangeStart = startIdx + 1;
+      const rangeEnd = Math.min(startIdx + PAGE_SIZE, total);
+      document.getElementById("paginationSummary").textContent = t.paginationSummary(rangeStart, rangeEnd, total);
+
+      let pageBtnsHtml = `
+        <button type="button" class="tdg-page-btn" ${currentPage === 1 ? "disabled" : ""} onclick="goToPage(${currentPage - 1})">
+          <i class="ph ph-caret-left text-[13px]" aria-hidden="true"></i>
+          <span>${escapeHtml(t.prevPage)}</span>
+        </button>
+      `;
+
+      for (let p = 1; p <= totalPages; p++) {
+        pageBtnsHtml += `
+          <button type="button" class="tdg-page-btn tdg-mono" ${p === currentPage ? 'aria-current="page"' : ""} onclick="goToPage(${p})">${p}</button>
+        `;
+      }
+
+      pageBtnsHtml += `
+        <button type="button" class="tdg-page-btn" ${currentPage === totalPages ? "disabled" : ""} onclick="goToPage(${currentPage + 1})">
+          <span>${escapeHtml(t.nextPage)}</span>
+          <i class="ph ph-caret-right text-[13px]" aria-hidden="true"></i>
+        </button>
+      `;
+
+      document.getElementById("paginationControls").innerHTML = pageBtnsHtml;
+    }
+
+    /* ===== 7. Navigation & Filter Controls ===== */
+    function navigateToAudit() {
+      window.location.href = DETAIL_URL;
+    }
+
+    function handleRowKeydown(event) {
+      if (event.key === "Enter" || event.key === " ") {
+        if (event.target.tagName === "BUTTON" || event.target.tagName === "A") return;
+        event.preventDefault();
+        navigateToAudit();
+      }
+    }
+
+    function setStatusFilter(status) {
+      activeStatus = status;
+      currentPage = 1;
+      const pills = document.querySelectorAll("#statusPillGroup .tdg-filter-pill");
+      pills.forEach((pill) => {
+        pill.setAttribute("aria-checked", pill.dataset.status === status ? "true" : "false");
+      });
+      renderTable();
+    }
+
+    function goToPage(page) {
+      currentPage = page;
+      renderTable();
+      document.querySelector(".tdg-table-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function clearSearch() {
+      const input = document.getElementById("searchInput");
+      input.value = "";
+      searchQuery = "";
+      currentPage = 1;
+      document.getElementById("searchClearBtn").classList.add("hidden");
+      renderTable();
+      input.focus();
+    }
+
+    function resetFilters() {
+      searchQuery = "";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("searchClearBtn").classList.add("hidden");
+      setStatusFilter("all");
+    }
+
+    /* ===== 8. Bilingual Switch (Preserves active filter, search & page; never changes currency) ===== */
+    function setLang(lang) {
+      currentLang = lang;
+      const t = I18N[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      document.title = t.docTitle;
+
+      document.getElementById("langBtnEn").setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+      document.getElementById("langBtnZh").setAttribute("aria-pressed", lang === "zh" ? "true" : "false");
+
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (typeof t[key] === "string") {
+          el.textContent = t[key];
+        }
+      });
+
+      document.getElementById("quotaCapsuleText").textContent = t.quotaCapsule;
+      document.getElementById("quotaCapsule").setAttribute("title", t.quotaTitle);
+      document.getElementById("searchInput").setAttribute("placeholder", t.searchPlaceholder);
+      document.getElementById("colCountdownHeader").setAttribute("title", t.colCountdownTitle);
+
+      // Update wipe modal button text if open
+      if (pendingWipeId && !isWiping) {
+        const target = AUDITS.find((a) => a.id === pendingWipeId);
+        if (target) {
+          document.getElementById("wipeTargetFiles").textContent = t.filesPages(target.files, target.pages);
+        }
+        document.getElementById("wipeConfirmLabel").textContent = t.btnConfirmWipe;
+      }
+
+      renderTable();
+    }
+
+    /* ===== 9. Single-Audit Quick Wipe Confirmation Modal (No Optimistic Update) ===== */
+    function openWipeModal(event, auditId) {
+      event.stopPropagation();
+      const target = AUDITS.find((a) => a.id === auditId);
+      if (!target || target.status === "wiped") return;
+
+      const t = I18N[currentLang];
+      pendingWipeId = auditId;
+      isWiping = false;
+
+      document.getElementById("wipeTargetDoc").textContent = `${target.id} · ${target.blNo}`;
+      document.getElementById("wipeTargetFiles").textContent = t.filesPages(target.files, target.pages);
+      document.getElementById("wipeTargetBuyer").textContent = target.buyer || "—";
+
+      const confirmBtn = document.getElementById("wipeConfirmBtn");
+      const cancelBtn = document.getElementById("wipeCancelBtn");
+      const closeBtn = document.getElementById("wipeModalCloseBtn");
+      confirmBtn.disabled = false;
+      cancelBtn.disabled = false;
+      closeBtn.disabled = false;
+      document.getElementById("wipeConfirmLabel").textContent = t.btnConfirmWipe;
+
+      document.getElementById("wipeModalBackdrop").classList.remove("hidden");
+      cancelBtn.focus();
+    }
+
+    function closeWipeModal() {
+      if (isWiping) return;
+      pendingWipeId = null;
+      document.getElementById("wipeModalBackdrop").classList.add("hidden");
+    }
+
+    function handleBackdropClick(event) {
+      if (event.target === event.currentTarget && !isWiping) {
+        closeWipeModal();
+      }
+    }
+
+    function generateReceiptHash(seedStr) {
+      let h1 = 2166136261;
+      for (let i = 0; i < seedStr.length; i++) {
+        h1 ^= seedStr.charCodeAt(i);
+        h1 = Math.imul(h1, 16777619);
+      }
+      const partA = (h1 >>> 0).toString(16).padStart(8, "0");
+      const partB = ((Math.imul(h1 ^ 0x5f3759df, 2654435761)) >>> 0).toString(16).padStart(8, "0").slice(0, 4);
+      return `${partA}${partB}`;
+    }
+
+    function executeWipe() {
+      if (!pendingWipeId || isWiping) return;
+      const t = I18N[currentLang];
+
+      // Strict no-optimistic-update state: lock dialog until simulated server commit completes
+      isWiping = true;
+      const confirmBtn = document.getElementById("wipeConfirmBtn");
+      const cancelBtn = document.getElementById("wipeCancelBtn");
+      const closeBtn = document.getElementById("wipeModalCloseBtn");
+      confirmBtn.disabled = true;
+      cancelBtn.disabled = true;
+      closeBtn.disabled = true;
+      document.getElementById("wipeConfirmLabel").textContent = t.btnWiping;
+
+      const targetId = pendingWipeId;
+      window.setTimeout(() => {
+        const record = AUDITS.find((a) => a.id === targetId);
+        if (record) {
+          const prefix = record.blNo.slice(0, 4);
+          const suffix = record.blNo.slice(-3);
+          const receiptHash = generateReceiptHash(record.id + record.blNo);
+
+          record.status = "wiped";
+          record.p0 = 0;
+          record.p1 = 0;
+          record.buyer = null;
+          record.port = null;
+          record.blNo = `${prefix}••••${suffix}`;
+          record.wipeType = "wiped";
+          record.evidenceDays = 180;
+          record.expiresAt = null;
+          record.hash = receiptHash;
+
+          isWiping = false;
+          closeWipeModal();
+          renderTable();
+          showToast(t.toastWipedTitle(record.id), t.toastWipedDetail(receiptHash));
+        } else {
+          isWiping = false;
+          closeWipeModal();
+        }
+      }, 520);
+    }
+
+    function showToast(title, detail) {
+      const toast = document.getElementById("toastBanner");
+      document.getElementById("toastTitle").textContent = title;
+      document.getElementById("toastDetail").textContent = detail;
+      toast.classList.remove("hidden");
+
+      if (toastTimer) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 4500);
+    }
+
+    /* ===== 10. User Menu & Mobile Drawer ===== */
+    function toggleUserMenu(event) {
+      event.stopPropagation();
+      const dropdown = document.getElementById("userMenuDropdown");
+      const btn = document.getElementById("userMenuBtn");
+      const isOpen = !dropdown.classList.contains("hidden");
+      dropdown.classList.toggle("hidden", isOpen);
+      btn.setAttribute("aria-expanded", String(!isOpen));
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById("appSidebar");
+      const overlay = document.getElementById("mobileOverlay");
+      if (open) {
+        sidebar.classList.remove("-translate-x-full");
+        overlay.classList.remove("hidden");
+      } else {
+        sidebar.classList.add("-translate-x-full");
+        overlay.classList.add("hidden");
+      }
+    }
+
+    /* ===== 11. Event Bindings & Initial Render ===== */
+    document.addEventListener("DOMContentLoaded", () => {
+      const searchInput = document.getElementById("searchInput");
+      const searchClearBtn = document.getElementById("searchClearBtn");
+
+      searchInput.addEventListener("input", () => {
+        searchQuery = searchInput.value;
+        currentPage = 1;
+        searchClearBtn.classList.toggle("hidden", searchQuery.length === 0);
+        renderTable();
+      });
+
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          clearSearch();
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          searchQuery = searchInput.value;
+          currentPage = 1;
+          renderTable();
+        }
+      });
+
+      document.addEventListener("click", (e) => {
+        const dropdown = document.getElementById("userMenuDropdown");
+        const btn = document.getElementById("userMenuBtn");
+        if (!dropdown.classList.contains("hidden") && !dropdown.contains(e.target) && !btn.contains(e.target)) {
+          dropdown.classList.add("hidden");
+          btn.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          const modal = document.getElementById("wipeModalBackdrop");
+          if (!modal.classList.contains("hidden")) {
+            closeWipeModal();
+          }
+          const dropdown = document.getElementById("userMenuDropdown");
+          if (!dropdown.classList.contains("hidden")) {
+            dropdown.classList.add("hidden");
+            document.getElementById("userMenuBtn").setAttribute("aria-expanded", "false");
+          }
+        }
+      });
+
+      renderTable();
+    });
+  </script>
+</body>
+</html>

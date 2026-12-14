@@ -1,0 +1,2194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>新建审单与上传瞬检 — TradeDocGuard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* ===== 从 tokens.css 原封不动粘贴 ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .label-caps {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      line-height: var(--leading-tight);
+    }
+
+    /* ===== DESIGN.md §6 核心组件 CSS ===== */
+    /* 1. 主/次/危险按钮（含 hover / active / focus-visible / disabled） */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-sm {
+      height: 30px;
+      padding: 0 var(--space-3);
+      font-size: var(--text-sm);
+    }
+    .tdg-btn-lg {
+      height: 44px;
+      padding: 0 var(--space-5);
+      font-size: var(--text-base);
+      font-weight: 600;
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-ghost {
+      background: transparent;
+      color: var(--fg-2);
+      border-color: transparent;
+    }
+    .tdg-btn-ghost:hover:not(:disabled) {
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+
+    /* 2. 文件瞬检卡片（色彩响应型 + 左侧语义色标） */
+    .tdg-finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-finding-card:hover {
+      border-color: var(--fg-2);
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 65%);
+    }
+    .tdg-finding-card:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-finding-card[data-severity="warn"] {
+      border-left-color: var(--warn);
+    }
+    .tdg-finding-card[data-severity="warn"]:hover {
+      border-color: color-mix(in oklab, var(--warn), var(--border) 45%);
+      border-left-color: var(--warn);
+      background: color-mix(in oklab, var(--warn), var(--surface) 97%);
+    }
+    .tdg-finding-card[data-severity="pass"] {
+      border-left-color: var(--success);
+    }
+    .tdg-finding-card[data-severity="pass"]:hover {
+      border-color: color-mix(in oklab, var(--success), var(--border) 55%);
+      border-left-color: var(--success);
+    }
+    .tdg-finding-card[data-severity="danger"] {
+      border-left-color: var(--danger);
+      background: color-mix(in oklab, var(--danger), var(--surface) 97%);
+    }
+
+    /* 3. 表单输入框与下拉选择器 */
+    .tdg-input,
+    .tdg-select {
+      width: 100%;
+      height: 36px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-select {
+      padding-right: 30px;
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+      cursor: pointer;
+    }
+    .tdg-input:hover:not(:disabled),
+    .tdg-select:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible,
+    .tdg-select:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input[aria-invalid="true"],
+    .tdg-select[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+    .tdg-input:disabled,
+    .tdg-select:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    /* 4. 语义状态与规则等宽徽章 */
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+    .tdg-badge-neutral {
+      color: var(--fg-2);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+
+    /* ===== 页面壳层与专用结构 ===== */
+    .tdg-sidebar {
+      width: 220px;
+      background: var(--surface-warm);
+      border-right: 1px solid var(--border);
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      transition: transform var(--motion-base) var(--ease-standard);
+    }
+
+    .tdg-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      color: var(--fg-2);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      text-decoration: none;
+      border: 1px solid transparent;
+      position: relative;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-nav-item:hover {
+      background: color-mix(in oklab, var(--surface), transparent 35%);
+      color: var(--fg);
+    }
+    .tdg-nav-item:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    /* Accent 使用位 #1：当前激活主导航 */
+    .tdg-nav-item.is-active {
+      background: var(--surface);
+      color: var(--accent);
+      font-weight: 600;
+      border-color: var(--border);
+      box-shadow: var(--elev-flat);
+    }
+    .tdg-nav-item.is-active::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 7px;
+      bottom: 7px;
+      width: 3px;
+      border-radius: 0 2px 2px 0;
+      background: var(--accent);
+    }
+
+    .tdg-topbar {
+      height: 56px;
+      background: color-mix(in oklab, var(--bg), var(--surface) 45%);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .tdg-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-raised);
+    }
+
+    .tdg-dropzone-area {
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius-md);
+      background: color-mix(in oklab, var(--bg), var(--surface) 55%);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+      cursor: pointer;
+    }
+    .tdg-dropzone-area:hover,
+    .tdg-dropzone-area.is-dragover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+    }
+    .tdg-dropzone-area.is-dragover {
+      border-style: solid;
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 95%);
+    }
+
+    .tdg-privacy-strip {
+      background: var(--surface-warm);
+      border-top: 1px solid var(--border-soft);
+      border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);
+    }
+
+    /* 分段控制器（使用中性深炭，不抢占 --accent 预算） */
+    .tdg-segmented {
+      display: inline-flex;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 2px;
+      gap: 2px;
+    }
+    .tdg-seg-btn {
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-seg-btn:hover:not(.is-active) {
+      color: var(--fg);
+    }
+    .tdg-seg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-seg-btn.is-active {
+      background: var(--surface);
+      color: var(--fg);
+      font-weight: 600;
+      border-color: var(--border);
+      box-shadow: 0 1px 2px color-mix(in oklab, var(--fg), transparent 94%);
+    }
+
+    /* 扫描件双路径选择卡 */
+    .tdg-scan-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-scan-option:hover {
+      border-color: var(--fg-2);
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 50%);
+    }
+    .tdg-scan-option:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-scan-option.is-selected-skip {
+      border-color: var(--fg);
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 30%);
+    }
+    .tdg-scan-option.is-selected-l2 {
+      border-color: var(--warn);
+      background: color-mix(in oklab, var(--warn), var(--surface) 93%);
+    }
+
+    /* 容差单选块 */
+    .tdg-tol-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-tol-option:hover {
+      border-color: var(--fg-2);
+    }
+    .tdg-tol-option.is-selected {
+      border-color: var(--fg);
+      background: var(--surface-warm);
+    }
+
+    /* 单据齐套度槽位 */
+    .tdg-slot-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .tdg-slot-pill.is-ready {
+      border-color: color-mix(in oklab, var(--success), transparent 65%);
+      background: color-mix(in oklab, var(--success), transparent 93%);
+      color: var(--success);
+    }
+    .tdg-slot-pill.is-warn {
+      border-color: color-mix(in oklab, var(--warn), transparent 65%);
+      background: color-mix(in oklab, var(--warn), transparent 92%);
+      color: var(--warn);
+    }
+
+    /* 模态弹窗与进度层 */
+    .tdg-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 62%);
+      backdrop-filter: blur(2px);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+    }
+    .tdg-modal-card {
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+      width: 100%;
+      max-width: 480px;
+      padding: var(--space-6);
+    }
+
+    /* 轻提示条 */
+    .tdg-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 70;
+      background: var(--fg);
+      color: var(--surface);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      box-shadow: var(--elev-float);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 420px;
+    }
+
+    /* ===== DESIGN.md §7 动效与交互物理 ===== */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-stagger-item:nth-child(4) { animation-delay: 120ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-btn,
+      .tdg-finding-card,
+      .tdg-sidebar {
+        animation: none;
+        transition: none;
+      }
+    }
+
+    /* 响应式侧栏抽屉控制 */
+    @media (max-width: 1023px) {
+      .tdg-sidebar {
+        transform: translateX(-100%);
+      }
+      .tdg-sidebar.is-open {
+        transform: translateX(0);
+        box-shadow: var(--elev-float);
+      }
+    }
+
+    .text-fg { color: var(--fg); }
+    .text-fg-2 { color: var(--fg-2); }
+    .text-muted { color: var(--muted); }
+    .text-meta { color: var(--meta); }
+    .text-accent { color: var(--accent); }
+    .text-success { color: var(--success); }
+    .text-warn { color: var(--warn); }
+    .text-danger { color: var(--danger); }
+    .bg-surface { background: var(--surface); }
+    .bg-warm { background: var(--surface-warm); }
+    .border-main { border-color: var(--border); }
+    .border-soft { border-color: var(--border-soft); }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobile-backdrop" class="fixed inset-0 z-30 hidden lg:hidden" style="background: color-mix(in oklab, var(--fg), transparent 65%);" onclick="toggleMobileNav(false)"></div>
+
+  <!-- Left Fixed Navigation Sidebar (220px) -->
+  <aside id="app-sidebar" class="tdg-sidebar" aria-label="Primary Navigation">
+    <!-- Brand Header -->
+    <div class="px-4 h-[56px] flex items-center gap-2.5 border-b border-main shrink-0">
+      <div class="w-7 h-7 rounded-[6px] flex items-center justify-center shrink-0" style="background: var(--fg); color: var(--surface);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="3" width="14" height="18" rx="1.5" stroke="currentColor" stroke-width="2" />
+          <path d="M7 8H13M7 12H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <rect x="12" y="13" width="9" height="8" rx="1" fill="var(--danger)" />
+          <path d="M14.5 17L16 18.5L19 15.5" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="text-[14px] font-semibold tracking-tight text-fg leading-none">TradeDocGuard</div>
+        <div class="text-[10px] font-mono-num tracking-[0.08em] uppercase text-muted mt-1 leading-none" data-i18n="brand_sub">PRE-SHIPMENT GATE</div>
+      </div>
+    </div>
+
+    <!-- 3 Core Navigation Entries -->
+    <nav class="p-3 flex-1 flex flex-col gap-1">
+      <div class="label-caps px-2.5 pt-2 pb-1.5" data-i18n="nav_workspace">工作台</div>
+
+      <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-nav-item is-active" aria-current="page">
+        <i class="ph ph-files text-[17px] shrink-0"></i>
+        <span class="truncate" data-i18n="nav_audits">审单任务台</span>
+      </a>
+
+      <a href="阶段1_主数据资产_客户抬头与HS编码库.html" class="tdg-nav-item">
+        <i class="ph ph-buildings text-[17px] shrink-0"></i>
+        <span class="truncate" data-i18n="nav_masters">客户抬头与HS库</span>
+      </a>
+
+      <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-nav-item">
+        <i class="ph ph-shield-check text-[17px] shrink-0"></i>
+        <span class="truncate" data-i18n="nav_settings">配额与隐私设置</span>
+      </a>
+    </nav>
+
+    <!-- Bottom Workspace & Quota Compact Meter -->
+    <div class="p-3 border-t border-main shrink-0">
+      <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="block p-2.5 rounded-[6px] bg-surface border border-main no-underline transition-colors" style="transition-duration: var(--motion-fast);">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted" data-i18n="quota_plan_label">PRO · 月度配额</span>
+          <span class="font-mono-num text-[12px] font-semibold text-fg">14 / 20</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full overflow-hidden mb-1.5" style="background: var(--border-soft);">
+          <div class="h-full rounded-full" style="width: 30%; background: var(--fg);"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-muted font-mono-num">
+          <span data-i18n="quota_l2_mini">L2 扫描余量</span>
+          <span id="sidebar-l2-remaining">18 / 20 页</span>
+        </div>
+      </a>
+      <div class="mt-2.5 px-1 flex items-center gap-2">
+        <div class="w-6 h-6 rounded-[4px] bg-surface border border-main flex items-center justify-center text-[11px] font-mono-num font-semibold text-fg shrink-0">LM</div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[12px] font-medium text-fg truncate">Lin Mei</div>
+          <div class="text-[11px] text-muted truncate">Horizon Imp. &amp; Exp.</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Shell -->
+  <div class="lg:ml-[220px] min-h-screen flex flex-col">
+
+    <!-- Top Lightweight Status Bar -->
+    <header class="tdg-topbar px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" class="lg:hidden tdg-btn tdg-btn-secondary tdg-btn-sm px-2" aria-label="打开导航" onclick="toggleMobileNav(true)">
+          <i class="ph ph-list text-[16px]"></i>
+        </button>
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-[13px] min-w-0">
+          <a href="阶段1_审单工作流_审单任务列表.html" id="back-to-list-link" class="inline-flex items-center gap-1.5 text-fg-2 font-medium no-underline hover:underline truncate" style="color: var(--fg-2);">
+            <i class="ph ph-arrow-left text-[14px] shrink-0"></i>
+            <span data-i18n="back_to_audits">返回审单列表</span>
+          </a>
+          <span class="text-muted select-none">/</span>
+          <span class="text-fg font-semibold truncate" data-i18n="breadcrumb_current">新建审单与上传瞬检</span>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <!-- Quota Pill -->
+        <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="hidden sm:inline-flex items-center gap-2 px-2.5 h-[30px] rounded-[6px] bg-surface border border-main text-[12px] no-underline text-fg-2 font-mono-num" title="查看工作区配额">
+          <span class="w-1.5 h-1.5 rounded-full" style="background: var(--success);"></span>
+          <span data-i18n="top_quota_prefix">本月剩余</span>
+          <strong class="text-fg">14/20</strong>
+          <span class="text-muted">|</span>
+          <span id="topbar-l2-pill">L2: 18p</span>
+        </a>
+
+        <!-- EN / 中文 Language Switcher -->
+        <div class="tdg-segmented" role="group" aria-label="Language Switcher">
+          <button type="button" id="lang-btn-en" class="tdg-seg-btn font-mono-num" onclick="setLang('en')">EN</button>
+          <button type="button" id="lang-btn-zh" class="tdg-seg-btn is-active" onclick="setLang('zh')">中文</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Page Content -->
+    <main class="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- Page Header Row -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-[22px] sm:text-[24px] font-semibold text-fg leading-tight m-0" style="letter-spacing: -0.015em;" data-i18n="page_title">新建审单与上传瞬检</h1>
+            <span class="tdg-badge tdg-badge-neutral">STEP 1 · PRE-FLIGHT</span>
+          </div>
+          <p class="text-[13px] text-muted mt-1 mb-0" data-i18n="page_subtitle">一次拖入同票异构单证（CI / PL / Draft B/L / 可选 PO·L/C），起审前秒级完成安全与格式瞬检，拦截绝不扣票次。</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" onclick="openResetModal()">
+            <i class="ph ph-arrow-counter-clockwise text-[14px]"></i>
+            <span data-i18n="btn_reset">清空重选</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Two-Column Workspace Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT COLUMN (8 cols): Dropzone + Readiness Strip + Pre-Flight Cards -->
+        <div class="lg:col-span-8 flex flex-col gap-5">
+
+          <!-- 1. Multi-File Dropzone + Permanent Privacy Assurance Strip -->
+          <section class="tdg-panel overflow-hidden" aria-label="文件上传区">
+            <div class="p-4">
+              <div id="dropzone" class="tdg-dropzone-area px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3" role="button" tabindex="0" onclick="document.getElementById('file-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}">
+                <input id="file-input" type="file" multiple accept=".pdf,.xlsx,.xls" class="hidden" onchange="handleFilesAdded(this.files)" />
+                <div class="flex items-center gap-3.5 text-center sm:text-left">
+                  <div class="w-10 h-10 rounded-[6px] bg-surface border border-main flex items-center justify-center shrink-0 text-fg-2">
+                    <i class="ph ph-cloud-arrow-up text-[20px]"></i>
+                  </div>
+                  <div>
+                    <div id="dropzone-title" class="text-[14px] font-semibold text-fg" data-i18n="drop_title">将同票单证拖放至此，或点击追加文件</div>
+                    <div class="text-[12px] text-muted mt-0.5 font-mono-num" data-i18n="drop_specs">.pdf · .xlsx · .xls  |  单文件 ≤ 20 MB  |  单票 ≤ 4 份有效单据 · ≤ 30 页</div>
+                  </div>
+                </div>
+                <span class="tdg-btn tdg-btn-secondary tdg-btn-sm shrink-0 pointer-events-none">
+                  <i class="ph ph-folder-open text-[14px]"></i>
+                  <span data-i18n="btn_browse">选择文件</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Permanent Privacy & Retention Strip (Non-collapsible) -->
+            <div class="tdg-privacy-strip px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px]">
+              <div class="flex items-start sm:items-center gap-2 text-fg-2">
+                <i class="ph-fill ph-shield-check text-[15px] text-success shrink-0 mt-0.5 sm:mt-0"></i>
+                <span data-i18n="privacy_promise">
+                  <strong class="text-fg">隐私与原件保障：</strong>单证原件默认 <strong class="font-mono-num text-fg">7 天</strong>后自动删除并擦除单价、金额与客户地址等敏感字段（留存 180 天脱敏哈希存证）；上传瞬检拦截与跳过均<strong class="text-fg">不扣票次</strong>。
+                </span>
+              </div>
+              <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="text-[12px] font-medium text-fg-2 hover:underline shrink-0 whitespace-nowrap" data-i18n="privacy_adjust">调整留存周期 →</a>
+            </div>
+          </section>
+
+          <!-- 2. Document Readiness Slots & Totals Strip -->
+          <section class="bg-surface border border-main rounded-[6px] px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3" aria-label="单据齐套度与计量">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="label-caps mr-1" data-i18n="slots_label">单据槽位</span>
+              <span id="slot-CI" class="tdg-slot-pill is-ready">
+                <i class="ph-fill ph-check-circle text-[13px]"></i>
+                <span class="font-mono-num font-semibold">CI</span>
+                <span data-i18n="slot_ci">发票</span>
+              </span>
+              <span id="slot-PL" class="tdg-slot-pill is-ready">
+                <i class="ph-fill ph-check-circle text-[13px]"></i>
+                <span class="font-mono-num font-semibold">PL</span>
+                <span data-i18n="slot_pl">箱单</span>
+              </span>
+              <span id="slot-DRAFT_BL" class="tdg-slot-pill is-ready">
+                <i class="ph-fill ph-check-circle text-[13px]"></i>
+                <span class="font-mono-num font-semibold">Draft B/L</span>
+                <span data-i18n="slot_bl">提单草稿</span>
+              </span>
+              <span id="slot-OPTIONAL" class="tdg-slot-pill">
+                <i class="ph ph-circle-dashed text-[13px]"></i>
+                <span class="font-mono-num">PO / L/C</span>
+                <span data-i18n="slot_opt">可选</span>
+              </span>
+            </div>
+
+            <div class="flex items-center gap-3 text-[12px] font-mono-num shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-soft">
+              <div class="flex items-center gap-1.5">
+                <span class="text-muted" data-i18n="count_docs_label">有效单据</span>
+                <span id="active-docs-counter" class="font-semibold text-fg">3 / 4</span>
+              </div>
+              <span class="text-muted">·</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-muted" data-i18n="count_pages_label">有效页数</span>
+                <span id="active-pages-counter" class="font-semibold text-fg">3 / 30 页</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Pre-Flight File Cards List -->
+          <section aria-label="上传瞬检结果队列" class="flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h2 class="text-[14px] font-semibold text-fg m-0" data-i18n="queue_heading">上传瞬检队列</h2>
+                <span id="queue-count-badge" class="tdg-badge tdg-badge-neutral">4 FILES</span>
+              </div>
+              <span id="queue-summary-text" class="text-[12px] text-muted font-mono-num">3 L1 就绪 · 1 扫描件已分流</span>
+            </div>
+
+            <!-- Dynamic File Cards Container -->
+            <div id="file-cards-list" class="flex flex-col gap-3"></div>
+          </section>
+
+        </div>
+
+        <!-- RIGHT COLUMN (4 cols): Sticky Audit Configuration & Launch Panel -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-[76px]">
+          <div class="tdg-panel p-5 flex flex-col gap-5">
+
+            <!-- Panel Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-soft">
+              <div>
+                <h2 class="text-[15px] font-semibold text-fg m-0" data-i18n="cfg_title">审单参数与基线配置</h2>
+                <p class="text-[12px] text-muted mt-0.5 mb-0" data-i18n="cfg_sub">配置将直接生效于本次 30 项确定性规则校验</p>
+              </div>
+              <span class="tdg-badge tdg-badge-neutral">30 RULES</span>
+            </div>
+
+            <!-- 1. Audit Mode: T/T vs L/C -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-[13px] font-semibold text-fg" data-i18n="mode_label">审单模式</label>
+                <span id="mode-rule-hint" class="text-[11px] font-mono-num text-muted">T/T STANDARD</span>
+              </div>
+
+              <div class="tdg-segmented w-full grid grid-cols-2" role="radiogroup" aria-label="审单模式">
+                <button type="button" id="mode-btn-tt" class="tdg-seg-btn is-active py-2 text-[13px]" role="radio" aria-checked="true" onclick="setAuditMode('TT')">
+                  <span data-i18n="mode_tt">T/T 电汇模式</span>
+                </button>
+                <button type="button" id="mode-btn-lc" class="tdg-seg-btn py-2 text-[13px]" role="radio" aria-checked="false" onclick="setAuditMode('LC')">
+                  <span data-i18n="mode_lc">L/C 信用证模式</span>
+                </button>
+              </div>
+
+              <p id="mode-tt-desc" class="text-[12px] text-muted mt-2 mb-0 leading-relaxed" data-i18n="mode_tt_desc">
+                适用常规出口出货；未上传 L/C 时，信用证专属规则（R08 / R26 / R28 / R29）自动标为跳过，不误报。
+              </p>
+
+              <!-- L/C Expanded Tolerance Selector (Hidden in T/T, Visible in L/C) -->
+              <div id="lc-tolerance-panel" class="hidden mt-3 p-3 rounded-[6px] bg-warm border border-main">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-[12px] font-semibold text-fg" data-i18n="lc_tol_title">UCP 600 溢短装容差</span>
+                  <span class="font-mono-num text-[11px] text-muted">R08 · Art. 30</span>
+                </div>
+                <div class="flex flex-col gap-1.5" role="radiogroup" aria-label="溢短装容差">
+                  <button type="button" class="tdg-tol-option is-selected" data-tol="0%" onclick="setTolerance('0%')">
+                    <div class="flex items-center gap-2">
+                      <span class="tol-dot w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0" style="border-color: var(--fg);">
+                        <span class="w-1.5 h-1.5 rounded-full" style="background: var(--fg);"></span>
+                      </span>
+                      <div>
+                        <div class="text-[12px] font-semibold text-fg font-mono-num">0% <span class="font-sans font-medium" data-i18n="tol_0_name">严格上限（默认）</span></div>
+                        <div class="text-[11px] text-muted" data-i18n="tol_0_desc">发票金额严禁超出信用证上限</div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button type="button" class="tdg-tol-option" data-tol="±5%" onclick="setTolerance('±5%')">
+                    <div class="flex items-center gap-2">
+                      <span class="tol-dot w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0" style="border-color: var(--border);"></span>
+                      <div>
+                        <div class="text-[12px] font-semibold text-fg font-mono-num">±5% <span class="font-sans font-medium" data-i18n="tol_5_name">数量默许容差</span></div>
+                        <div class="text-[11px] text-muted" data-i18n="tol_5_desc">适用 UCP 600 第 30 条非包装件数货物</div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button type="button" class="tdg-tol-option" data-tol="±10%" onclick="setTolerance('±10%')">
+                    <div class="flex items-center gap-2">
+                      <span class="tol-dot w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0" style="border-color: var(--border);"></span>
+                      <div>
+                        <div class="text-[12px] font-semibold text-fg font-mono-num">±10% <span class="font-sans font-medium" data-i18n="tol_10_name">ABOUT / APPROX. 约数</span></div>
+                        <div class="text-[11px] text-muted" data-i18n="tol_10_desc">适用证面金额或数量前带约数词汇条款</div>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                <div id="lc-missing-hint" class="mt-2.5 pt-2 border-t border-soft text-[11px] text-warn flex items-start gap-1.5">
+                  <i class="ph ph-info text-[14px] shrink-0 mt-0.5"></i>
+                  <span data-i18n="lc_missing_note">当前队列未包含 L/C 原件：L/C 证面专属规则将标为跳过，但仍严格比对票内 L/C 号一致性（R26）。</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Master Party Baseline Binding -->
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="master-party-select" class="text-[13px] font-semibold text-fg" data-i18n="master_label">客户标准抬头基线</label>
+                <a href="阶段1_主数据资产_客户抬头与HS编码库.html" class="text-[12px] font-medium text-fg-2 hover:underline inline-flex items-center gap-1">
+                  <span data-i18n="manage_masters">管理抬头库</span>
+                  <i class="ph ph-arrow-up-right text-[12px]"></i>
+                </a>
+              </div>
+
+              <select id="master-party-select" class="tdg-select" onchange="onMasterPartyChange()">
+                <option value="apex" selected>Apex Global Trading Pvt Ltd (Consignee · IN)</option>
+                <option value="nordic">Nordic Marine Components GmbH (Consignee · DE)</option>
+                <option value="pacific">Pacific Rim Auto Parts LLC (Consignee · US)</option>
+                <option value="horizon">Shenzhen Horizon Imp. &amp; Exp. Co., Ltd. (Shipper · CN)</option>
+                <option value="futtaim">Al-Futtaim Industrial Logistics FZE (Notify · AE)</option>
+                <option value="none" data-i18n="master_none">不绑定基线（仅执行本票跨单互核）</option>
+              </select>
+
+              <!-- Bound Master Preview Card -->
+              <div id="master-preview-box" class="mt-2 p-2.5 rounded-[6px] bg-warm border border-soft text-[12px]">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span id="master-role-tag" class="tdg-badge tdg-badge-neutral">CONSIGNEE · R24</span>
+                  <span class="text-[11px] text-success font-medium inline-flex items-center gap-1">
+                    <i class="ph-fill ph-seal-check text-[13px]"></i>
+                    <span data-i18n="master_verified">标准主数据</span>
+                  </span>
+                </div>
+                <div id="master-full-name" class="font-mono-num text-[12px] font-semibold text-fg">APEX GLOBAL TRADING PVT LTD</div>
+                <div id="master-address" class="font-mono-num text-[11px] text-muted mt-0.5 leading-snug">PLOT 42, MIDC ANDHERI EAST, MUMBAI 400093, INDIA</div>
+              </div>
+            </div>
+
+            <!-- 3. Optional Reference Number -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="ref-no-input" class="text-[13px] font-semibold text-fg"><span data-i18n="ref_label">票次参考号</span> <span class="font-normal text-muted" data-i18n="optional_tag">（选填）</span></label>
+                <span class="text-[11px] font-mono-num text-muted">AUTO: INV-2026-002</span>
+              </div>
+              <input id="ref-no-input" type="text" maxlength="64" class="tdg-input font-mono-num" placeholder="留空自动提取发票号/提单号，如 INV-2026-002" />
+            </div>
+
+            <!-- 4. Metering Ledger & Submit CTA -->
+            <div class="pt-3 border-t border-soft flex flex-col gap-3">
+              <div class="p-3 rounded-[6px] bg-warm border border-soft flex flex-col gap-2 text-[12px]">
+                <div class="flex items-center justify-between">
+                  <span class="text-muted" data-i18n="meter_docs">本次待审范围</span>
+                  <span id="meter-docs-val" class="font-mono-num font-semibold text-fg">3 份单据 · 3 页</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-muted" data-i18n="meter_ticket">票次扣减</span>
+                  <span class="font-mono-num font-semibold text-fg" data-i18n="meter_ticket_val">1 票（同票纠偏重跑免费）</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-muted" data-i18n="meter_l2">L2 扫描消耗</span>
+                  <span id="meter-l2-val" class="font-mono-num font-medium text-fg-2">0 页 · 预计 &lt; 1.5s</span>
+                </div>
+              </div>
+
+              <!-- Dynamic Blocker Message -->
+              <div id="cta-blocker-box" class="hidden p-2.5 rounded-[6px] text-[12px] flex items-start gap-2" style="background: color-mix(in oklab, var(--danger), transparent 92%); border: 1px solid color-mix(in oklab, var(--danger), transparent 72%); color: var(--danger);">
+                <i class="ph-fill ph-warning-circle text-[15px] shrink-0 mt-0.5"></i>
+                <span id="cta-blocker-text"></span>
+              </div>
+
+              <!-- Accent 使用位 #2：主提交 CTA -->
+              <button type="button" id="launch-audit-btn" class="tdg-btn tdg-btn-primary tdg-btn-lg w-full" onclick="launchAudit()">
+                <i class="ph ph-play-circle text-[18px]"></i>
+                <span data-i18n="cta_launch">开始 30 项预检</span>
+                <i class="ph ph-arrow-right text-[15px] ml-0.5"></i>
+              </button>
+
+              <p class="text-[11px] text-meta m-0 leading-relaxed text-center" data-i18n="disclaimer_text">
+                本工具执行 30 项确定性硬规则预检供出运前人工复核参考，不替代银行 UCP 600 终审与法律意见。
+              </p>
+            </div>
+
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Lightweight Footer -->
+    <footer class="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-4 mt-4 border-t border-soft flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-meta">
+      <div class="font-mono-num">TradeDocGuard v1.0 · Deterministic 30-Rule Export Gate</div>
+      <div class="flex items-center gap-4">
+        <span data-i18n="footer_hint">支持拖拽追加多文件 · Esc 关闭弹窗</span>
+        <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="text-muted hover:underline" data-i18n="footer_privacy">原件留存与存证说明</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Deterministic Progress Modal (Triggered on Launch) -->
+  <div id="progress-modal" class="tdg-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="progress-modal-title">
+    <div class="tdg-modal-card">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="tdg-badge tdg-badge-neutral">SHP-2026-002</span>
+          <h3 id="progress-modal-title" class="text-[16px] font-semibold text-fg m-0" data-i18n="prog_title">确定性预检执行中</h3>
+        </div>
+        <span id="prog-timer" class="font-mono-num text-[12px] text-muted">0.2s</span>
+      </div>
+
+      <div class="flex flex-col gap-2.5 mb-5" id="prog-steps-list">
+        <div class="flex items-center justify-between p-2.5 rounded-[6px] bg-warm border border-soft text-[13px]" data-step="0">
+          <div class="flex items-center gap-2.5">
+            <i class="step-icon ph ph-circle-notch text-[16px] text-fg-2"></i>
+            <span class="text-fg font-medium" data-i18n="prog_step_1">L1 电子文本层与坐标锚点抽取</span>
+          </div>
+          <span class="step-status font-mono-num text-[11px] text-muted">RUNNING</span>
+        </div>
+
+        <div id="prog-step-l2" class="hidden flex items-center justify-between p-2.5 rounded-[6px] bg-warm border border-soft text-[13px]" data-step="1">
+          <div class="flex items-center gap-2.5">
+            <i class="step-icon ph ph-scan text-[16px] text-warn"></i>
+            <span class="text-fg font-medium" data-i18n="prog_step_l2">L2 视觉兜底字段识别（标为需人工复核）</span>
+          </div>
+          <span class="step-status font-mono-num text-[11px] text-muted">QUEUED</span>
+        </div>
+
+        <div class="flex items-center justify-between p-2.5 rounded-[6px] bg-warm border border-soft text-[13px]" data-step="2">
+          <div class="flex items-center gap-2.5">
+            <i class="step-icon ph ph-scales text-[16px] text-muted"></i>
+            <span class="text-fg font-medium" data-i18n="prog_step_2">执行 30 项确定性硬规则比对（含 R24 抬头校验）</span>
+          </div>
+          <span class="step-status font-mono-num text-[11px] text-muted">QUEUED</span>
+        </div>
+
+        <div class="flex items-center justify-between p-2.5 rounded-[6px] bg-warm border border-soft text-[13px]" data-step="3">
+          <div class="flex items-center gap-2.5">
+            <i class="step-icon ph ph-frame-corners text-[16px] text-muted"></i>
+            <span class="text-fg font-medium" data-i18n="prog_step_3">组装双栏原文红框溯源报告</span>
+          </div>
+          <span class="step-status font-mono-num text-[11px] text-muted">QUEUED</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-soft text-[12px]">
+        <span class="text-muted" data-i18n="prog_note">执行失败绝不扣票次 · 即将自动进入双栏审单台</span>
+        <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="font-semibold text-fg hover:underline" data-i18n="prog_direct">立即跳转 →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" class="tdg-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="tdg-modal-card max-w-[420px]">
+      <div class="flex items-start gap-3 mb-4">
+        <div class="w-9 h-9 rounded-[6px] flex items-center justify-center shrink-0" style="background: color-mix(in oklab, var(--warn), transparent 90%); color: var(--warn);">
+          <i class="ph ph-warning text-[18px]"></i>
+        </div>
+        <div>
+          <h3 id="reset-modal-title" class="text-[15px] font-semibold text-fg m-0" data-i18n="reset_title">清空当前已上传文件？</h3>
+          <p class="text-[13px] text-muted mt-1 mb-0" data-i18n="reset_desc">清空后将立即销毁本次上传的临时文件与拆分配置，不会扣除任何票次或 L2 扫描额度。</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-soft">
+        <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" onclick="closeResetModal()" data-i18n="btn_cancel">取消</button>
+        <button type="button" class="tdg-btn tdg-btn-danger tdg-btn-sm" onclick="confirmResetFiles()" data-i18n="btn_confirm_reset">确认清空</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="tdg-toast" class="tdg-toast hidden" role="status" aria-live="polite">
+    <i class="ph ph-info text-[16px] shrink-0"></i>
+    <span id="tdg-toast-msg" class="flex-1"></span>
+    <button type="button" id="tdg-toast-undo" class="hidden underline font-semibold bg-transparent border-0 cursor-pointer p-0 text-[13px]" style="color: var(--surface);" onclick="undoLastRemove()">撤销</button>
+  </div>
+
+  <script>
+    /* ===== 国际化词典（EN / 中文完整双语，切换不丢态、不变币种） ===== */
+    const I18N = {
+      zh: {
+        brand_sub: 'PRE-SHIPMENT GATE',
+        nav_workspace: '工作台',
+        nav_audits: '审单任务台',
+        nav_masters: '客户抬头与HS库',
+        nav_settings: '配额与隐私设置',
+        quota_plan_label: 'PRO · 月度配额',
+        quota_l2_mini: 'L2 扫描余量',
+        back_to_audits: '返回审单列表',
+        breadcrumb_current: '新建审单与上传瞬检',
+        top_quota_prefix: '本月剩余',
+        page_title: '新建审单与上传瞬检',
+        page_subtitle: '一次拖入同票异构单证（CI / PL / Draft B/L / 可选 PO·L/C），起审前秒级完成安全与格式瞬检，拦截绝不扣票次。',
+        btn_reset: '清空重选',
+        drop_title: '将同票单证拖放至此，或点击追加文件',
+        drop_title_drag: '松开鼠标即可开始安全与格式瞬检（不扣票次）',
+        drop_specs: '.pdf · .xlsx · .xls  |  单文件 ≤ 20 MB  |  单票 ≤ 4 份有效单据 · ≤ 30 页',
+        btn_browse: '选择文件',
+        privacy_promise: '<strong class="text-fg">隐私与原件保障：</strong>单证原件默认 <strong class="font-mono-num text-fg">7 天</strong>后自动删除并擦除单价、金额与客户地址等敏感字段（留存 180 天脱敏哈希存证）；上传瞬检拦截与跳过均<strong class="text-fg">不扣票次</strong>。',
+        privacy_adjust: '调整留存周期 →',
+        slots_label: '单据槽位',
+        slot_ci: '发票',
+        slot_pl: '箱单',
+        slot_bl: '提单草稿',
+        slot_opt: '可选',
+        count_docs_label: '有效单据',
+        count_pages_label: '有效页数',
+        queue_heading: '上传瞬检队列',
+        cfg_title: '审单参数与基线配置',
+        cfg_sub: '配置将直接生效于本次 30 项确定性规则校验',
+        mode_label: '审单模式',
+        mode_tt: 'T/T 电汇模式',
+        mode_lc: 'L/C 信用证模式',
+        mode_tt_desc: '适用常规出口出货；未上传 L/C 时，信用证专属规则（R08 / R26 / R28 / R29）自动标为跳过，不误报。',
+        lc_tol_title: 'UCP 600 溢短装容差',
+        tol_0_name: '严格上限（默认）',
+        tol_0_desc: '发票金额严禁超出信用证上限',
+        tol_5_name: '数量默许容差',
+        tol_5_desc: '适用 UCP 600 第 30 条非包装件数货物',
+        tol_10_name: 'ABOUT / APPROX. 约数',
+        tol_10_desc: '适用证面金额或数量前带约数词汇条款',
+        lc_missing_note: '当前队列未包含 L/C 原件：L/C 证面专属规则将标为跳过，但仍严格比对票内 L/C 号一致性（R26）。',
+        master_label: '客户标准抬头基线',
+        manage_masters: '管理抬头库',
+        master_none: '不绑定基线（仅执行本票跨单互核）',
+        master_verified: '标准主数据',
+        ref_label: '票次参考号',
+        optional_tag: '（选填）',
+        ref_placeholder: '留空自动提取发票号/提单号，如 INV-2026-002',
+        meter_docs: '本次待审范围',
+        meter_ticket: '票次扣减',
+        meter_ticket_val: '1 票（同票纠偏重跑免费）',
+        meter_l2: 'L2 扫描消耗',
+        cta_launch: '开始 30 项预检',
+        disclaimer_text: '本工具执行 30 项确定性硬规则预检供出运前人工复核参考，不替代银行 UCP 600 终审与法律意见。',
+        footer_hint: '支持拖拽追加多文件 · Esc 关闭弹窗',
+        footer_privacy: '原件留存与存证说明',
+        prog_title: '确定性预检执行中',
+        prog_step_1: 'L1 电子文本层与坐标锚点抽取',
+        prog_step_l2: 'L2 视觉兜底字段识别（标为需人工复核）',
+        prog_step_2: '执行 30 项确定性硬规则比对（含 R24 抬头校验）',
+        prog_step_3: '组装双栏原文红框溯源报告',
+        prog_note: '执行失败绝不扣票次 · 即将自动进入双栏审单台',
+        prog_direct: '立即跳转 →',
+        reset_title: '清空当前已上传文件？',
+        reset_desc: '清空后将立即销毁本次上传的临时文件与拆分配置，不会扣除任何票次或 L2 扫描额度。',
+        btn_cancel: '取消',
+        btn_confirm_reset: '确认清空',
+        doc_types: {
+          CI: '商业发票 (CI)',
+          PL: '装箱单 (PL)',
+          DRAFT_BL: '提单草稿 (Draft B/L)',
+          PO: '采购单 (PO)',
+          LC: '信用证 (L/C)'
+        },
+        badge_l1_pdf: 'L1 原生通过',
+        badge_l1_xls: 'L1 原生 Excel 通过',
+        badge_scan_skip: '无文本层扫描件 · 已跳过',
+        badge_scan_l2: '无文本层扫描件 · L2 已授权',
+        badge_blocked: '安全/格式拦截 · 不扣票次',
+        label_doc_type: '单证类型',
+        label_sheet: '工作表 (Sheet)',
+        label_pages: '页码范围',
+        btn_split_sheet: '按 Sheet 拆表',
+        btn_unsplit_sheet: '收起拆表',
+        btn_remove: '移除',
+        btn_replace: '替换',
+        scan_notice: '检测到该 PDF 为纯图片盖章扫描件（无电子文本层），无法走 L1 毫秒级原生解析。请选择处置方式：',
+        scan_opt_skip_title: '跳过先审电子单',
+        scan_opt_skip_meta: '预计 0s · 消耗 0 页 L2 额度',
+        scan_opt_skip_sub: '零等待直审其余电子单，本件不参与本次预检',
+        scan_opt_l2_title: '授权开启 L2 视觉兜底',
+        scan_opt_l2_meta: '预计 8s · 消耗 1 页 L2 额度',
+        scan_opt_l2_sub: '字段将标「需人工复核」；算术与规则仍由确定性引擎核验',
+        scan_footer_note: '默认绝不静默开启 L2 · 跳过或拦截均不扣票次与 L2 页额',
+        split_slice_badge: '子拆单 #2',
+        split_hint_text: '支持「一文件多单」拆表：检测到 2 个非空工作表（同票只扣 1 票）',
+        unit_page: '页',
+        unit_doc: '份',
+        toast_undo: '撤销',
+        empty_queue: '尚未上传单证文件，请拖入 CI / PL / Draft B/L 或点击「恢复示例单据」体验瞬检门禁。',
+        btn_restore_demo: '恢复示例票据 (SHP-2026-002)'
+      },
+      en: {
+        brand_sub: 'PRE-SHIPMENT GATE',
+        nav_workspace: 'WORKSPACE',
+        nav_audits: 'Audit Tasks',
+        nav_masters: 'Master Parties & HS',
+        nav_settings: 'Quota & Privacy',
+        quota_plan_label: 'PRO · MONTHLY QUOTA',
+        quota_l2_mini: 'L2 Scan Balance',
+        back_to_audits: 'Back to Audits',
+        breadcrumb_current: 'New Audit & Pre-Flight Gate',
+        top_quota_prefix: 'Remaining',
+        page_title: 'New Audit & Pre-Flight Gate',
+        page_subtitle: 'Drop mixed shipment documents (CI / PL / Draft B/L / optional PO·L/C). Format and security checks run before deducting credits.',
+        btn_reset: 'Clear Files',
+        drop_title: 'Drop shipment documents here, or click to add files',
+        drop_title_drag: 'Release to run instant security & text-layer pre-flight (0 credit)',
+        drop_specs: '.pdf · .xlsx · .xls  |  Max 20 MB / file  |  Up to 4 docs · 30 pages / shipment',
+        btn_browse: 'Browse Files',
+        privacy_promise: '<strong class="text-fg">Privacy & Retention:</strong> Source files auto-delete after <strong class="font-mono-num text-fg">7 days</strong> with sensitive prices, totals &amp; addresses purged (180-day hashed receipt retained). Blocked or skipped files consume <strong class="text-fg">0 credits</strong>.',
+        privacy_adjust: 'Retention Policy →',
+        slots_label: 'DOC SLOTS',
+        slot_ci: 'Invoice',
+        slot_pl: 'Packing',
+        slot_bl: 'Draft B/L',
+        slot_opt: 'Optional',
+        count_docs_label: 'Active Docs',
+        count_pages_label: 'Active Pages',
+        queue_heading: 'Pre-Flight Gate Queue',
+        cfg_title: 'Audit Configuration',
+        cfg_sub: 'Applied directly to all 30 deterministic compliance rules',
+        mode_label: 'Settlement Mode',
+        mode_tt: 'T/T Remittance',
+        mode_lc: 'L/C Credit Mode',
+        mode_tt_desc: 'Standard export pre-check. L/C-only rules (R08 / R26 / R28 / R29) auto-skip when no L/C is uploaded.',
+        lc_tol_title: 'UCP 600 Tolerance',
+        tol_0_name: 'Strict Cap (Default)',
+        tol_0_desc: 'Invoice amount must not exceed L/C ceiling',
+        tol_5_name: 'Default Qty Tolerance',
+        tol_5_desc: 'UCP 600 Art. 30 for bulk / non-unitized cargo',
+        tol_10_name: 'ABOUT / APPROX. Clause',
+        tol_10_desc: 'When L/C states approx. amount or quantity',
+        lc_missing_note: 'No L/C file attached: L/C-only clauses will skip, while intra-set L/C number matching (R26) remains active.',
+        master_label: 'Master Party Baseline',
+        manage_masters: 'Manage Master Parties',
+        master_none: 'No baseline (cross-check shipment docs only)',
+        master_verified: 'Verified Master',
+        ref_label: 'Shipment Reference',
+        optional_tag: '(Optional)',
+        ref_placeholder: 'Leave blank to auto-extract, e.g. INV-2026-002',
+        meter_docs: 'Audit Scope',
+        meter_ticket: 'Credit Cost',
+        meter_ticket_val: '1 Shipment (Re-runs free)',
+        meter_l2: 'L2 Vision Pages',
+        cta_launch: 'Run 30-Rule Pre-Check',
+        disclaimer_text: 'Deterministic 30-rule pre-check for pre-shipment verification only; does not replace bank UCP 600 examination.',
+        footer_hint: 'Drag additional files anytime · Esc closes dialogs',
+        footer_privacy: 'Retention & Hash Receipt Policy',
+        prog_title: 'Running Deterministic Pre-Check',
+        prog_step_1: 'L1 Native Text & Coordinate Anchor Extraction',
+        prog_step_l2: 'L2 Vision Field Fallback (Flagged for Manual Review)',
+        prog_step_2: 'Evaluating 30 Deterministic Hard Rules (incl. R24 Baseline)',
+        prog_step_3: 'Assembling Dual-Pane Red-Box Evidence Report',
+        prog_note: '0 credit deducted on failure · Redirecting to workbench',
+        prog_direct: 'Open Now →',
+        reset_title: 'Clear all uploaded files?',
+        reset_desc: 'Temporary files and sheet splits will be purged immediately. Zero shipment credits or L2 pages will be deducted.',
+        btn_cancel: 'Cancel',
+        btn_confirm_reset: 'Clear All',
+        doc_types: {
+          CI: 'Commercial Invoice (CI)',
+          PL: 'Packing List (PL)',
+          DRAFT_BL: 'Draft Bill of Lading (B/L)',
+          PO: 'Purchase Order (PO)',
+          LC: 'Letter of Credit (L/C)'
+        },
+        badge_l1_pdf: 'L1 NATIVE PASS',
+        badge_l1_xls: 'L1 EXCEL PASS',
+        badge_scan_skip: 'NO TEXT LAYER · SKIPPED',
+        badge_scan_l2: 'NO TEXT LAYER · L2 AUTHORIZED',
+        badge_blocked: 'BLOCKED · 0 CREDIT',
+        label_doc_type: 'Document Type',
+        label_sheet: 'Worksheet (Sheet)',
+        label_pages: 'Page Range',
+        btn_split_sheet: 'Split Sheet',
+        btn_unsplit_sheet: 'Unsplit Sheet',
+        btn_remove: 'Remove',
+        btn_replace: 'Replace',
+        scan_notice: 'Detected pure-image scanned PDF (no electronic text layer). Cannot run L1 millisecond native parser. Choose how to proceed:',
+        scan_opt_skip_title: 'Skip & Audit Electronic First',
+        scan_opt_skip_meta: 'Est. 0s · 0 L2 pages',
+        scan_opt_skip_sub: 'Audit electronic files immediately; exclude this scan',
+        scan_opt_l2_title: 'Authorize L2 Vision Fallback',
+        scan_opt_l2_meta: 'Est. 8s · 1 L2 page',
+        scan_opt_l2_sub: 'Fields flagged for manual review; all math stays deterministic',
+        scan_footer_note: 'L2 is never auto-enabled · Skips and gate blocks consume 0 credits',
+        split_slice_badge: 'SPLIT DOC #2',
+        split_hint_text: '2 non-empty sheets detected — split into 2 logical docs within 1 shipment credit',
+        unit_page: 'p',
+        unit_doc: 'docs',
+        toast_undo: 'Undo',
+        empty_queue: 'No files uploaded yet. Drop CI / PL / Draft B/L or restore the sample shipment bundle.',
+        btn_restore_demo: 'Restore Sample Bundle (SHP-2026-002)'
+      }
+    };
+
+    const MASTER_PARTIES = {
+      apex: {
+        role: 'CONSIGNEE · R24',
+        name: 'APEX GLOBAL TRADING PVT LTD',
+        address: 'PLOT 42, MIDC ANDHERI EAST, MUMBAI 400093, INDIA'
+      },
+      nordic: {
+        role: 'CONSIGNEE · R24',
+        name: 'NORDIC MARINE COMPONENTS GMBH',
+        address: 'AM SANDTORKAI 71, 20457 HAMBURG, GERMANY'
+      },
+      pacific: {
+        role: 'CONSIGNEE · R24',
+        name: 'PACIFIC RIM AUTO PARTS LLC',
+        address: '2150 E OCEAN BLVD, LONG BEACH, CA 90802, USA'
+      },
+      horizon: {
+        role: 'SHIPPER · R23',
+        name: 'SHENZHEN HORIZON IMP. & EXP. CO., LTD.',
+        address: 'ROOM 1804, FUTIAN FREE TRADE PLAZA, SHENZHEN, CHINA'
+      },
+      futtaim: {
+        role: 'NOTIFY PARTY · R25',
+        name: 'AL-FUTTAIM INDUSTRIAL LOGISTICS FZE',
+        address: 'JEBEL ALI FREE ZONE SOUTH, PO BOX 17892, DUBAI, UAE'
+      }
+    };
+
+    /* ===== 核心状态（典型业务实战态预装 4 份真实异构单证） ===== */
+    function getInitialFiles() {
+      return [
+        {
+          id: 'file-ci',
+          name: 'CI_2026_002.pdf',
+          size: '428 KB',
+          ext: 'PDF',
+          pages: 1,
+          pageRange: '1-1',
+          gateStatus: 'PASSED_L1',
+          docType: 'CI',
+          metaZh: '428 KB · PDF · 1 页 · 电子文本层完整',
+          metaEn: '428 KB · PDF · 1 page · Native text layer intact',
+          parsedZh: '已识别：INV-2026-002 · USD 48,600.00 · 240 CTNS',
+          parsedEn: 'Detected: INV-2026-002 · USD 48,600.00 · 240 CTNS'
+        },
+        {
+          id: 'file-pl',
+          name: 'PL_2026_002.xlsx',
+          size: '86 KB',
+          ext: 'XLSX',
+          pages: 1,
+          gateStatus: 'PASSED_L1_EXCEL',
+          docType: 'PL',
+          sheets: [
+            { name: 'Packing List', labelZh: 'Packing List（48 行 · 240 CTNS）', labelEn: 'Packing List (48 rows · 240 CTNS)' },
+            { name: 'PO_Summary', labelZh: 'PO_Summary（32 行 · PO-8841）', labelEn: 'PO_Summary (32 rows · PO-8841)' }
+          ],
+          selectedSheet: 'Packing List',
+          splitEnabled: false,
+          splitSheet: 'PO_Summary',
+          splitDocType: 'PO',
+          metaZh: '86 KB · XLSX · 2 个工作表 · 1 页 · 公式值已缓存',
+          metaEn: '86 KB · XLSX · 2 sheets · 1 page · Cached formulas verified',
+          parsedZh: '已识别：GW 3,840.0 KG · NW 3,420.0 KG · 18.6 CBM',
+          parsedEn: 'Detected: GW 3,840.0 KG · NW 3,420.0 KG · 18.6 CBM'
+        },
+        {
+          id: 'file-bl',
+          name: 'Draft_BL_2026_002.pdf',
+          size: '612 KB',
+          ext: 'PDF',
+          pages: 1,
+          pageRange: '1-1',
+          gateStatus: 'PASSED_L1',
+          docType: 'DRAFT_BL',
+          metaZh: '612 KB · PDF · 1 页 · 电子文本层完整',
+          metaEn: '612 KB · PDF · 1 page · Native text layer intact',
+          parsedZh: '已识别：COSU6391847200 · NINGBO → NHAVA SHEVA',
+          parsedEn: 'Detected: COSU6391847200 · NINGBO → NHAVA SHEVA'
+        },
+        {
+          id: 'file-scan',
+          name: 'Draft_BL_scanned.pdf',
+          size: '2.84 MB',
+          ext: 'PDF',
+          pages: 1,
+          gateStatus: 'SCANNED',
+          scanChoice: 'skip', // 'skip' (默认不静默扣 L2) | 'l2' (显式授权 L2)
+          docType: 'DRAFT_BL',
+          metaZh: '2.84 MB · 扫描 PDF · 1 页 · 无电子文本层',
+          metaEn: '2.84 MB · Scanned PDF · 1 page · No text layer'
+        }
+      ];
+    }
+
+    const state = {
+      lang: 'zh',
+      auditMode: 'TT',
+      tolerance: '0%',
+      masterParty: 'apex',
+      l2RemainingBase: 18,
+      l2Limit: 20,
+      files: getInitialFiles(),
+      lastRemoved: null,
+      toastTimer: null
+    };
+
+    /* ===== 渲染文件瞬检队列 ===== */
+    function renderFiles() {
+      const t = I18N[state.lang];
+      const container = document.getElementById('file-cards-list');
+      container.innerHTML = '';
+
+      if (state.files.length === 0) {
+        container.innerHTML = `
+          <div class="bg-surface border border-main rounded-[6px] p-8 text-center">
+            <i class="ph ph-files text-[28px] text-muted mb-2 block"></i>
+            <p class="text-[13px] text-muted mb-4 mt-0">${t.empty_queue}</p>
+            <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" onclick="restoreDemoBundle()">
+              <i class="ph ph-arrow-counter-clockwise text-[14px]"></i>
+              <span>${t.btn_restore_demo}</span>
+            </button>
+          </div>
+        `;
+        updateSummaryAndSlots();
+        return;
+      }
+
+      state.files.forEach((file) => {
+        const card = document.createElement('article');
+        card.className = 'tdg-finding-card tdg-stagger-item';
+
+        if (file.gateStatus === 'BLOCKED') {
+          card.setAttribute('data-severity', 'danger');
+          card.innerHTML = `
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-2.5">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-[6px] flex items-center justify-center shrink-0" style="background: color-mix(in oklab, var(--danger), transparent 90%); color: var(--danger);">
+                  <i class="ph ph-file-x text-[17px]"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="font-mono-num text-[13px] font-semibold text-fg truncate">${escapeHtml(file.name)}</div>
+                  <div class="text-[12px] text-muted font-mono-num">${escapeHtml(file.size)} · ${escapeHtml(file.ext)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="tdg-badge tdg-badge-danger">
+                  <i class="ph-fill ph-prohibit text-[12px]"></i>
+                  <span>${t.badge_blocked}</span>
+                </span>
+                <button type="button" class="tdg-btn tdg-btn-ghost tdg-btn-sm px-2 text-danger" onclick="removeFile('${file.id}')" title="${t.btn_remove}">
+                  <i class="ph ph-trash text-[14px]"></i>
+                </button>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-[6px] text-[12px] text-danger" style="background: color-mix(in oklab, var(--danger), transparent 93%); border: 1px solid color-mix(in oklab, var(--danger), transparent 76%);">
+              ${state.lang === 'zh' ? file.blockReasonZh : file.blockReasonEn}
+            </div>
+          `;
+          container.appendChild(card);
+          return;
+        }
+
+        if (file.gateStatus === 'SCANNED') {
+          card.setAttribute('data-severity', 'warn');
+          const isSkip = file.scanChoice === 'skip';
+          const isL2 = file.scanChoice === 'l2';
+          const badgeText = isL2 ? t.badge_scan_l2 : t.badge_scan_skip;
+
+          card.innerHTML = `
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-soft">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-[6px] flex items-center justify-center shrink-0" style="background: color-mix(in oklab, var(--warn), transparent 90%); color: var(--warn);">
+                  <i class="ph ph-scan text-[17px]"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono-num text-[13px] font-semibold text-fg">${escapeHtml(file.name)}</span>
+                  </div>
+                  <div class="text-[12px] text-muted font-mono-num mt-0.5">${state.lang === 'zh' ? file.metaZh : file.metaEn}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="tdg-badge tdg-badge-warn">
+                  <i class="ph-fill ph-warning text-[12px]"></i>
+                  <span>${badgeText}</span>
+                </span>
+                <button type="button" class="tdg-btn tdg-btn-ghost tdg-btn-sm px-2" onclick="removeFile('${file.id}')" title="${t.btn_remove}">
+                  <i class="ph ph-x text-[14px]"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Type Selector Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center py-3 border-b border-soft">
+              <div class="sm:col-span-5">
+                <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_doc_type}</label>
+                <select class="tdg-select" onchange="updateDocType('${file.id}', this.value)">
+                  ${renderDocTypeOptions(file.docType)}
+                </select>
+              </div>
+              <div class="sm:col-span-7 text-[12px] text-fg-2 leading-relaxed">
+                <i class="ph ph-image-broken text-warn mr-1 align-middle text-[14px]"></i>
+                <span>${t.scan_notice}</span>
+              </div>
+            </div>
+
+            <!-- Dual-Path Interactive Switch (Skip vs Authorize L2) -->
+            <div class="pt-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="扫描件处置路径">
+                <button type="button" class="tdg-scan-option ${isSkip ? 'is-selected-skip' : ''}" role="radio" aria-checked="${isSkip}" onclick="setScanChoice('${file.id}', 'skip')">
+                  <span class="w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5" style="border-color: ${isSkip ? 'var(--fg)' : 'var(--border)'};">
+                    ${isSkip ? '<span class="w-2 h-2 rounded-full" style="background: var(--fg);"></span>' : ''}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-[13px] font-semibold text-fg leading-snug">${t.scan_opt_skip_title}</div>
+                    <div class="font-mono-num text-[11px] font-medium text-fg-2 mt-0.5">${t.scan_opt_skip_meta}</div>
+                    <div class="text-[11px] text-muted mt-1 leading-snug">${t.scan_opt_skip_sub}</div>
+                  </div>
+                </button>
+
+                <button type="button" class="tdg-scan-option ${isL2 ? 'is-selected-l2' : ''}" role="radio" aria-checked="${isL2}" onclick="setScanChoice('${file.id}', 'l2')">
+                  <span class="w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 mt-0.5" style="border-color: ${isL2 ? 'var(--warn)' : 'var(--border)'}; background: ${isL2 ? 'var(--warn)' : 'var(--surface)'}; color: var(--surface);">
+                    ${isL2 ? '<i class="ph-bold ph-check text-[10px]"></i>' : ''}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-[13px] font-semibold text-fg leading-snug">${t.scan_opt_l2_title}</div>
+                    <div class="font-mono-num text-[11px] font-semibold text-warn mt-0.5">${t.scan_opt_l2_meta}</div>
+                    <div class="text-[11px] text-muted mt-1 leading-snug">${t.scan_opt_l2_sub}</div>
+                  </div>
+                </button>
+              </div>
+              <div class="mt-2.5 flex items-center justify-between text-[11px] text-muted">
+                <span class="inline-flex items-center gap-1">
+                  <i class="ph ph-lock-key text-[12px]"></i>
+                  <span>${t.scan_footer_note}</span>
+                </span>
+                <span class="font-mono-num">${state.lang === 'zh' ? '本月 L2 剩余' : 'L2 left'}: ${state.l2RemainingBase - (isL2 ? file.pages : 0)}/${state.l2Limit}</span>
+              </div>
+            </div>
+          `;
+          container.appendChild(card);
+          return;
+        }
+
+        /* L1 Native PDF or L1 Native Excel Card */
+        card.setAttribute('data-severity', 'pass');
+        const isExcel = file.gateStatus === 'PASSED_L1_EXCEL';
+        const iconClass = isExcel ? 'ph-file-xls' : 'ph-file-pdf';
+        const badgeLabel = isExcel ? t.badge_l1_xls : t.badge_l1_pdf;
+
+        let controlsHtml = '';
+        if (isExcel) {
+          const sheetOptions = file.sheets.map(s =>
+            `<option value="${escapeHtml(s.name)}" ${file.selectedSheet === s.name ? 'selected' : ''}>${escapeHtml(state.lang === 'zh' ? s.labelZh : s.labelEn)}</option>`
+          ).join('');
+
+          const splitSheetOptions = file.sheets.map(s =>
+            `<option value="${escapeHtml(s.name)}" ${file.splitSheet === s.name ? 'selected' : ''}>${escapeHtml(state.lang === 'zh' ? s.labelZh : s.labelEn)}</option>`
+          ).join('');
+
+          controlsHtml = `
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-3">
+              <div class="sm:col-span-4">
+                <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_doc_type}</label>
+                <select class="tdg-select" onchange="updateDocType('${file.id}', this.value)">
+                  ${renderDocTypeOptions(file.docType)}
+                </select>
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_sheet}</label>
+                <select class="tdg-select font-mono-num" onchange="updateExcelSheet('${file.id}', this.value)">
+                  ${sheetOptions}
+                </select>
+              </div>
+              <div class="sm:col-span-3 flex sm:justify-end">
+                <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm w-full" onclick="toggleSplitSheet('${file.id}')">
+                  <i class="ph ${file.splitEnabled ? 'ph-minus-circle' : 'ph-split-vertical'} text-[14px]"></i>
+                  <span>${file.splitEnabled ? t.btn_unsplit_sheet : t.btn_split_sheet}</span>
+                </button>
+              </div>
+            </div>
+
+            ${file.splitEnabled ? `
+              <div class="mt-3 p-3 rounded-[6px] bg-warm border border-main">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="tdg-badge tdg-badge-neutral">${t.split_slice_badge}</span>
+                  <span class="text-[11px] text-muted font-mono-num">${state.lang === 'zh' ? '同票逻辑单据 · 不多扣票次' : 'Same shipment · 0 extra credit'}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                  <div class="sm:col-span-5">
+                    <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_doc_type}</label>
+                    <select class="tdg-select" onchange="updateSplitDocType('${file.id}', this.value)">
+                      ${renderDocTypeOptions(file.splitDocType)}
+                    </select>
+                  </div>
+                  <div class="sm:col-span-7">
+                    <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_sheet}</label>
+                    <select class="tdg-select font-mono-num" onchange="updateSplitSheetName('${file.id}', this.value)">
+                      ${splitSheetOptions}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ` : `
+              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+                <span class="font-mono-num">${state.lang === 'zh' ? file.parsedZh : file.parsedEn}</span>
+                <span class="inline-flex items-center gap-1 text-fg-2">
+                  <i class="ph ph-table text-[13px]"></i>
+                  <span>${t.split_hint_text}</span>
+                </span>
+              </div>
+            `}
+          `;
+        } else {
+          controlsHtml = `
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-3">
+              <div class="sm:col-span-4">
+                <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_doc_type}</label>
+                <select class="tdg-select" onchange="updateDocType('${file.id}', this.value)">
+                  ${renderDocTypeOptions(file.docType)}
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted mb-1">${t.label_pages}</label>
+                <input type="text" class="tdg-input font-mono-num" value="${escapeHtml(file.pageRange || '1-1')}" onchange="updatePageRange('${file.id}', this.value)" />
+              </div>
+              <div class="sm:col-span-5 text-[11px] font-mono-num text-muted pb-2 truncate" title="${escapeHtml(state.lang === 'zh' ? file.parsedZh : file.parsedEn)}">
+                ${escapeHtml(state.lang === 'zh' ? file.parsedZh : file.parsedEn)}
+              </div>
+            </div>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-soft">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-[6px] bg-warm border border-soft flex items-center justify-center shrink-0 text-fg-2">
+                <i class="ph ${iconClass} text-[17px]"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="font-mono-num text-[13px] font-semibold text-fg truncate">${escapeHtml(file.name)}</div>
+                <div class="text-[12px] text-muted font-mono-num mt-0.5">${state.lang === 'zh' ? file.metaZh : file.metaEn}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="tdg-badge tdg-badge-success">
+                <i class="ph-fill ph-check-circle text-[12px]"></i>
+                <span>${badgeLabel}</span>
+              </span>
+              <button type="button" class="tdg-btn tdg-btn-ghost tdg-btn-sm px-2" onclick="removeFile('${file.id}')" title="${t.btn_remove}">
+                <i class="ph ph-x text-[14px]"></i>
+              </button>
+            </div>
+          </div>
+          ${controlsHtml}
+        `;
+
+        container.appendChild(card);
+      });
+
+      updateSummaryAndSlots();
+    }
+
+    function renderDocTypeOptions(selected) {
+      const types = I18N[state.lang].doc_types;
+      return Object.keys(types).map(key =>
+        `<option value="${key}" ${selected === key ? 'selected' : ''}>${types[key]}</option>`
+      ).join('');
+    }
+
+    /* ===== 动态计算齐套度槽位、总单据数/页数、L2 消耗与主按钮门禁 ===== */
+    function updateSummaryAndSlots() {
+      const t = I18N[state.lang];
+      let activeDocs = 0;
+      let activePages = 0;
+      let l2Pages = 0;
+      let blockedCount = 0;
+      let sheetConflict = false;
+      const presentTypes = new Set();
+
+      state.files.forEach(f => {
+        if (f.gateStatus === 'BLOCKED') {
+          blockedCount++;
+          return;
+        }
+        if (f.gateStatus === 'SCANNED') {
+          if (f.scanChoice === 'l2') {
+            activeDocs += 1;
+            activePages += f.pages;
+            l2Pages += f.pages;
+            presentTypes.add(f.docType);
+          }
+          return;
+        }
+        // L1 PDF or Excel
+        activeDocs += 1;
+        activePages += f.pages;
+        presentTypes.add(f.docType);
+        if (f.gateStatus === 'PASSED_L1_EXCEL' && f.splitEnabled) {
+          activeDocs += 1;
+          activePages += 1;
+          presentTypes.add(f.splitDocType);
+          if (f.selectedSheet === f.splitSheet) {
+            sheetConflict = true;
+          }
+        }
+      });
+
+      // Update Slots
+      const setSlot = (id, isReady) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('is-ready', isReady);
+        const icon = el.querySelector('i');
+        if (icon) {
+          icon.className = isReady ? 'ph-fill ph-check-circle text-[13px]' : 'ph ph-circle-dashed text-[13px]';
+        }
+      };
+      setSlot('slot-CI', presentTypes.has('CI'));
+      setSlot('slot-PL', presentTypes.has('PL'));
+      setSlot('slot-DRAFT_BL', presentTypes.has('DRAFT_BL'));
+      setSlot('slot-OPTIONAL', presentTypes.has('PO') || presentTypes.has('LC'));
+
+      // Update L/C missing notice visibility
+      const lcHint = document.getElementById('lc-missing-hint');
+      if (lcHint) {
+        lcHint.classList.toggle('hidden', presentTypes.has('LC'));
+      }
+
+      // Counters
+      const docsEl = document.getElementById('active-docs-counter');
+      const pagesEl = document.getElementById('active-pages-counter');
+      docsEl.textContent = `${activeDocs} / 4`;
+      docsEl.style.color = activeDocs > 4 ? 'var(--danger)' : 'var(--fg)';
+
+      pagesEl.textContent = state.lang === 'zh' ? `${activePages} / 30 页` : `${activePages} / 30 p`;
+      pagesEl.style.color = activePages > 30 ? 'var(--danger)' : 'var(--fg)';
+
+      // Queue Header
+      document.getElementById('queue-count-badge').textContent = `${state.files.length} FILES`;
+      const l1Count = state.files.filter(f => f.gateStatus === 'PASSED_L1' || f.gateStatus === 'PASSED_L1_EXCEL').length;
+      const scanCount = state.files.filter(f => f.gateStatus === 'SCANNED').length;
+      const summaryEl = document.getElementById('queue-summary-text');
+      if (state.lang === 'zh') {
+        summaryEl.textContent = `${l1Count} 份 L1 就绪` + (scanCount ? ` · ${scanCount} 份扫描件${l2Pages ? '已授权 L2' : '已跳过'}` : '') + (blockedCount ? ` · ${blockedCount} 份拦截` : '');
+      } else {
+        summaryEl.textContent = `${l1Count} L1 Ready` + (scanCount ? ` · ${scanCount} Scan ${l2Pages ? 'L2 Authorized' : 'Skipped'}` : '') + (blockedCount ? ` · ${blockedCount} Blocked` : '');
+      }
+
+      // Metering Ledger & L2 Quotas
+      const l2Left = state.l2RemainingBase - l2Pages;
+      document.getElementById('sidebar-l2-remaining').textContent = state.lang === 'zh' ? `${l2Left} / ${state.l2Limit} 页` : `${l2Left} / ${state.l2Limit} p`;
+      document.getElementById('topbar-l2-pill').textContent = `L2: ${l2Left}p`;
+
+      document.getElementById('meter-docs-val').textContent = state.lang === 'zh'
+        ? `${activeDocs} 份单据 · ${activePages} 页`
+        : `${activeDocs} docs · ${activePages} pages`;
+
+      const meterL2El = document.getElementById('meter-l2-val');
+      if (l2Pages > 0) {
+        const estSec = l2Pages * 8;
+        meterL2El.textContent = state.lang === 'zh'
+          ? `${l2Pages} 页 · 预计约 ${estSec}s`
+          : `${l2Pages} page(s) · Est. ~${estSec}s`;
+        meterL2El.style.color = 'var(--warn)';
+      } else {
+        meterL2El.textContent = state.lang === 'zh' ? '0 页 · 预计 < 1.5s' : '0 pages · Est. < 1.5s';
+        meterL2El.style.color = 'var(--fg-2)';
+      }
+
+      // Gate Validation for Primary CTA
+      let blocker = '';
+      if (blockedCount > 0) {
+        blocker = state.lang === 'zh'
+          ? `队列中存在 ${blockedCount} 份被安全/格式门禁拦截的文件，请先移除再启动预检（拦截不扣票次）。`
+          : `${blockedCount} blocked file(s) remain in queue. Remove before running pre-check (0 credits deducted).`;
+      } else if (activeDocs === 0) {
+        blocker = state.lang === 'zh'
+          ? '请至少保留 1 份有效待审单据后再启动 30 项预检。'
+          : 'Upload or enable at least 1 valid document to start the 30-rule pre-check.';
+      } else if (activeDocs > 4) {
+        blocker = state.lang === 'zh'
+          ? `单票最多支持 4 份有效逻辑单据（当前 ${activeDocs} 份），请收起拆表或跳过扫描件。`
+          : `Max 4 logical documents per shipment (currently ${activeDocs}). Collapse sheet split or skip scan.`;
+      } else if (activePages > 30) {
+        blocker = state.lang === 'zh'
+          ? `单票合计不得超过 30 页（当前 ${activePages} 页），请删减页码范围。`
+          : `Max 30 pages per shipment (currently ${activePages}). Adjust page ranges.`;
+      } else if (sheetConflict) {
+        blocker = state.lang === 'zh'
+          ? '一文件多单拆表时，两份逻辑单据须选择不同的工作表（Sheet）。'
+          : 'Split sheets within one workbook must reference distinct worksheets.';
+      }
+
+      const blockerBox = document.getElementById('cta-blocker-box');
+      const blockerText = document.getElementById('cta-blocker-text');
+      const launchBtn = document.getElementById('launch-audit-btn');
+
+      if (blocker) {
+        blockerBox.classList.remove('hidden');
+        blockerText.textContent = blocker;
+        launchBtn.disabled = true;
+      } else {
+        blockerBox.classList.add('hidden');
+        launchBtn.disabled = false;
+      }
+
+      // Sync progress modal L2 step
+      const l2Step = document.getElementById('prog-step-l2');
+      if (l2Step) {
+        l2Step.classList.toggle('hidden', l2Pages === 0);
+      }
+    }
+
+    /* ===== 文件卡片交互回调 ===== */
+    function updateDocType(fileId, newType) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.docType = newType;
+      autoSwitchLCIfNeeded(newType);
+      updateSummaryAndSlots();
+    }
+
+    function updateExcelSheet(fileId, sheetName) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.selectedSheet = sheetName;
+      updateSummaryAndSlots();
+    }
+
+    function toggleSplitSheet(fileId) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.splitEnabled = !f.splitEnabled;
+      if (f.splitEnabled) {
+        const altSheet = f.sheets.find(s => s.name !== f.selectedSheet);
+        if (altSheet) f.splitSheet = altSheet.name;
+        showToast(state.lang === 'zh' ? '已启用「一文件多单」Sheet 拆表（同票只扣 1 票）' : 'Multi-doc sheet split enabled (still 1 shipment credit)');
+      }
+      renderFiles();
+    }
+
+    function updateSplitDocType(fileId, newType) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.splitDocType = newType;
+      autoSwitchLCIfNeeded(newType);
+      updateSummaryAndSlots();
+    }
+
+    function updateSplitSheetName(fileId, sheetName) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.splitSheet = sheetName;
+      updateSummaryAndSlots();
+    }
+
+    function updatePageRange(fileId, rangeVal) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.pageRange = rangeVal.trim() || '1-1';
+      updateSummaryAndSlots();
+    }
+
+    function setScanChoice(fileId, choice) {
+      const f = state.files.find(x => x.id === fileId);
+      if (!f) return;
+      f.scanChoice = choice;
+      renderFiles();
+      if (choice === 'l2') {
+        showToast(state.lang === 'zh' ? '已显式授权 L2 视觉兜底（预计 8s · 消耗 1 页 L2 额度）' : 'L2 Vision Fallback authorized (Est. 8s · 1 L2 page)');
+      } else {
+        showToast(state.lang === 'zh' ? '已跳过扫描件，将零等待先审电子单（0 L2 消耗）' : 'Scan skipped — electronic documents will run with 0 L2 pages');
+      }
+    }
+
+    function removeFile(fileId) {
+      const idx = state.files.findIndex(x => x.id === fileId);
+      if (idx === -1) return;
+      state.lastRemoved = { file: state.files[idx], index: idx };
+      state.files.splice(idx, 1);
+      renderFiles();
+      showToast(
+        state.lang === 'zh' ? `已移除 ${state.lastRemoved.file.name}（未扣票次）` : `Removed ${state.lastRemoved.file.name} (0 credit)`,
+        true
+      );
+    }
+
+    function undoLastRemove() {
+      if (!state.lastRemoved) return;
+      state.files.splice(state.lastRemoved.index, 0, state.lastRemoved.file);
+      state.lastRemoved = null;
+      hideToast();
+      renderFiles();
+    }
+
+    function restoreDemoBundle() {
+      state.files = getInitialFiles();
+      renderFiles();
+    }
+
+    function autoSwitchLCIfNeeded(docType) {
+      if (docType === 'LC' && state.auditMode !== 'LC') {
+        setAuditMode('LC');
+        showToast(state.lang === 'zh' ? '检测到信用证 (L/C)，已自动切换为 L/C 信用证审单模式' : 'L/C document detected — switched to L/C Credit Mode');
+      }
+    }
+
+    /* ===== 本地拖放 / 选择文件实时瞬检门禁 ===== */
+    const dropzoneEl = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzoneEl.addEventListener(evt, e => {
+        e.preventDefault();
+        dropzoneEl.classList.add('is-dragover');
+        document.getElementById('dropzone-title').textContent = I18N[state.lang].drop_title_drag;
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzoneEl.addEventListener(evt, e => {
+        e.preventDefault();
+        dropzoneEl.classList.remove('is-dragover');
+        document.getElementById('dropzone-title').textContent = I18N[state.lang].drop_title;
+      });
+    });
+    dropzoneEl.addEventListener('drop', e => {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        handleFilesAdded(e.dataTransfer.files);
+      }
+    });
+
+    function handleFilesAdded(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      files.forEach(raw => {
+        const ext = (raw.name.split('.').pop() || '').toUpperCase();
+        const sizeMB = raw.size / (1024 * 1024);
+        const sizeStr = sizeMB >= 1 ? `${sizeMB.toFixed(2)} MB` : `${Math.max(1, Math.round(raw.size / 1024))} KB`;
+        const id = 'file-u-' + Math.random().toString(36).slice(2, 8);
+
+        if (!['PDF', 'XLSX', 'XLS'].includes(ext)) {
+          state.files.push({
+            id,
+            name: raw.name,
+            size: sizeStr,
+            ext: ext || 'UNKNOWN',
+            pages: 0,
+            gateStatus: 'BLOCKED',
+            blockReasonZh: '安全拦截：文件真实类型与 .pdf / .xlsx / .xls 不符，已阻断解析。本次拦截不扣除票次额度，请核实原件格式后重传。',
+            blockReasonEn: 'Security Block: File type does not match .pdf / .xlsx / .xls. 0 shipment credits deducted.'
+          });
+        } else if (sizeMB > 20) {
+          state.files.push({
+            id,
+            name: raw.name,
+            size: sizeStr,
+            ext,
+            pages: 0,
+            gateStatus: 'BLOCKED',
+            blockReasonZh: `超出限制：单文件超过 20 MB 上限（当前 ${sizeStr}）。本次拦截不扣除票次额度，请压缩或拆分后重传。`,
+            blockReasonEn: `Limit Exceeded: File exceeds 20 MB (${sizeStr}). 0 shipment credits deducted.`
+          });
+        } else {
+          const guessType = /lc|credit/i.test(raw.name) ? 'LC' : (/po|order/i.test(raw.name) ? 'PO' : (/pl|pack/i.test(raw.name) ? 'PL' : (/bl|lading/i.test(raw.name) ? 'DRAFT_BL' : 'CI')));
+          state.files.push({
+            id,
+            name: raw.name,
+            size: sizeStr,
+            ext,
+            pages: 1,
+            pageRange: '1-1',
+            gateStatus: ext === 'PDF' ? 'PASSED_L1' : 'PASSED_L1_EXCEL',
+            docType: guessType,
+            sheets: ext === 'PDF' ? undefined : [
+              { name: 'Sheet1', labelZh: 'Sheet1（已通过公式缓存校验）', labelEn: 'Sheet1 (Cached formulas verified)' },
+              { name: 'Sheet2', labelZh: 'Sheet2（辅助明细表）', labelEn: 'Sheet2 (Auxiliary detail)' }
+            ],
+            selectedSheet: 'Sheet1',
+            splitEnabled: false,
+            splitSheet: 'Sheet2',
+            splitDocType: 'CI',
+            metaZh: `${sizeStr} · ${ext} · 1 页 · 上传瞬检通过`,
+            metaEn: `${sizeStr} · ${ext} · 1 page · Pre-flight passed`,
+            parsedZh: '已完成安全与文本层瞬检 · 就绪待审',
+            parsedEn: 'Security & native text layer verified · Ready'
+          });
+          autoSwitchLCIfNeeded(guessType);
+        }
+      });
+
+      document.getElementById('file-input').value = '';
+      renderFiles();
+    }
+
+    /* ===== 右栏：T/T vs L/C 模式 & 容差 & 主数据基线 ===== */
+    function setAuditMode(mode) {
+      state.auditMode = mode;
+      const isLC = mode === 'LC';
+      const ttBtn = document.getElementById('mode-btn-tt');
+      const lcBtn = document.getElementById('mode-btn-lc');
+      ttBtn.classList.toggle('is-active', !isLC);
+      ttBtn.setAttribute('aria-checked', String(!isLC));
+      lcBtn.classList.toggle('is-active', isLC);
+      lcBtn.setAttribute('aria-checked', String(isLC));
+
+      document.getElementById('mode-tt-desc').classList.toggle('hidden', isLC);
+      document.getElementById('lc-tolerance-panel').classList.toggle('hidden', !isLC);
+      document.getElementById('mode-rule-hint').textContent = isLC ? `UCP 600 · ${state.tolerance}` : 'T/T STANDARD';
+    }
+
+    function setTolerance(tol) {
+      state.tolerance = tol;
+      document.querySelectorAll('.tdg-tol-option').forEach(btn => {
+        const selected = btn.getAttribute('data-tol') === tol;
+        btn.classList.toggle('is-selected', selected);
+        const dot = btn.querySelector('.tol-dot');
+        dot.style.borderColor = selected ? 'var(--fg)' : 'var(--border)';
+        dot.innerHTML = selected ? '<span class="w-1.5 h-1.5 rounded-full" style="background: var(--fg);"></span>' : '';
+      });
+      if (state.auditMode === 'LC') {
+        document.getElementById('mode-rule-hint').textContent = `UCP 600 · ${tol}`;
+      }
+    }
+
+    function onMasterPartyChange() {
+      const val = document.getElementById('master-party-select').value;
+      state.masterParty = val;
+      const preview = document.getElementById('master-preview-box');
+      if (val === 'none' || !MASTER_PARTIES[val]) {
+        preview.classList.add('hidden');
+        return;
+      }
+      const p = MASTER_PARTIES[val];
+      preview.classList.remove('hidden');
+      document.getElementById('master-role-tag').textContent = p.role;
+      document.getElementById('master-full-name').textContent = p.name;
+      document.getElementById('master-address').textContent = p.address;
+    }
+
+    /* ===== 启动 30 项预检确定性进度流 → 跳转双栏审单台 ===== */
+    function launchAudit() {
+      const modal = document.getElementById('progress-modal');
+      modal.classList.remove('hidden');
+
+      const hasL2 = state.files.some(f => f.gateStatus === 'SCANNED' && f.scanChoice === 'l2');
+      const steps = Array.from(document.querySelectorAll('#prog-steps-list > div')).filter(el => !el.classList.contains('hidden'));
+      const timerEl = document.getElementById('prog-timer');
+
+      // Reset step badges
+      steps.forEach(el => {
+        const status = el.querySelector('.step-status');
+        status.textContent = 'QUEUED';
+        status.style.color = 'var(--muted)';
+        el.querySelector('.step-icon').style.color = 'var(--muted)';
+      });
+
+      let elapsed = 0.2;
+      const tick = setInterval(() => {
+        elapsed += 0.2;
+        timerEl.textContent = elapsed.toFixed(1) + 's';
+      }, 200);
+
+      const durations = hasL2 ? [300, 700, 1100, 1450] : [280, 680, 1050];
+      steps.forEach((el, idx) => {
+        setTimeout(() => {
+          const status = el.querySelector('.step-status');
+          status.textContent = 'DONE';
+          status.style.color = 'var(--success)';
+          const icon = el.querySelector('.step-icon');
+          icon.className = 'step-icon ph-fill ph-check-circle text-[16px]';
+          icon.style.color = 'var(--success)';
+        }, durations[idx] || 1100);
+      });
+
+      setTimeout(() => {
+        clearInterval(tick);
+        window.location.href = '阶段1_审单工作流_双栏审单与红框溯源台.html';
+      }, (durations[durations.length - 1] || 1100) + 320);
+    }
+
+    /* ===== 清空弹窗与移动端抽屉 ===== */
+    function openResetModal() {
+      if (state.files.length === 0) {
+        restoreDemoBundle();
+        return;
+      }
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+
+    function confirmResetFiles() {
+      state.files = [];
+      closeResetModal();
+      renderFiles();
+      showToast(state.lang === 'zh' ? '已清空所有临时单证文件（未扣票次）' : 'All temporary files cleared (0 credits)');
+    }
+
+    function toggleMobileNav(open) {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('mobile-backdrop');
+      sidebar.classList.toggle('is-open', open);
+      backdrop.classList.toggle('hidden', !open);
+    }
+
+    /* ===== Toast 控制 ===== */
+    function showToast(msg, showUndo = false) {
+      const el = document.getElementById('tdg-toast');
+      document.getElementById('tdg-toast-msg').textContent = msg;
+      const undoBtn = document.getElementById('tdg-toast-undo');
+      undoBtn.textContent = I18N[state.lang].toast_undo;
+      undoBtn.classList.toggle('hidden', !showUndo);
+      el.classList.remove('hidden');
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(hideToast, 4000);
+    }
+
+    function hideToast() {
+      document.getElementById('tdg-toast').classList.add('hidden');
+    }
+
+    /* ===== 双语切换 ===== */
+    function setLang(lang) {
+      state.lang = lang;
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.title = lang === 'zh'
+        ? '新建审单与上传瞬检 — TradeDocGuard'
+        : 'New Audit & Pre-Flight Gate — TradeDocGuard';
+      document.getElementById('lang-btn-zh').classList.toggle('is-active', lang === 'zh');
+      document.getElementById('lang-btn-en').classList.toggle('is-active', lang === 'en');
+
+      const dict = I18N[lang];
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (!dict[key]) return;
+        if (key === 'privacy_promise') {
+          el.innerHTML = dict[key];
+        } else {
+          el.textContent = dict[key];
+        }
+      });
+
+      document.getElementById('ref-no-input').placeholder = dict.ref_placeholder;
+      renderFiles();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ===== 键盘 Esc 关闭弹窗 ===== */
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeResetModal();
+        toggleMobileNav(false);
+      }
+    });
+
+    /* ===== 初始化渲染 ===== */
+    renderFiles();
+  </script>
+</body>
+</html>

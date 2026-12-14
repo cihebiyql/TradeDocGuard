@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In &amp; Free Trial — TradeDocGuard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* ===== 从 tokens.css 原封不动粘贴 ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    /* ===== Base Canvas & Typography ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-tabular {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tdg-eyebrow {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      line-height: var(--leading-tight);
+    }
+
+    /* ===== DESIGN.md §6 Core Components (Color-Response Physics) ===== */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-lg {
+      height: 40px;
+      padding: 0 var(--space-5);
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+
+    .tdg-finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-finding-card:hover {
+      border-color: var(--fg-2);
+      border-left-color: var(--danger);
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 55%);
+    }
+    .tdg-finding-card:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-input::placeholder {
+      color: color-mix(in oklab, var(--muted), transparent 22%);
+    }
+    .tdg-input:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input:active:not(:disabled) {
+      border-color: var(--accent-active);
+    }
+    .tdg-input[aria-invalid="true"] {
+      border-color: var(--danger);
+      background: color-mix(in oklab, var(--danger), var(--surface) 97%);
+    }
+    .tdg-input[aria-invalid="true"]:focus-visible {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger), transparent 78%);
+    }
+    .tdg-input:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+    .tdg-badge-neutral {
+      color: var(--fg-2);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+
+    .tdg-diff-del {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 88%);
+      text-decoration: line-through;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+    }
+    .tdg-diff-ins {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 88%);
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+    }
+    .tdg-evidence-box {
+      border: 2px solid var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border-radius: var(--radius-sm);
+      transition: box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-evidence-box:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger), transparent 80%);
+    }
+
+    /* ===== DESIGN.md §7 Motion & Reduced Motion ===== */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes tdgEvidencePulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger), transparent 55%); }
+      100% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--danger), transparent 100%); }
+    }
+    @keyframes tdgSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-evidence-box[data-active="true"] {
+      animation: tdgEvidencePulse var(--motion-base) var(--ease-standard) 1;
+    }
+    .tdg-drawer-panel {
+      transition: opacity var(--motion-base) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-spin {
+      animation: tdgSpin 750ms linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-evidence-box[data-active="true"],
+      .tdg-btn,
+      .tdg-finding-card,
+      .tdg-drawer-panel,
+      .tdg-spin {
+        animation: none;
+        transition: none;
+      }
+    }
+
+    /* ===== Page-Specific Archival Gate Elements ===== */
+    .tdg-topbar {
+      background: color-mix(in oklab, var(--bg), var(--surface) 30%);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .tdg-brand-link {
+      color: var(--fg);
+      text-decoration: none;
+      border-radius: var(--radius-md);
+      transition: color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-brand-link:hover .tdg-back-hint {
+      color: var(--fg);
+    }
+    .tdg-brand-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-md);
+      background: var(--fg);
+      color: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .tdg-lang-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .tdg-lang-btn {
+      height: 28px;
+      padding: 0 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-lang-btn:hover {
+      color: var(--fg);
+    }
+    .tdg-lang-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--fg);
+      font-weight: 600;
+      box-shadow: 0 1px 2px color-mix(in oklab, var(--fg), transparent 90%);
+    }
+    .tdg-lang-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-raised);
+    }
+
+    .tdg-tablist {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+    .tdg-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 44px;
+      padding: 0 var(--space-3);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-tab:hover {
+      color: var(--fg);
+      background: color-mix(in oklab, var(--surface-warm), transparent 55%);
+    }
+    .tdg-tab[aria-selected="true"] {
+      color: var(--accent);
+      font-weight: 600;
+      border-bottom-color: var(--accent);
+      background: transparent;
+    }
+    .tdg-tab:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+      border-radius: var(--radius-sm);
+    }
+
+    .tdg-tab-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      background: var(--surface-warm);
+      color: var(--fg-2);
+      border: 1px solid var(--border);
+    }
+    .tdg-tab[aria-selected="true"] .tdg-tab-pill {
+      background: color-mix(in oklab, var(--accent), transparent 90%);
+      color: var(--accent);
+      border-color: color-mix(in oklab, var(--accent), transparent 72%);
+    }
+
+    .tdg-field-label {
+      display: block;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--fg-2);
+      line-height: 1.4;
+    }
+
+    .tdg-pw-toggle {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-pw-toggle:hover {
+      color: var(--fg);
+      background: var(--surface-warm);
+    }
+    .tdg-pw-toggle:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-md);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-icon-btn:hover {
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-icon-btn:active {
+      background: var(--border-soft);
+    }
+    .tdg-icon-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-icon-tile {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-md);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .tdg-inline-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: var(--text-xs);
+      line-height: 1.45;
+      color: var(--danger);
+    }
+
+    .tdg-text-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--fg);
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--border);
+      text-underline-offset: 3px;
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard),
+                  text-decoration-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-text-link:hover {
+      color: var(--accent);
+      text-decoration-color: var(--accent);
+    }
+    .tdg-text-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+      border-radius: var(--radius-sm);
+    }
+
+    .tdg-muted-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-muted-link:hover {
+      color: var(--fg);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .tdg-muted-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+      border-radius: var(--radius-sm);
+    }
+
+    /* Custom accessible checkbox */
+    .tdg-checkbox-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .tdg-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      cursor: pointer;
+      display: grid;
+      place-content: center;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-checkbox:hover {
+      border-color: var(--fg-2);
+    }
+    .tdg-checkbox:checked {
+      background: var(--fg);
+      border-color: var(--fg);
+    }
+    .tdg-checkbox:checked::before {
+      content: "";
+      width: 9px;
+      height: 5px;
+      border-left: 1.75px solid var(--surface);
+      border-bottom: 1.75px solid var(--surface);
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+    }
+    .tdg-checkbox:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-checkbox[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+
+    /* Ledger commitment rows */
+    .tdg-commitment-row {
+      padding: var(--space-4) 0;
+      border-top: 1px solid var(--border-soft);
+    }
+    .tdg-commitment-row:last-child {
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    /* Context & Global Alert Banners */
+    .tdg-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      line-height: 1.5;
+      border: 1px solid var(--border);
+      background: var(--surface-warm);
+      color: var(--fg);
+    }
+    .tdg-banner-demo {
+      background: color-mix(in oklab, var(--accent), var(--surface) 93%);
+      border-color: color-mix(in oklab, var(--accent), transparent 72%);
+      color: var(--fg);
+    }
+    .tdg-banner-warn {
+      background: color-mix(in oklab, var(--warn), var(--surface) 93%);
+      border-color: color-mix(in oklab, var(--warn), transparent 70%);
+      color: var(--warn);
+    }
+    .tdg-banner-success {
+      background: color-mix(in oklab, var(--success), var(--surface) 93%);
+      border-color: color-mix(in oklab, var(--success), transparent 72%);
+      color: var(--success);
+    }
+    .tdg-banner-danger {
+      background: color-mix(in oklab, var(--danger), var(--surface) 93%);
+      border-color: color-mix(in oklab, var(--danger), transparent 70%);
+      color: var(--danger);
+    }
+
+    /* Compact promise strip inside Register form & mobile */
+    .tdg-promise-strip {
+      background: var(--surface-warm);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    /* Password checklist hint */
+    .tdg-rule-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: var(--text-xs);
+      color: var(--muted);
+      transition: color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-rule-hint[data-met="true"] {
+      color: var(--success);
+    }
+
+    /* Modal Backdrop & Dialog */
+    .tdg-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: color-mix(in oklab, var(--fg), transparent 58%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-base) var(--ease-standard);
+    }
+    .tdg-modal-backdrop[data-open="true"] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .tdg-modal-panel {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+      overflow: hidden;
+    }
+    .tdg-modal-panel-wide {
+      max-width: 560px;
+    }
+
+    /* Toast */
+    .tdg-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--fg);
+      color: var(--surface);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-float);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-toast[data-visible="true"] {
+      opacity: 1;
+    }
+
+    .tdg-footer {
+      border-top: 1px solid var(--border-soft);
+      background: var(--bg);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===== 1. Top Global Utility Bar ===== -->
+  <header class="tdg-topbar sticky top-0 z-30">
+    <div class="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 h-[60px] flex items-center justify-between gap-3">
+      <!-- Brand Logo + Back to Home -->
+      <a href="阶段1_公开门面_落地页与免费试跑.html"
+         class="tdg-brand-link inline-flex items-center gap-2.5 py-1 pr-2"
+         data-i18n-aria="backHomeAria"
+         aria-label="TradeDocGuard — Back to Home">
+        <span class="tdg-brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2.25" y="2.25" width="13.5" height="13.5" rx="1.5" stroke="currentColor" stroke-width="1.5" />
+            <path d="M5.25 6.25H12.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+            <path d="M5.25 9.25H9.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+            <path d="M10.5 11.75L12.75 11.75L12.75 9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+            <path d="M5.25 12.25H8" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" />
+          </svg>
+        </span>
+        <span class="font-semibold tracking-[-0.02em] text-[15px]" style="color: var(--fg);">TradeDocGuard</span>
+        <span class="hidden sm:inline-block h-3.5 w-[1px] mx-0.5" style="background: var(--border);" aria-hidden="true"></span>
+        <span class="tdg-back-hint hidden sm:inline-flex items-center gap-1 text-[12px] font-medium" style="color: var(--muted);">
+          <i class="ph ph-arrow-left text-[13px]" aria-hidden="true"></i>
+          <span data-i18n="backHome">Back to Home</span>
+        </span>
+      </a>
+
+      <!-- Right Controls: Try Sample + EN/中文 Toggle -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="阶段1_审单工作流_双栏审单与红框溯源台.html"
+           class="tdg-btn tdg-btn-secondary h-[32px] px-2.5 sm:px-3 text-[12px] sm:text-[13px]"
+           data-i18n-title="tryDemoTitle">
+          <i class="ph ph-file-magnifying-glass text-[15px]" style="color: var(--fg-2);" aria-hidden="true"></i>
+          <span class="hidden md:inline" data-i18n="tryDemoFull">Try Sample Trap Shipment First</span>
+          <span class="md:hidden" data-i18n="tryDemoShort">Sample Audit</span>
+        </a>
+
+        <div class="tdg-lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="tdg-lang-btn" id="lang-btn-en" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="tdg-lang-btn" id="lang-btn-zh" data-lang="zh" aria-pressed="false">中文</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== 2. Main Split Workspace ===== -->
+  <main class="flex-1 flex items-center py-6 sm:py-10 lg:py-12">
+    <div class="w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8">
+
+      <!-- Mobile Compact Trust Strip (Visible < lg above the auth card per U-01) -->
+      <section class="lg:hidden mb-4 tdg-promise-strip" aria-label="Workspace Trial & Privacy Commitments">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="tdg-eyebrow" data-i18n="mobilePromiseEyebrow">FREE TRIAL &amp; DATA PRIVACY</span>
+          <span class="font-mono-tabular text-[11px] font-medium" style="color: var(--muted);">R01–R30</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[12px]" style="color: var(--fg-2);">
+          <div class="flex items-center gap-1.5">
+            <i class="ph ph-seal-check text-[15px] shrink-0" style="color: var(--fg);" aria-hidden="true"></i>
+            <span class="font-medium" data-i18n="stripAudit">2 Free Real Shipment Audits</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <i class="ph ph-shield-check text-[15px] shrink-0" style="color: var(--fg);" aria-hidden="true"></i>
+            <span class="font-medium" data-i18n="stripWipe">7-Day Auto-Wipe by Default</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <i class="ph ph-ruler text-[15px] shrink-0" style="color: var(--fg);" aria-hidden="true"></i>
+            <span class="font-medium" data-i18n="stripRules">Deterministic 30-Rule Pre-Check</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Desktop 2-Column Balanced Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-14 items-center">
+
+        <!-- Left Column: Brand Value & Archival Privacy Commitments (Desktop primary; flows below form on mobile) -->
+        <section class="order-2 lg:order-1 lg:col-span-6 xl:col-span-7 flex flex-col justify-center">
+          <div class="max-w-[560px]">
+            <!-- Eyebrow -->
+            <div class="hidden lg:flex items-center gap-2 mb-3">
+              <span class="tdg-eyebrow" data-i18n="heroEyebrow">PRE-SHIPMENT DOCUMENT GATE · CI · PL · DRAFT B/L</span>
+            </div>
+
+            <!-- Main Heading -->
+            <h1 class="hidden lg:block font-semibold tracking-[-0.02em] text-[28px] xl:text-[32px] leading-[1.2] mb-3"
+                style="color: var(--fg);"
+                data-i18n="heroTitle">
+              Deterministic 30-rule pre-checks before your cargo misses cutoff.
+            </h1>
+
+            <p class="hidden lg:block text-[14px] leading-[1.6] mb-6"
+               style="color: var(--fg-2);"
+               data-i18n="heroDesc">
+              Cross-verify Commercial Invoice, Packing List, and Draft B/L with coordinate-locked red-box evidence—built for freight operators and export teams who cannot afford $300 amendment fees.
+            </p>
+
+            <!-- Structured 3-Pillar Commitment Ledger -->
+            <div class="mb-6" aria-label="Account Privileges and Privacy Commitments">
+              <!-- Pillar 01 -->
+              <div class="tdg-commitment-row tdg-stagger-item">
+                <div class="flex items-start gap-3">
+                  <div class="tdg-icon-tile mt-0.5">
+                    <i class="ph ph-seal-check text-[16px]" aria-hidden="true"></i>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <h2 class="text-[14px] font-semibold leading-[1.35]" style="color: var(--fg);" data-i18n="pillar1Title">
+                        2 Free Real Shipment Audits on Sign-Up
+                      </h2>
+                      <span class="tdg-badge tdg-badge-neutral" data-i18n="pillar1Tag">≤4 DOCS · 30 PAGES</span>
+                    </div>
+                    <p class="text-[13px] leading-[1.55] m-0" style="color: var(--muted);" data-i18n="pillar1Desc">
+                      Every new workspace receives 2 real shipment credits immediately—up to 4 documents and 30 pages per audit. Same-audit inline corrections and re-runs are free, and upload pre-check rejections never consume quota.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Pillar 02 -->
+              <div class="tdg-commitment-row tdg-stagger-item">
+                <div class="flex items-start gap-3">
+                  <div class="tdg-icon-tile mt-0.5">
+                    <i class="ph ph-shield-check text-[16px]" aria-hidden="true"></i>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <h2 class="text-[14px] font-semibold leading-[1.35]" style="color: var(--fg);" data-i18n="pillar2Title">
+                        7-Day Automatic Original Erasure by Default
+                      </h2>
+                      <span class="tdg-badge tdg-badge-neutral" data-i18n="pillar2Tag">AUTO-WIPE 7D · 1-CLICK SHRED</span>
+                    </div>
+                    <p class="text-[13px] leading-[1.55] m-0" style="color: var(--muted);" data-i18n="pillar2Desc">
+                      Original PDFs, spreadsheets, and parsed commercial prices are physically wiped after 7 days (adjustable to 24h in settings) or shredded instantly in one click. Strict workspace isolation—never used for model training.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Pillar 03 -->
+              <div class="tdg-commitment-row tdg-stagger-item">
+                <div class="flex items-start gap-3">
+                  <div class="tdg-icon-tile mt-0.5">
+                    <i class="ph ph-ruler text-[16px]" aria-hidden="true"></i>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <h2 class="text-[14px] font-semibold leading-[1.35]" style="color: var(--fg);" data-i18n="pillar3Title">
+                        Deterministic 30-Rule Pre-Check &amp; Fair-Use Guard
+                      </h2>
+                      <span class="tdg-badge tdg-badge-neutral" data-i18n="pillar3Tag">R01–R30 · DEVICE + IP GUARD</span>
+                    </div>
+                    <p class="text-[13px] leading-[1.55] m-0" style="color: var(--muted);" data-i18n="pillar3Desc">
+                      Rule-based verification across invoice totals, carton counts, gross/net weights, HS codes, and consignee spelling with page coordinates. Free trial quota is protected by device and IP rate limits.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Signature Specimen Preview Card (Bridges directly to Demo Workbench) -->
+            <a href="阶段1_审单工作流_双栏审单与红框溯源台.html"
+               class="tdg-finding-card block no-underline"
+               aria-label="Inspect Sample Trap Shipment in Demo Workbench">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="tdg-badge tdg-badge-danger">R24</span>
+                  <span class="font-mono-tabular text-[11px] uppercase tracking-[0.06em] truncate" style="color: var(--muted);" data-i18n="specimenLabel">
+                    SAMPLE TRAP SHIPMENT · REF TDG-DEMO-04
+                  </span>
+                </div>
+                <span class="inline-flex items-center gap-1 text-[12px] font-medium shrink-0" style="color: var(--fg);">
+                  <span data-i18n="specimenCta">Try Sample First</span>
+                  <i class="ph ph-arrow-right text-[13px]" aria-hidden="true"></i>
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[13px] font-medium" style="color: var(--fg);" data-i18n="specimenTitle">
+                  Consignee Legal Suffix Mismatch (CI p.1 vs. Draft B/L p.1)
+                </div>
+                <div class="flex items-center gap-1.5 font-mono-tabular">
+                  <span class="tdg-diff-del">Pvt Ltd</span>
+                  <i class="ph ph-arrow-right text-[11px]" style="color: var(--muted);" aria-hidden="true"></i>
+                  <span class="tdg-diff-ins">Private Limited</span>
+                </div>
+              </div>
+            </a>
+          </div>
+        </section>
+
+        <!-- Right Column: Core Auth Gate Card -->
+        <section class="order-1 lg:order-2 lg:col-span-6 xl:col-span-5 flex justify-center lg:justify-end">
+          <div class="tdg-auth-card w-full max-w-[468px] overflow-hidden">
+
+            <!-- Mode Tabs: Sign In / Create Free Account -->
+            <div class="tdg-tablist" role="tablist" aria-label="Account access mode">
+              <button type="button"
+                      role="tab"
+                      id="tab-signin"
+                      class="tdg-tab"
+                      aria-selected="true"
+                      aria-controls="panel-signin">
+                <span data-i18n="tabSignIn">Sign In</span>
+              </button>
+              <button type="button"
+                      role="tab"
+                      id="tab-register"
+                      class="tdg-tab"
+                      aria-selected="false"
+                      aria-controls="panel-register">
+                <span data-i18n="tabRegister">Free Trial Register</span>
+                <span class="tdg-tab-pill" data-i18n="tabRegisterPill">2 FREE</span>
+              </button>
+            </div>
+
+            <!-- Card Body -->
+            <div class="p-5 sm:p-7">
+
+              <!-- Contextual Banner (Shown when ?from=demo, ?reason=expired, or ?reason=logged_out) -->
+              <div id="context-banner" class="hidden mb-4 tdg-banner" role="status" aria-live="polite">
+                <i id="context-banner-icon" class="ph ph-info text-[17px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                <p id="context-banner-text" class="m-0 text-[13px]"></p>
+              </div>
+
+              <!-- Global Feedback Alert (Auth failure / duplicate email / rate-limit) -->
+              <div id="global-alert" class="hidden mb-4 tdg-banner tdg-banner-danger" role="alert">
+                <i class="ph ph-warning-circle text-[17px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                <div class="flex-1 min-w-0">
+                  <p id="global-alert-text" class="m-0 text-[13px] font-medium"></p>
+                  <button type="button"
+                          id="global-alert-action"
+                          class="hidden mt-1.5 tdg-text-link text-[12px]"
+                          data-i18n="signInInstead">Sign In Instead</button>
+                </div>
+              </div>
+
+              <!-- ===== PANEL 1: SIGN IN ===== -->
+              <div id="panel-signin" role="tabpanel" aria-labelledby="tab-signin">
+                <div class="mb-5">
+                  <h2 class="text-[20px] font-semibold tracking-[-0.015em] leading-[1.25] m-0 mb-1"
+                      style="color: var(--fg);"
+                      data-i18n="signinHeading">
+                    Sign in to your workspace
+                  </h2>
+                  <p class="text-[13px] m-0" style="color: var(--muted);" data-i18n="signinSub">
+                    Continue auditing commercial invoices, packing lists, and draft bills of lading.
+                  </p>
+                </div>
+
+                <form id="signin-form" novalidate autocomplete="on" class="space-y-4">
+                  <!-- Work Email -->
+                  <div>
+                    <label for="signin-email" class="tdg-field-label mb-1.5" data-i18n="labelEmail">Work Email</label>
+                    <input id="signin-email"
+                           name="email"
+                           type="email"
+                           inputmode="email"
+                           autocomplete="email"
+                           maxlength="254"
+                           class="tdg-input"
+                           placeholder="name@company.com"
+                           data-i18n-placeholder="placeholderEmail"
+                           aria-describedby="signin-email-error" />
+                    <div id="signin-email-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Password -->
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <label for="signin-password" class="tdg-field-label" data-i18n="labelPassword">Password</label>
+                      <button type="button"
+                              id="open-forgot-btn"
+                              class="tdg-muted-link text-[12px]"
+                              data-i18n="forgotPassword">
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div class="relative">
+                      <input id="signin-password"
+                             name="password"
+                             type="password"
+                             autocomplete="current-password"
+                             maxlength="72"
+                             class="tdg-input pr-10"
+                             placeholder="Enter your password"
+                             data-i18n-placeholder="placeholderSigninPw"
+                             aria-describedby="signin-password-error" />
+                      <button type="button"
+                              class="tdg-pw-toggle"
+                              data-toggle-pw="signin-password"
+                              aria-label="Show password"
+                              aria-pressed="false">
+                        <i class="ph ph-eye text-[17px]" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <div id="signin-password-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Submit Button -->
+                  <div class="pt-1">
+                    <button type="submit" id="signin-submit" class="tdg-btn tdg-btn-primary tdg-btn-lg w-full">
+                      <i id="signin-spinner" class="ph ph-circle-notch tdg-spin hidden text-[16px]" aria-hidden="true"></i>
+                      <span id="signin-submit-label" data-i18n="btnSignIn">Sign In</span>
+                    </button>
+                  </div>
+                </form>
+
+                <!-- Security Assurance Micro-Row -->
+                <div class="mt-4 pt-4 flex items-center justify-between gap-2 text-[12px]"
+                     style="border-top: 1px solid var(--border-soft); color: var(--muted);">
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="ph ph-lock-simple text-[14px]" aria-hidden="true"></i>
+                    <span data-i18n="signinSecurityNote">Isolated workspace · 7-day auto-wipe</span>
+                  </span>
+                  <span class="font-mono-tabular text-[11px]" style="color: var(--meta);">HTTPS</span>
+                </div>
+
+                <!-- Switch to Register -->
+                <div class="mt-4 text-center text-[13px]" style="color: var(--fg-2);">
+                  <span data-i18n="noAccountYet">No account yet?</span>
+                  <button type="button"
+                          id="switch-to-register-btn"
+                          class="tdg-text-link ml-1"
+                          data-i18n="switchToRegister">
+                    Create a free account (2 free audits)
+                  </button>
+                </div>
+              </div>
+
+              <!-- ===== PANEL 2: FREE TRIAL REGISTER ===== -->
+              <div id="panel-register" role="tabpanel" aria-labelledby="tab-register" class="hidden">
+                <div class="mb-4">
+                  <h2 class="text-[20px] font-semibold tracking-[-0.015em] leading-[1.25] m-0 mb-1"
+                      style="color: var(--fg);"
+                      data-i18n="registerHeading">
+                    Create your free workspace
+                  </h2>
+                  <p class="text-[13px] m-0" style="color: var(--muted);" data-i18n="registerSub">
+                    No credit card or email verification delay—start auditing real documents in under 30 seconds.
+                  </p>
+                </div>
+
+                <!-- In-Form Compact Trust Commitment Summary -->
+                <div class="tdg-promise-strip mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px]" style="color: var(--fg-2);">
+                  <span class="inline-flex items-center gap-1 font-medium">
+                    <i class="ph ph-seal-check text-[14px]" style="color: var(--fg);" aria-hidden="true"></i>
+                    <span data-i18n="inFormAudit">2 Free Real Shipment Audits</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 font-medium">
+                    <i class="ph ph-shield-check text-[14px]" style="color: var(--fg);" aria-hidden="true"></i>
+                    <span data-i18n="inFormWipe">7-Day Auto-Wipe</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1 font-medium">
+                    <i class="ph ph-ruler text-[14px]" style="color: var(--fg);" aria-hidden="true"></i>
+                    <span data-i18n="inFormRules">30-Rule Pre-Check</span>
+                  </span>
+                </div>
+
+                <form id="register-form" novalidate autocomplete="on" class="space-y-3.5">
+                  <!-- Work Email -->
+                  <div>
+                    <label for="register-email" class="tdg-field-label mb-1" data-i18n="labelEmail">Work Email</label>
+                    <input id="register-email"
+                           name="email"
+                           type="email"
+                           inputmode="email"
+                           autocomplete="email"
+                           maxlength="254"
+                           class="tdg-input"
+                           placeholder="name@company.com"
+                           data-i18n-placeholder="placeholderEmail"
+                           aria-describedby="register-email-error" />
+                    <div id="register-email-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Set Password -->
+                  <div>
+                    <label for="register-password" class="tdg-field-label mb-1" data-i18n="labelRegisterPw">Password</label>
+                    <div class="relative">
+                      <input id="register-password"
+                             name="new-password"
+                             type="password"
+                             autocomplete="new-password"
+                             maxlength="72"
+                             class="tdg-input pr-10"
+                             placeholder="8+ chars with letters and numbers"
+                             data-i18n-placeholder="placeholderRegisterPw"
+                             aria-describedby="register-pw-rules register-password-error" />
+                      <button type="button"
+                              class="tdg-pw-toggle"
+                              data-toggle-pw="register-password"
+                              aria-label="Show password"
+                              aria-pressed="false">
+                        <i class="ph ph-eye text-[17px]" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <!-- Live Rule Criteria -->
+                    <div id="register-pw-rules" class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span id="rule-len" class="tdg-rule-hint" data-met="false">
+                        <i class="ph ph-circle text-[12px]" aria-hidden="true"></i>
+                        <span data-i18n="pwRuleLen">8–72 characters</span>
+                      </span>
+                      <span id="rule-mix" class="tdg-rule-hint" data-met="false">
+                        <i class="ph ph-circle text-[12px]" aria-hidden="true"></i>
+                        <span data-i18n="pwRuleMix">Letters &amp; numbers</span>
+                      </span>
+                    </div>
+                    <div id="register-password-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Confirm Password -->
+                  <div>
+                    <label for="register-confirm" class="tdg-field-label mb-1" data-i18n="labelConfirmPw">Confirm Password</label>
+                    <div class="relative">
+                      <input id="register-confirm"
+                             name="confirm-password"
+                             type="password"
+                             autocomplete="new-password"
+                             maxlength="72"
+                             class="tdg-input pr-10"
+                             placeholder="Re-enter your password"
+                             data-i18n-placeholder="placeholderConfirmPw"
+                             aria-describedby="register-confirm-error" />
+                      <button type="button"
+                              class="tdg-pw-toggle"
+                              data-toggle-pw="register-confirm"
+                              aria-label="Show password"
+                              aria-pressed="false">
+                        <i class="ph ph-eye text-[17px]" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <div id="register-confirm-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Company / Workspace Name (Optional) -->
+                  <div>
+                    <label for="register-workspace" class="tdg-field-label mb-1">
+                      <span data-i18n="labelWorkspace">Company / Workspace Name</span>
+                      <span class="font-normal ml-1" style="color: var(--muted);" data-i18n="labelOptional">(Optional)</span>
+                    </label>
+                    <input id="register-workspace"
+                           name="organization"
+                           type="text"
+                           autocomplete="organization"
+                           maxlength="80"
+                           class="tdg-input"
+                           placeholder="e.g. Apex Trading Ltd."
+                           data-i18n-placeholder="placeholderWorkspace"
+                           aria-describedby="register-workspace-error" />
+                    <div id="register-workspace-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Terms, Auto-Wipe Privacy & Human Review Disclaimer Checkbox -->
+                  <div class="pt-0.5">
+                    <div class="tdg-checkbox-wrap">
+                      <input id="register-terms"
+                             name="terms"
+                             type="checkbox"
+                             class="tdg-checkbox"
+                             aria-describedby="register-terms-error" />
+                      <div class="text-[12px] leading-[1.55]" style="color: var(--fg-2);" id="register-terms-label">
+                        <label for="register-terms" class="cursor-pointer" data-i18n="termsPrefix">I agree to the</label>
+                        <button type="button" class="tdg-text-link mx-0.5" data-open-legal="terms" data-i18n="termsLink">Terms of Service</button>
+                        <label for="register-terms" class="cursor-pointer" data-i18n="termsAnd">and</label>
+                        <button type="button" class="tdg-text-link mx-0.5" data-open-legal="privacy" data-i18n="privacyLink">Privacy Policy</button>
+                        <label for="register-terms" class="cursor-pointer" data-i18n="termsSuffix">(including 7-day automatic original file erasure) and acknowledge that audit results are deterministic assistance tools requiring human verification.</label>
+                      </div>
+                    </div>
+                    <div id="register-terms-error" class="tdg-inline-error hidden" role="alert">
+                      <i class="ph ph-warning-circle text-[14px] shrink-0 mt-0.5" aria-hidden="true"></i>
+                      <span></span>
+                    </div>
+                  </div>
+
+                  <!-- Primary Submit CTA -->
+                  <div class="pt-1 space-y-2">
+                    <button type="submit" id="register-submit" class="tdg-btn tdg-btn-primary tdg-btn-lg w-full">
+                      <i id="register-spinner" class="ph ph-circle-notch tdg-spin hidden text-[16px]" aria-hidden="true"></i>
+                      <span id="register-submit-label" data-i18n="btnRegisterDefault">Create Free Account (2 Free Audits)</span>
+                    </button>
+
+                    <!-- Direct Upload / Demo-Return Route Action -->
+                    <div id="direct-upload-row" class="text-center">
+                      <button type="button"
+                              id="register-direct-upload-btn"
+                              class="tdg-muted-link text-[12px] inline-flex items-center gap-1">
+                        <i class="ph ph-upload-simple text-[13px]" aria-hidden="true"></i>
+                        <span data-i18n="registerDirectUpload">Returning from sample demo? Register &amp; jump straight to upload</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                <!-- Switch to Sign In -->
+                <div class="mt-4 pt-4 text-center text-[13px]"
+                     style="border-top: 1px solid var(--border-soft); color: var(--fg-2);">
+                  <span data-i18n="haveAccount">Already have an account?</span>
+                  <button type="button"
+                          id="switch-to-signin-btn"
+                          class="tdg-text-link ml-1"
+                          data-i18n="switchToSignIn">
+                    Sign in
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== 3. Bottom Compliance Disclaimer Footer ===== -->
+  <footer class="tdg-footer">
+    <div class="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-[12px]"
+         style="color: var(--muted);">
+      <p class="m-0 leading-[1.5]" data-i18n="footerDisclaimer">
+        TradeDocGuard is a deterministic pre-shipment assistance tool and does not constitute bank UCP 600 legal sign-off.
+      </p>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 shrink-0">
+        <button type="button" class="tdg-muted-link" data-open-legal="terms" data-i18n="footerTerms">Terms of Service</button>
+        <button type="button" class="tdg-muted-link" data-open-legal="privacy" data-i18n="footerPrivacy">Privacy &amp; 7-Day Erasure</button>
+        <span class="font-mono-tabular" style="color: var(--meta);">© 2026 TradeDocGuard</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===== 4. Forgot Password Guidance Modal ===== -->
+  <div id="forgot-modal"
+       class="tdg-modal-backdrop"
+       data-open="false"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="forgot-modal-title"
+       aria-hidden="true">
+    <div class="tdg-modal-panel">
+      <div class="px-5 py-4 flex items-center justify-between gap-3"
+           style="border-bottom: 1px solid var(--border-soft);">
+        <div class="flex items-center gap-2.5">
+          <span class="tdg-icon-tile">
+            <i class="ph ph-key text-[15px]" aria-hidden="true"></i>
+          </span>
+          <h3 id="forgot-modal-title" class="text-[16px] font-semibold m-0" style="color: var(--fg);" data-i18n="forgotTitle">
+            Password Reset Assistance
+          </h3>
+        </div>
+        <button type="button"
+                class="tdg-icon-btn"
+                data-close-modal="forgot-modal"
+                data-i18n-aria="closeModalAria"
+                aria-label="Close dialog">
+          <i class="ph ph-x text-[17px]" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <p class="text-[13px] leading-[1.6] m-0" style="color: var(--fg-2);" data-i18n="forgotBody">
+          Self-service password reset is coming soon. Please send an email titled "Password Reset" from your registered work email to our support desk for identity verification and reset (within 1 business day):
+        </p>
+
+        <!-- Support Email Copy Box -->
+        <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+             style="background: var(--surface-warm); border: 1px solid var(--border); border-radius: var(--radius-md);">
+          <div class="min-w-0">
+            <div class="tdg-eyebrow mb-0.5" data-i18n="supportEmailLabel">SUPPORT DESK EMAIL</div>
+            <div class="font-mono-tabular text-[13px] font-medium truncate" style="color: var(--fg);">
+              support@tradedocguard.com
+            </div>
+          </div>
+          <button type="button" id="copy-support-email-btn" class="tdg-btn tdg-btn-secondary h-[32px] px-3 text-[12px] shrink-0">
+            <i id="copy-email-icon" class="ph ph-copy text-[14px]" aria-hidden="true"></i>
+            <span id="copy-email-label" data-i18n="copySupportEmail">Copy Support Email</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-2" style="border-top: 1px solid var(--border-soft);">
+          <a href="mailto:support@tradedocguard.com?subject=Password%20Reset%20-%20TradeDocGuard"
+             class="tdg-muted-link text-[12px] inline-flex items-center gap-1">
+            <i class="ph ph-envelope-simple text-[14px]" aria-hidden="true"></i>
+            <span data-i18n="openMailClient">Open Mail Client</span>
+          </a>
+          <button type="button" class="tdg-btn tdg-btn-primary h-[34px] px-4 text-[13px]" data-close-modal="forgot-modal" data-i18n="backToSignIn">
+            Back to Sign In
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 5. Legal & Privacy 7-Day Erasure Summary Modal ===== -->
+  <div id="legal-modal"
+       class="tdg-modal-backdrop"
+       data-open="false"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="legal-modal-title"
+       aria-hidden="true">
+    <div class="tdg-modal-panel tdg-modal-panel-wide">
+      <div class="px-5 py-4 flex items-center justify-between gap-3"
+           style="border-bottom: 1px solid var(--border-soft);">
+        <div class="flex items-center gap-2.5">
+          <span class="tdg-icon-tile">
+            <i class="ph ph-scales text-[15px]" aria-hidden="true"></i>
+          </span>
+          <h3 id="legal-modal-title" class="text-[16px] font-semibold m-0" style="color: var(--fg);" data-i18n="legalModalTitle">
+            Terms of Service &amp; Privacy Erasure Policy
+          </h3>
+        </div>
+        <button type="button"
+                class="tdg-icon-btn"
+                data-close-modal="legal-modal"
+                data-i18n-aria="closeModalAria"
+                aria-label="Close dialog">
+          <i class="ph ph-x text-[17px]" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto text-[13px] leading-[1.6]" style="color: var(--fg-2);">
+        <div class="p-3" style="background: var(--surface-warm); border: 1px solid var(--border-soft); border-radius: var(--radius-md);">
+          <div class="font-semibold mb-1" style="color: var(--fg);" data-i18n="legalSec1Title">
+            1. Default 7-Day Automatic Original Erasure &amp; 1-Click Shred
+          </div>
+          <p class="m-0" data-i18n="legalSec1Body">
+            Uploaded Commercial Invoices, Packing Lists, Draft B/Ls, and extracted commercial line items are automatically wiped 7 days after upload by default. Workspace admins may shorten retention to 24 hours (or extend to 30/60 days) in Workspace Settings, or trigger immediate one-click physical erasure from any audit report.
+          </p>
+        </div>
+
+        <div>
+          <div class="font-semibold mb-1" style="color: var(--fg);" data-i18n="legalSec2Title">
+            2. Redacted Hash Receipt &amp; Zero Model Training
+          </div>
+          <p class="m-0" data-i18n="legalSec2Body">
+            After original files are erased, TradeDocGuard retains only a redacted SHA-256 hash and rule-outcome audit receipt for 180 days for compliance traceability. Customer trade documents are strictly tenant-isolated and are never used to train external or public AI models.
+          </p>
+        </div>
+
+        <div>
+          <div class="font-semibold mb-1" style="color: var(--fg);" data-i18n="legalSec3Title">
+            3. Assistance Scope &amp; Liability Cap
+          </div>
+          <p class="m-0" data-i18n="legalSec3Body">
+            TradeDocGuard provides deterministic pre-shipment cross-checks as an operational aid and does not constitute legal advice, customs clearance approval, or bank UCP 600 examination sign-off. Final document release remains the responsibility of the operator. Total liability under these terms shall not exceed the subscription fees actually paid during the preceding 1-month period.
+          </p>
+        </div>
+
+        <div class="flex justify-end pt-2" style="border-top: 1px solid var(--border-soft);">
+          <button type="button" class="tdg-btn tdg-btn-primary h-[34px] px-4 text-[13px]" data-close-modal="legal-modal" data-i18n="legalCloseBtn">
+            Understood &amp; Return to Form
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 6. Lightweight Toast Notification ===== -->
+  <div id="tdg-toast" class="tdg-toast" data-visible="false" role="status" aria-live="polite">
+    <i class="ph ph-check-circle text-[16px]" aria-hidden="true"></i>
+    <span id="tdg-toast-text">Support email copied</span>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ===== Target Routes (Same-directory relative links) ===== */
+      var ROUTES = {
+        home: "阶段1_公开门面_落地页与免费试跑.html",
+        demoWorkbench: "阶段1_审单工作流_双栏审单与红框溯源台.html",
+        auditList: "阶段1_审单工作流_审单任务列表.html",
+        newAudit: "阶段1_审单工作流_新建审单与上传瞬检.html"
+      };
+
+      /* ===== Bilingual Dictionary (EN default + 简体中文) ===== */
+      var I18N = {
+        en: {
+          pageTitle: "Sign In & Free Trial — TradeDocGuard",
+          backHome: "Back to Home",
+          backHomeAria: "TradeDocGuard — Back to Home",
+          tryDemoFull: "Try Sample Trap Shipment First",
+          tryDemoShort: "Sample Audit",
+          tryDemoTitle: "Inspect a pre-loaded trap shipment without signing up",
+          mobilePromiseEyebrow: "FREE TRIAL & DATA PRIVACY",
+          stripAudit: "2 Free Real Shipment Audits",
+          stripWipe: "7-Day Auto-Wipe by Default",
+          stripRules: "Deterministic 30-Rule Pre-Check",
+          heroEyebrow: "PRE-SHIPMENT DOCUMENT GATE · CI · PL · DRAFT B/L",
+          heroTitle: "Deterministic 30-rule pre-checks before your cargo misses cutoff.",
+          heroDesc: "Cross-verify Commercial Invoice, Packing List, and Draft B/L with coordinate-locked red-box evidence—built for freight operators and export teams who cannot afford $300 amendment fees.",
+          pillar1Title: "2 Free Real Shipment Audits on Sign-Up",
+          pillar1Tag: "≤4 DOCS · 30 PAGES",
+          pillar1Desc: "Every new workspace receives 2 real shipment credits immediately—up to 4 documents and 30 pages per audit. Same-audit inline corrections and re-runs are free, and upload pre-check rejections never consume quota.",
+          pillar2Title: "7-Day Automatic Original Erasure by Default",
+          pillar2Tag: "AUTO-WIPE 7D · 1-CLICK SHRED",
+          pillar2Desc: "Original PDFs, spreadsheets, and parsed commercial prices are physically wiped after 7 days (adjustable to 24h in settings) or shredded instantly in one click. Strict workspace isolation—never used for model training.",
+          pillar3Title: "Deterministic 30-Rule Pre-Check & Fair-Use Guard",
+          pillar3Tag: "R01–R30 · DEVICE + IP GUARD",
+          pillar3Desc: "Rule-based verification across invoice totals, carton counts, gross/net weights, HS codes, and consignee spelling with page coordinates. Free trial quota is protected by device and IP rate limits.",
+          specimenLabel: "SAMPLE TRAP SHIPMENT · REF TDG-DEMO-04",
+          specimenCta: "Try Sample First",
+          specimenTitle: "Consignee Legal Suffix Mismatch (CI p.1 vs. Draft B/L p.1)",
+          tabSignIn: "Sign In",
+          tabRegister: "Free Trial Register",
+          tabRegisterPill: "2 FREE",
+          signinHeading: "Sign in to your workspace",
+          signinSub: "Continue auditing commercial invoices, packing lists, and draft bills of lading.",
+          registerHeading: "Create your free workspace",
+          registerSub: "No credit card or email verification delay—start auditing real documents in under 30 seconds.",
+          inFormAudit: "2 Free Real Shipment Audits",
+          inFormWipe: "7-Day Auto-Wipe",
+          inFormRules: "30-Rule Pre-Check",
+          labelEmail: "Work Email",
+          placeholderEmail: "name@company.com",
+          labelPassword: "Password",
+          placeholderSigninPw: "Enter your password",
+          forgotPassword: "Forgot password?",
+          btnSignIn: "Sign In",
+          btnSigningIn: "Signing in...",
+          signinSecurityNote: "Isolated workspace · 7-day auto-wipe",
+          noAccountYet: "No account yet?",
+          switchToRegister: "Create a free account (2 free audits)",
+          labelRegisterPw: "Password",
+          placeholderRegisterPw: "8+ chars with letters and numbers",
+          pwRuleLen: "8–72 characters",
+          pwRuleMix: "Letters & numbers",
+          labelConfirmPw: "Confirm Password",
+          placeholderConfirmPw: "Re-enter your password",
+          labelWorkspace: "Company / Workspace Name",
+          labelOptional: "(Optional)",
+          placeholderWorkspace: "e.g. Apex Trading Ltd.",
+          termsPrefix: "I agree to the",
+          termsLink: "Terms of Service",
+          termsAnd: "and",
+          privacyLink: "Privacy Policy",
+          termsSuffix: "(including 7-day automatic original file erasure) and acknowledge that audit results are deterministic assistance tools requiring human verification.",
+          btnRegisterDefault: "Create Free Account (2 Free Audits)",
+          btnRegisterDemo: "Create Free Account & Upload Docs",
+          btnCreating: "Creating workspace...",
+          registerDirectUpload: "Returning from sample demo? Register & jump straight to upload",
+          haveAccount: "Already have an account?",
+          switchToSignIn: "Sign in",
+          footerDisclaimer: "TradeDocGuard is a deterministic pre-shipment assistance tool and does not constitute bank UCP 600 legal sign-off.",
+          footerTerms: "Terms of Service",
+          footerPrivacy: "Privacy & 7-Day Erasure",
+          forgotTitle: "Password Reset Assistance",
+          forgotBody: "Self-service password reset is coming soon. Please send an email titled \"Password Reset\" from your registered work email to our support desk for identity verification and reset (within 1 business day):",
+          supportEmailLabel: "SUPPORT DESK EMAIL",
+          copySupportEmail: "Copy Support Email",
+          copiedLabel: "Copied",
+          openMailClient: "Open Mail Client",
+          backToSignIn: "Back to Sign In",
+          legalModalTitle: "Terms of Service & Privacy Erasure Policy",
+          legalSec1Title: "1. Default 7-Day Automatic Original Erasure & 1-Click Shred",
+          legalSec1Body: "Uploaded Commercial Invoices, Packing Lists, Draft B/Ls, and extracted commercial line items are automatically wiped 7 days after upload by default. Workspace admins may shorten retention to 24 hours (or extend to 30/60 days) in Workspace Settings, or trigger immediate one-click physical erasure from any audit report.",
+          legalSec2Title: "2. Redacted Hash Receipt & Zero Model Training",
+          legalSec2Body: "After original files are erased, TradeDocGuard retains only a redacted SHA-256 hash and rule-outcome audit receipt for 180 days for compliance traceability. Customer trade documents are strictly tenant-isolated and are never used to train external or public AI models.",
+          legalSec3Title: "3. Assistance Scope & Liability Cap",
+          legalSec3Body: "TradeDocGuard provides deterministic pre-shipment cross-checks as an operational aid and does not constitute legal advice, customs clearance approval, or bank UCP 600 examination sign-off. Final document release remains the responsibility of the operator. Total liability under these terms shall not exceed the subscription fees actually paid during the preceding 1-month period.",
+          legalCloseBtn: "Understood & Return to Form",
+          toastCopied: "Support email copied to clipboard",
+          showPasswordAria: "Show password",
+          hidePasswordAria: "Hide password",
+          closeModalAria: "Close dialog",
+          ctxDemo: "Ready to check your real shipment? Create a free account for 2 real audits and jump straight to upload.",
+          ctxExpired: "Your session has expired. Please sign in again to continue.",
+          ctxLoggedOut: "You have signed out safely.",
+          signInInstead: "Sign In Instead",
+          errEmailRequired: "Please enter your work email.",
+          errEmailInvalid: "Please enter a valid email address.",
+          errPwRequired: "Please enter your password.",
+          errPwWeak: "Password must be 8–72 characters with both letters and numbers.",
+          errConfirmRequired: "Please confirm your password.",
+          errConfirmMismatch: "Passwords do not match.",
+          errWorkspaceLong: "Workspace name must be 80 characters or fewer.",
+          errTermsRequired: "Please agree to the Terms of Service and Privacy Policy."
+        },
+        zh: {
+          pageTitle: "登录与免费注册 — TradeDocGuard",
+          backHome: "返回首页",
+          backHomeAria: "TradeDocGuard — 返回首页",
+          tryDemoFull: "先试跑演示票",
+          tryDemoShort: "试跑演示票",
+          tryDemoTitle: "免登录体验内置脱敏陷阱演示票与原文红框溯源",
+          mobilePromiseEyebrow: "免费体验与隐私擦除承诺",
+          stripAudit: "注册即赠 2 票真实单证体验",
+          stripWipe: "默认 7 天原件自动擦除",
+          stripRules: "30 项确定性跨单预检",
+          heroEyebrow: "出运前单证核验门禁 · 商业发票 · 装箱单 · 提单草稿",
+          heroTitle: "装船截单前，用 30 项确定性规则锁死每一处单证不符点。",
+          heroDesc: "自动交叉核验商业发票（CI）、装箱单（PL）与提单草稿（Draft B/L），原文坐标红框一一溯源，替外贸与货代团队挡下 $300 改单费与 $2,000 滞港风险。",
+          pillar1Title: "注册即赠 2 票真实单证体验额度",
+          pillar1Tag: "≤4 份文档 · 30 页/票",
+          pillar1Desc: "新开通工作区即刻获得 2 票真实单证核验额度（单票支持最多 4 份文档、合计 ≤ 30 页）。同票行内纠偏重跑不重复扣额，上传瞬检拦截损坏或加密文件不扣额。",
+          pillar2Title: "默认 7 天原件自动物理擦除承诺",
+          pillar2Tag: "默认 7 天擦除 · 一键立即碎纸",
+          pillar2Desc: "单证原件与解析商业明文默认 7 天后自动物理清除（登录后可调至 24 小时），并支持在审单台随时一键立即擦除，仅留存脱敏哈希存证；工作区严格隔离，绝不用于公开模型训练。",
+          pillar3Title: "30 项确定性预检规则与公平防刷机制",
+          pillar3Tag: "R01–R30 · 同设备与 IP 防刷",
+          pillar3Desc: "覆盖发票金额算术、箱数、毛净重、HS 编码与收发货人抬头字符级精确比对，定位直达原文页码。免费 2 票体验额度受同设备与同 IP 防刷策略保护。",
+          specimenLabel: "内置脱敏陷阱演示票 · REF TDG-DEMO-04",
+          specimenCta: "先试跑演示票",
+          specimenTitle: "收货人公司后缀不一致（商业发票 P1 vs 提单草稿 P1）",
+          tabSignIn: "登录",
+          tabRegister: "免费注册",
+          tabRegisterPill: "赠 2 票",
+          signinHeading: "登录工作区",
+          signinSub: "继续核验您的商业发票、装箱单与提单草稿，随时查看审单记录。",
+          registerHeading: "免费开通专属审单工作区",
+          registerSub: "无需绑卡、不卡邮件激活，30 秒开通并立即领取 2 票真实单证体验额度。",
+          inFormAudit: "赠 2 票真实单证体验",
+          inFormWipe: "默认 7 天原件擦除",
+          inFormRules: "30 项确定性预检",
+          labelEmail: "工作邮箱",
+          placeholderEmail: "请输入工作邮箱（如 name@company.com）",
+          labelPassword: "密码",
+          placeholderSigninPw: "请输入密码",
+          forgotPassword: "忘记密码？",
+          btnSignIn: "登录",
+          btnSigningIn: "登录中...",
+          signinSecurityNote: "工作区数据隔离 · 默认 7 天原件擦除",
+          noAccountYet: "还没有账号？",
+          switchToRegister: "免费注册领取 2 票体验",
+          labelRegisterPw: "设置密码",
+          placeholderRegisterPw: "8–72 位，须同时包含字母和数字",
+          pwRuleLen: "8–72 位长度",
+          pwRuleMix: "同时包含字母和数字",
+          labelConfirmPw: "确认密码",
+          placeholderConfirmPw: "请再次输入密码",
+          labelWorkspace: "公司 / 工作区名称",
+          labelOptional: "（选填）",
+          placeholderWorkspace: "选填，不填将按邮箱自动命名工作区",
+          termsPrefix: "我已阅读并同意",
+          termsLink: "《服务条款》",
+          termsAnd: "与",
+          privacyLink: "《隐私与原件擦除政策》",
+          termsSuffix: "（含默认 7 天原件自动擦除机制），并知悉审单结果为确定性辅助工具，须经人工最终复核。",
+          btnRegisterDefault: "免费注册并领取 2 票体验",
+          btnRegisterDemo: "免费注册并上传真实单证",
+          btnCreating: "正在创建工作区...",
+          registerDirectUpload: "刚跑完演示票？免费注册并直达上传真实单证",
+          haveAccount: "已有账号？",
+          switchToSignIn: "立即登录",
+          footerDisclaimer: "TradeDocGuard 为出运前确定性辅助预检工具，不构成银行 UCP 600 法律终审或零不符点承诺。",
+          footerTerms: "服务条款",
+          footerPrivacy: "隐私与擦除政策",
+          forgotTitle: "忘记密码引导",
+          forgotBody: "自助发信重置功能即将上线。为保护外贸单证账户安全，请使用您的注册工作邮箱发送主题为「重置密码 / Password Reset」的邮件至官方支持邮箱，我们将在 1 个工作日内为您核验重置：",
+          supportEmailLabel: "官方支持邮箱",
+          copySupportEmail: "复制支持邮箱",
+          copiedLabel: "已复制",
+          openMailClient: "打开本地邮件客户端",
+          backToSignIn: "返回登录",
+          legalModalTitle: "服务条款与隐私擦除政策摘要",
+          legalSec1Title: "1. 默认 7 天原件自动物理擦除与一键立即擦除",
+          legalSec1Body: "您上传的商业发票、装箱单、提单草稿及解析出的商业单价明文，默认在上传后 7 天自动物理清除。工作区管理员可在设置页按需调整保留周期（24 小时 / 7 天 / 30 天 / 60 天），也可在审单台随时一键立即擦除本票原件。",
+          legalSec2Title: "2. 180 天脱敏哈希存证与零模型训练承诺",
+          legalSec2Body: "原件物理清除后，系统仅保留 180 天脱敏 SHA-256 哈希值与规则校验回执用于合规审计溯源。所有客户单证均按工作区严格隔离，绝不用于任何公开或第三方模型训练。",
+          legalSec3Title: "3. 辅助核验边界与责任上限",
+          legalSec3Body: "TradeDocGuard 提供出运前确定性交叉预检辅助能力，不构成法律意见、海关合规放行或银行 UCP 600 终审承诺，最终单证放行仍须经人工复核。本服务项下累计责任上限不超过近 1 个月实付订阅费用。",
+          legalCloseBtn: "已知悉，返回表单",
+          toastCopied: "已复制支持邮箱至剪贴板",
+          showPasswordAria: "显示密码",
+          hidePasswordAria: "隐藏密码",
+          closeModalAria: "关闭弹窗",
+          ctxDemo: "准备审自己的真实单证？免费注册立赠 2 票真实体验，完成后自动直达上传页。",
+          ctxExpired: "登录状态已过期，请重新登录以继续操作。",
+          ctxLoggedOut: "您已安全退出登录。",
+          signInInstead: "去登录",
+          errEmailRequired: "请输入工作邮箱。",
+          errEmailInvalid: "邮箱格式不正确，请检查后重填。",
+          errPwRequired: "请输入密码。",
+          errPwWeak: "密码需 8–72 位，且同时包含英文字母和数字。",
+          errConfirmRequired: "请再次输入密码以确认。",
+          errConfirmMismatch: "两次输入的密码不一致。",
+          errWorkspaceLong: "公司/工作区名称不能超过 80 个字符。",
+          errTermsRequired: "请先勾选同意服务条款与隐私擦除政策。"
+        }
+      };
+
+      /* ===== State ===== */
+      var params = new URLSearchParams(window.location.search);
+      var state = {
+        lang: "en",
+        activeTab: "signin",
+        fromDemo: params.get("from") === "demo",
+        reason: params.get("reason") || "",
+        redirect: params.get("redirect") || "",
+        submitting: false,
+        fieldErrors: {}
+      };
+
+      /* Safe relative redirect sanitizer (prevents open redirect per S-05) */
+      function resolveSafeTarget(forceNewAudit) {
+        if (forceNewAudit || state.fromDemo) {
+          return ROUTES.newAudit;
+        }
+        var raw = (state.redirect || "").trim();
+        if (raw && !/^(?:https?:|\/\/|javascript:|data:)/i.test(raw)) {
+          if (raw === "/audits/new" || raw.indexOf("新建审单") !== -1) return ROUTES.newAudit;
+          if (raw === "/audits" || raw.indexOf("审单任务列表") !== -1) return ROUTES.auditList;
+          if (raw.endsWith(".html") && raw.indexOf("登录与注册") === -1) return raw;
+        }
+        return ROUTES.auditList;
+      }
+
+      /* ===== DOM References ===== */
+      var tabSignIn = document.getElementById("tab-signin");
+      var tabRegister = document.getElementById("tab-register");
+      var panelSignIn = document.getElementById("panel-signin");
+      var panelRegister = document.getElementById("panel-register");
+
+      var contextBanner = document.getElementById("context-banner");
+      var contextBannerIcon = document.getElementById("context-banner-icon");
+      var contextBannerText = document.getElementById("context-banner-text");
+
+      var globalAlert = document.getElementById("global-alert");
+      var globalAlertText = document.getElementById("global-alert-text");
+      var globalAlertAction = document.getElementById("global-alert-action");
+
+      var signinForm = document.getElementById("signin-form");
+      var signinEmail = document.getElementById("signin-email");
+      var signinPassword = document.getElementById("signin-password");
+      var signinSubmit = document.getElementById("signin-submit");
+      var signinSpinner = document.getElementById("signin-spinner");
+      var signinSubmitLabel = document.getElementById("signin-submit-label");
+
+      var registerForm = document.getElementById("register-form");
+      var registerEmail = document.getElementById("register-email");
+      var registerPassword = document.getElementById("register-password");
+      var registerConfirm = document.getElementById("register-confirm");
+      var registerWorkspace = document.getElementById("register-workspace");
+      var registerTerms = document.getElementById("register-terms");
+      var registerSubmit = document.getElementById("register-submit");
+      var registerSpinner = document.getElementById("register-spinner");
+      var registerSubmitLabel = document.getElementById("register-submit-label");
+      var registerDirectUploadBtn = document.getElementById("register-direct-upload-btn");
+      var directUploadRow = document.getElementById("direct-upload-row");
+
+      var ruleLen = document.getElementById("rule-len");
+      var ruleMix = document.getElementById("rule-mix");
+
+      var langBtnEn = document.getElementById("lang-btn-en");
+      var langBtnZh = document.getElementById("lang-btn-zh");
+
+      var forgotModal = document.getElementById("forgot-modal");
+      var legalModal = document.getElementById("legal-modal");
+      var copyBtn = document.getElementById("copy-support-email-btn");
+      var copyIcon = document.getElementById("copy-email-icon");
+      var copyLabel = document.getElementById("copy-email-label");
+      var toastEl = document.getElementById("tdg-toast");
+      var toastText = document.getElementById("tdg-toast-text");
+
+      /* ===== i18n Rendering ===== */
+      function t(key) {
+        return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+      }
+
+      function applyLanguage(lang) {
+        state.lang = lang === "zh" ? "zh" : "en";
+        document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+        document.title = t("pageTitle");
+
+        langBtnEn.setAttribute("aria-pressed", state.lang === "en" ? "true" : "false");
+        langBtnZh.setAttribute("aria-pressed", state.lang === "zh" ? "true" : "false");
+
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          var key = el.getAttribute("data-i18n");
+          if (key) el.textContent = t(key);
+        });
+
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
+          var key = el.getAttribute("data-i18n-placeholder");
+          if (key) el.setAttribute("placeholder", t(key));
+        });
+
+        document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
+          var key = el.getAttribute("data-i18n-aria");
+          if (key) el.setAttribute("aria-label", t(key));
+        });
+
+        document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
+          var key = el.getAttribute("data-i18n-title");
+          if (key) el.setAttribute("title", t(key));
+        });
+
+        /* Refresh password toggle aria-labels */
+        document.querySelectorAll("[data-toggle-pw]").forEach(function (btn) {
+          var visible = btn.getAttribute("aria-pressed") === "true";
+          btn.setAttribute("aria-label", visible ? t("hidePasswordAria") : t("showPasswordAria"));
+        });
+
+        /* Refresh dynamic register button text & context banner */
+        updateContextBanner();
+        updateRegisterButtonCopy();
+
+        /* Refresh any currently displayed field errors in target language */
+        Object.keys(state.fieldErrors).forEach(function (fieldId) {
+          var errKey = state.fieldErrors[fieldId];
+          if (errKey) {
+            renderFieldError(fieldId, errKey);
+          }
+        });
+
+        try {
+          localStorage.setItem("tdg_lang", state.lang);
+        } catch (e) {}
+      }
+
+      function updateContextBanner() {
+        contextBanner.className = "mb-4 tdg-banner";
+        if (state.fromDemo) {
+          contextBanner.classList.add("tdg-banner-demo");
+          contextBannerIcon.className = "ph ph-arrow-bend-up-right text-[17px] shrink-0 mt-0.5";
+          contextBannerText.textContent = t("ctxDemo");
+        } else if (state.reason === "expired") {
+          contextBanner.classList.add("tdg-banner-warn");
+          contextBannerIcon.className = "ph ph-clock-countdown text-[17px] shrink-0 mt-0.5";
+          contextBannerText.textContent = t("ctxExpired");
+        } else if (state.reason === "logged_out") {
+          contextBanner.classList.add("tdg-banner-success");
+          contextBannerIcon.className = "ph ph-check-circle text-[17px] shrink-0 mt-0.5";
+          contextBannerText.textContent = t("ctxLoggedOut");
+        } else {
+          contextBanner.classList.add("hidden");
+        }
+      }
+
+      function updateRegisterButtonCopy() {
+        if (state.submitting) {
+          registerSubmitLabel.textContent = t("btnCreating");
+        } else {
+          registerSubmitLabel.textContent = state.fromDemo ? t("btnRegisterDemo") : t("btnRegisterDefault");
+        }
+        if (state.fromDemo) {
+          directUploadRow.classList.add("hidden");
+        } else {
+          directUploadRow.classList.remove("hidden");
+        }
+      }
+
+      /* ===== Tab Switching (Preserves Email, Clears Passwords & Errors) ===== */
+      function resetPasswordVisibility() {
+        document.querySelectorAll("[data-toggle-pw]").forEach(function (btn) {
+          var targetId = btn.getAttribute("data-toggle-pw");
+          var input = document.getElementById(targetId);
+          var icon = btn.querySelector("i");
+          if (input) input.type = "password";
+          btn.setAttribute("aria-pressed", "false");
+          btn.setAttribute("aria-label", t("showPasswordAria"));
+          if (icon) icon.className = "ph ph-eye text-[17px]";
+        });
+      }
+
+      function clearAllErrors() {
+        state.fieldErrors = {};
+        globalAlert.classList.add("hidden");
+        globalAlertAction.classList.add("hidden");
+        document.querySelectorAll(".tdg-inline-error").forEach(function (el) {
+          el.classList.add("hidden");
+          var span = el.querySelector("span");
+          if (span) span.textContent = "";
+        });
+        document.querySelectorAll("[aria-invalid='true']").forEach(function (el) {
+          el.removeAttribute("aria-invalid");
+        });
+      }
+
+      function switchTab(nextTab, shouldFocus) {
+        if (state.submitting) return;
+        var currentEmail = state.activeTab === "signin" ? signinEmail.value : registerEmail.value;
+        state.activeTab = nextTab === "register" ? "register" : "signin";
+
+        var isSignIn = state.activeTab === "signin";
+        tabSignIn.setAttribute("aria-selected", isSignIn ? "true" : "false");
+        tabRegister.setAttribute("aria-selected", isSignIn ? "false" : "true");
+
+        panelSignIn.classList.toggle("hidden", !isSignIn);
+        panelRegister.classList.toggle("hidden", isSignIn);
+
+        /* Preserve email, clear passwords & errors, reset visibility */
+        if (isSignIn) {
+          signinEmail.value = currentEmail;
+          registerPassword.value = "";
+          registerConfirm.value = "";
+        } else {
+          registerEmail.value = currentEmail;
+          signinPassword.value = "";
+        }
+        updatePasswordRulesUI("");
+        resetPasswordVisibility();
+        clearAllErrors();
+
+        if (shouldFocus && window.innerWidth >= 1024) {
+          var targetEmail = isSignIn ? signinEmail : registerEmail;
+          setTimeout(function () { targetEmail.focus(); }, 20);
+        }
+      }
+
+      /* ===== Validation Helpers (Per §8.2 Rules) ===== */
+      var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+      function renderFieldError(fieldId, errKey) {
+        var input = document.getElementById(fieldId);
+        var errBox = document.getElementById(fieldId + "-error");
+        if (!input || !errBox) return;
+
+        if (errKey) {
+          state.fieldErrors[fieldId] = errKey;
+          input.setAttribute("aria-invalid", "true");
+          errBox.classList.remove("hidden");
+          errBox.querySelector("span").textContent = t(errKey);
+        } else {
+          delete state.fieldErrors[fieldId];
+          input.removeAttribute("aria-invalid");
+          errBox.classList.add("hidden");
+          errBox.querySelector("span").textContent = "";
+        }
+      }
+
+      function validateEmailField(input) {
+        var normalized = input.value.trim().toLowerCase();
+        input.value = normalized;
+        if (!normalized) {
+          renderFieldError(input.id, "errEmailRequired");
+          return false;
+        }
+        if (normalized.length > 254 || !EMAIL_RE.test(normalized)) {
+          renderFieldError(input.id, "errEmailInvalid");
+          return false;
+        }
+        renderFieldError(input.id, null);
+        return true;
+      }
+
+      function validateSigninPassword() {
+        var val = signinPassword.value;
+        if (!val || val.trim().length === 0) {
+          renderFieldError("signin-password", "errPwRequired");
+          return false;
+        }
+        renderFieldError("signin-password", null);
+        return true;
+      }
+
+      function checkPasswordStrength(val) {
+        var lenOk = val.length >= 8 && val.length <= 72;
+        var mixOk = /[A-Za-z]/.test(val) && /[0-9]/.test(val);
+        return { lenOk: lenOk, mixOk: mixOk };
+      }
+
+      function updatePasswordRulesUI(val) {
+        var res = checkPasswordStrength(val);
+        ruleLen.setAttribute("data-met", res.lenOk ? "true" : "false");
+        ruleLen.querySelector("i").className = res.lenOk
+          ? "ph ph-check-circle text-[12px]"
+          : "ph ph-circle text-[12px]";
+        ruleMix.setAttribute("data-met", res.mixOk ? "true" : "false");
+        ruleMix.querySelector("i").className = res.mixOk
+          ? "ph ph-check-circle text-[12px]"
+          : "ph ph-circle text-[12px]";
+      }
+
+      function validateRegisterPassword() {
+        var val = registerPassword.value;
+        if (!val || val.trim().length === 0) {
+          renderFieldError("register-password", "errPwRequired");
+          return false;
+        }
+        var res = checkPasswordStrength(val);
+        if (!res.lenOk || !res.mixOk) {
+          renderFieldError("register-password", "errPwWeak");
+          return false;
+        }
+        renderFieldError("register-password", null);
+        return true;
+      }
+
+      function validateRegisterConfirm() {
+        var val = registerConfirm.value;
+        if (!val) {
+          renderFieldError("register-confirm", "errConfirmRequired");
+          return false;
+        }
+        if (val !== registerPassword.value) {
+          renderFieldError("register-confirm", "errConfirmMismatch");
+          return false;
+        }
+        renderFieldError("register-confirm", null);
+        return true;
+      }
+
+      function validateRegisterWorkspace() {
+        var val = registerWorkspace.value.trim();
+        if (val.length > 80) {
+          renderFieldError("register-workspace", "errWorkspaceLong");
+          return false;
+        }
+        renderFieldError("register-workspace", null);
+        return true;
+      }
+
+      function validateRegisterTerms() {
+        if (!registerTerms.checked) {
+          renderFieldError("register-terms", "errTermsRequired");
+          return false;
+        }
+        renderFieldError("register-terms", null);
+        return true;
+      }
+
+      /* ===== Blur & Input Live Listeners ===== */
+      signinEmail.addEventListener("blur", function () { validateEmailField(signinEmail); });
+      signinEmail.addEventListener("input", function () {
+        if (state.fieldErrors["signin-email"]) validateEmailField(signinEmail);
+      });
+
+      signinPassword.addEventListener("blur", validateSigninPassword);
+      signinPassword.addEventListener("input", function () {
+        if (state.fieldErrors["signin-password"]) validateSigninPassword();
+      });
+
+      registerEmail.addEventListener("blur", function () { validateEmailField(registerEmail); });
+      registerEmail.addEventListener("input", function () {
+        if (state.fieldErrors["register-email"]) validateEmailField(registerEmail);
+      });
+
+      registerPassword.addEventListener("input", function () {
+        updatePasswordRulesUI(registerPassword.value);
+        if (state.fieldErrors["register-password"]) validateRegisterPassword();
+        if (registerConfirm.value && state.fieldErrors["register-confirm"]) validateRegisterConfirm();
+      });
+      registerPassword.addEventListener("blur", validateRegisterPassword);
+
+      registerConfirm.addEventListener("blur", validateRegisterConfirm);
+      registerConfirm.addEventListener("input", function () {
+        if (state.fieldErrors["register-confirm"]) validateRegisterConfirm();
+      });
+
+      registerWorkspace.addEventListener("blur", validateRegisterWorkspace);
+      registerTerms.addEventListener("change", function () {
+        if (registerTerms.checked) renderFieldError("register-terms", null);
+      });
+
+      /* ===== Form Submissions ===== */
+      signinForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (state.submitting) return;
+        globalAlert.classList.add("hidden");
+
+        var okEmail = validateEmailField(signinEmail);
+        var okPw = validateSigninPassword();
+
+        if (!okEmail) { signinEmail.focus(); return; }
+        if (!okPw) { signinPassword.focus(); return; }
+
+        state.submitting = true;
+        signinSubmit.disabled = true;
+        signinSpinner.classList.remove("hidden");
+        signinSubmitLabel.textContent = t("btnSigningIn");
+
+        var dest = resolveSafeTarget(false);
+        setTimeout(function () {
+          window.location.href = dest;
+        }, 320);
+      });
+
+      function handleRegisterSubmit(forceNewAudit) {
+        if (state.submitting) return;
+        globalAlert.classList.add("hidden");
+
+        var okEmail = validateEmailField(registerEmail);
+        var okPw = validateRegisterPassword();
+        var okConfirm = validateRegisterConfirm();
+        var okWs = validateRegisterWorkspace();
+        var okTerms = validateRegisterTerms();
+
+        if (!okEmail) { registerEmail.focus(); return; }
+        if (!okPw) { registerPassword.focus(); return; }
+        if (!okConfirm) { registerConfirm.focus(); return; }
+        if (!okWs) { registerWorkspace.focus(); return; }
+        if (!okTerms) { registerTerms.focus(); return; }
+
+        state.submitting = true;
+        registerSubmit.disabled = true;
+        registerDirectUploadBtn.disabled = true;
+        registerSpinner.classList.remove("hidden");
+        registerSubmitLabel.textContent = t("btnCreating");
+
+        var dest = resolveSafeTarget(forceNewAudit);
+        setTimeout(function () {
+          window.location.href = dest;
+        }, 380);
+      }
+
+      registerForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        handleRegisterSubmit(false);
+      });
+
+      registerDirectUploadBtn.addEventListener("click", function () {
+        handleRegisterSubmit(true);
+      });
+
+      /* ===== Password Visibility Toggles ===== */
+      document.querySelectorAll("[data-toggle-pw]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var targetId = btn.getAttribute("data-toggle-pw");
+          var input = document.getElementById(targetId);
+          var icon = btn.querySelector("i");
+          if (!input) return;
+
+          var isHidden = input.type === "password";
+          input.type = isHidden ? "text" : "password";
+          btn.setAttribute("aria-pressed", isHidden ? "true" : "false");
+          btn.setAttribute("aria-label", isHidden ? t("hidePasswordAria") : t("showPasswordAria"));
+          if (icon) {
+            icon.className = isHidden ? "ph ph-eye-slash text-[17px]" : "ph ph-eye text-[17px]";
+          }
+          input.focus();
+        });
+      });
+
+      /* ===== Tab & Language Controls ===== */
+      tabSignIn.addEventListener("click", function () { switchTab("signin", true); });
+      tabRegister.addEventListener("click", function () { switchTab("register", true); });
+      document.getElementById("switch-to-register-btn").addEventListener("click", function () { switchTab("register", true); });
+      document.getElementById("switch-to-signin-btn").addEventListener("click", function () { switchTab("signin", true); });
+      globalAlertAction.addEventListener("click", function () { switchTab("signin", true); });
+
+      langBtnEn.addEventListener("click", function () { applyLanguage("en"); });
+      langBtnZh.addEventListener("click", function () { applyLanguage("zh"); });
+
+      /* ===== Modals (Forgot Password & Legal Summary) ===== */
+      var lastFocusedBeforeModal = null;
+
+      function openModal(modalEl) {
+        lastFocusedBeforeModal = document.activeElement;
+        modalEl.setAttribute("data-open", "true");
+        modalEl.setAttribute("aria-hidden", "false");
+        var closeTarget = modalEl.querySelector("[data-close-modal]");
+        if (closeTarget) closeTarget.focus();
+      }
+
+      function closeModal(modalEl) {
+        modalEl.setAttribute("data-open", "false");
+        modalEl.setAttribute("aria-hidden", "true");
+        if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+          lastFocusedBeforeModal.focus();
+        }
+      }
+
+      document.getElementById("open-forgot-btn").addEventListener("click", function () {
+        openModal(forgotModal);
+      });
+
+      document.querySelectorAll("[data-open-legal]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openModal(legalModal);
+        });
+      });
+
+      document.querySelectorAll("[data-close-modal]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-close-modal");
+          var modalEl = document.getElementById(id);
+          if (modalEl) closeModal(modalEl);
+        });
+      });
+
+      [forgotModal, legalModal].forEach(function (modalEl) {
+        modalEl.addEventListener("click", function (e) {
+          if (e.target === modalEl) closeModal(modalEl);
+        });
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          if (forgotModal.getAttribute("data-open") === "true") closeModal(forgotModal);
+          if (legalModal.getAttribute("data-open") === "true") closeModal(legalModal);
+        }
+      });
+
+      /* ===== Copy Support Email + Toast ===== */
+      var toastTimer = null;
+      function showToast(msg) {
+        toastText.textContent = msg;
+        toastEl.setAttribute("data-visible", "true");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.setAttribute("data-visible", "false");
+        }, 2200);
+      }
+
+      copyBtn.addEventListener("click", function () {
+        var email = "support@tradedocguard.com";
+        function markCopied() {
+          copyIcon.className = "ph ph-check text-[14px]";
+          copyLabel.textContent = t("copiedLabel");
+          showToast(t("toastCopied"));
+          setTimeout(function () {
+            copyIcon.className = "ph ph-copy text-[14px]";
+            copyLabel.textContent = t("copySupportEmail");
+          }, 1800);
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(email).then(markCopied).catch(function () {
+            fallbackCopy(email, markCopied);
+          });
+        } else {
+          fallbackCopy(email, markCopied);
+        }
+      });
+
+      function fallbackCopy(text, onSuccess) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (err) {}
+        document.body.removeChild(ta);
+        onSuccess();
+      }
+
+      /* ===== Initialization ===== */
+      var initialLang = "en";
+      try {
+        var savedLang = localStorage.getItem("tdg_lang");
+        if (savedLang === "zh" || savedLang === "en") initialLang = savedLang;
+      } catch (e) {}
+      var urlLang = params.get("lang");
+      if (urlLang === "zh" || urlLang === "en") {
+        initialLang = urlLang;
+      }
+      applyLanguage(initialLang);
+
+      var initialTab = (params.get("tab") === "register" || state.fromDemo) ? "register" : "signin";
+      switchTab(initialTab, false);
+
+      /* Desktop-only email autofocus (per §6.1: avoid mobile keyboard covering trust strip) */
+      if (window.innerWidth >= 1024) {
+        var firstEmail = initialTab === "register" ? registerEmail : signinEmail;
+        firstEmail.focus();
+      }
+    })();
+  </script>
+</body>
+</html>

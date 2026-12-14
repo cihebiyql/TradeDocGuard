@@ -1,0 +1,3259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>配额计费与隐私设置 · TradeDocGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <style>
+    /* ===== 从 tokens.css 原封不动粘贴 ===== */
+    :root {
+      /* ─── Surface (5 levels) ─── */
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --surface-warm: #f2f0ea;
+      --surface-raised: var(--surface);
+      --surface-overlay: var(--surface);
+
+      /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+      --fg: #141923;
+      --fg-2: #334155;
+      --muted: #525f75;
+      --meta: var(--muted);
+
+      /* ─── Border (2 levels) ─── */
+      --border: #d9d6ce;
+      --border-soft: #e8e5de;
+
+      /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+      --accent: #0b4f6c;
+      --accent-on: #ffffff;
+      --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+      --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+      /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+      --success: #15803d;
+      --warn: #9a3412;
+      --danger: #b91c1c;
+
+      /* ─── Typography — fonts ─── */
+      --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      /* ─── Type scale ─── */
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-lg: 16px;
+      --text-xl: 20px;
+      --text-2xl: 24px;
+      --text-3xl: 32px;
+      --text-4xl: 44px;
+
+      /* ─── Leading & Tracking ─── */
+      --leading-body: 1.6;
+      --leading-tight: 1.2;
+      --tracking-display: -0.025em;
+
+      /* ─── Spacing (4px base) ─── */
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-12: 48px;
+
+      /* ─── Section rhythm ─── */
+      --section-y-desktop: 64px;
+      --section-y-tablet: 48px;
+      --section-y-phone: 32px;
+
+      /* ─── Radius (Crisp Archival Instrument) ─── */
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --radius-pill: 9999px;
+
+      /* ─── Surface elevation ─── */
+      --elev-flat: none;
+      --elev-ring: 0 0 0 1px var(--border);
+      --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+      --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+      /* ─── Focus ─── */
+      --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+      /* ─── Motion (Restrained Color-Response Physics) ─── */
+      --motion-fast: 150ms;
+      --motion-base: 200ms;
+      --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+      /* ─── Layout ─── */
+      --container-max: 1280px;
+      --container-gutter-desktop: 32px;
+      --container-gutter-tablet: 24px;
+      --container-gutter-phone: 16px;
+    }
+    /* ===== end tokens ===== */
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      line-height: var(--leading-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ─── Typography Utilities ─── */
+    .font-mono-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .tdg-caps {
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .tdg-heading-xl {
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      font-weight: 600;
+      line-height: var(--leading-tight);
+      letter-spacing: -0.015em;
+      color: var(--fg);
+    }
+    .tdg-heading-lg {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: 600;
+      line-height: var(--leading-tight);
+      letter-spacing: -0.015em;
+      color: var(--fg);
+    }
+    .tdg-kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: var(--text-2xl);
+      font-weight: 600;
+      line-height: var(--leading-tight);
+      letter-spacing: -0.015em;
+      color: var(--fg);
+    }
+    .text-fg { color: var(--fg); }
+    .text-fg-2 { color: var(--fg-2); }
+    .text-muted { color: var(--muted); }
+    .text-accent { color: var(--accent); }
+    .text-danger { color: var(--danger); }
+    .text-warn { color: var(--warn); }
+    .text-success { color: var(--success); }
+
+    /* ─── DESIGN.md §6 Core Components (Color-Response Physics) ─── */
+    .tdg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      height: 36px;
+      padding: 0 var(--space-4);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-btn-sm {
+      height: 30px;
+      padding: 0 var(--space-3);
+      font-size: var(--text-sm);
+    }
+    .tdg-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .tdg-btn-primary {
+      background: var(--accent);
+      color: var(--accent-on);
+    }
+    .tdg-btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .tdg-btn-primary:active:not(:disabled) {
+      background: var(--accent-active);
+    }
+    .tdg-btn-secondary {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-btn-secondary:hover:not(:disabled) {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+    }
+    .tdg-btn-secondary:active:not(:disabled) {
+      background: var(--border-soft);
+    }
+    .tdg-btn-danger {
+      background: var(--surface);
+      color: var(--danger);
+      border-color: color-mix(in oklab, var(--danger), transparent 65%);
+    }
+    .tdg-btn-danger:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 92%);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), transparent 85%);
+    }
+    .tdg-btn-danger-solid {
+      background: var(--danger);
+      color: var(--accent-on);
+      border-color: var(--danger);
+    }
+    .tdg-btn-danger-solid:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), black 12%);
+    }
+    .tdg-btn-danger-solid:active:not(:disabled) {
+      background: color-mix(in oklab, var(--danger), black 20%);
+    }
+
+    .tdg-finding-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-finding-card:hover {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 97%);
+    }
+    .tdg-finding-card:active {
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+    }
+    .tdg-finding-card:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-finding-card[data-severity="warn"] {
+      border-left-color: var(--warn);
+    }
+    .tdg-finding-card[data-severity="pass"] {
+      border-left-color: var(--success);
+    }
+
+    .tdg-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-input:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-input:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-input:active:not(:disabled) {
+      border-color: var(--accent-active);
+    }
+    .tdg-input[aria-invalid="true"] {
+      border-color: var(--danger);
+    }
+    .tdg-input:disabled {
+      background: var(--surface-warm);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    .tdg-textarea {
+      width: 100%;
+      padding: var(--space-3);
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      line-height: var(--leading-body);
+      resize: vertical;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-textarea:hover:not(:disabled) {
+      border-color: var(--fg-2);
+    }
+    .tdg-textarea:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .tdg-badge-neutral {
+      color: var(--fg-2);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .tdg-badge-accent {
+      color: var(--accent);
+      background: color-mix(in oklab, var(--accent), transparent 91%);
+      border: 1px solid color-mix(in oklab, var(--accent), transparent 72%);
+    }
+    .tdg-badge-danger {
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+    }
+    .tdg-badge-warn {
+      color: var(--warn);
+      background: color-mix(in oklab, var(--warn), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+    }
+    .tdg-badge-success {
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 90%);
+      border: 1px solid color-mix(in oklab, var(--success), transparent 72%);
+    }
+
+    .tdg-diff-del {
+      font-family: var(--font-mono);
+      color: var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 88%);
+      text-decoration: line-through;
+      padding: 1px var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-diff-ins {
+      font-family: var(--font-mono);
+      color: var(--success);
+      background: color-mix(in oklab, var(--success), transparent 88%);
+      padding: 1px var(--space-1);
+      border-radius: var(--radius-sm);
+    }
+    .tdg-evidence-box {
+      border: 2px solid var(--danger);
+      background: color-mix(in oklab, var(--danger), transparent 90%);
+      border-radius: var(--radius-sm);
+      transition: box-shadow var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-evidence-box:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger), transparent 80%);
+    }
+
+    /* ─── DESIGN.md §7 Motion ─── */
+    @keyframes tdgFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes tdgEvidencePulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--danger), transparent 55%); }
+      100% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--danger), transparent 100%); }
+    }
+    .tdg-stagger-item {
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-stagger-item:nth-child(2) { animation-delay: 40ms; }
+    .tdg-stagger-item:nth-child(3) { animation-delay: 80ms; }
+    .tdg-stagger-item:nth-child(4) { animation-delay: 120ms; }
+    .tdg-evidence-box[data-active="true"] {
+      animation: tdgEvidencePulse var(--motion-base) var(--ease-standard) 1;
+    }
+    .tdg-drawer-panel {
+      transition: opacity var(--motion-base) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+
+    /* ─── App Shell: 220px Fixed Sidebar + Topbar ─── */
+    .tdg-sidebar {
+      width: 220px;
+      background: var(--surface-warm);
+      border-right: 1px solid var(--border);
+    }
+    .tdg-topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .tdg-nav-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--fg-2);
+      border: 1px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-nav-link:hover {
+      background: color-mix(in oklab, var(--surface), transparent 35%);
+      color: var(--fg);
+      border-color: var(--border-soft);
+    }
+    .tdg-nav-link:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    .tdg-nav-link[aria-current="page"] {
+      background: var(--surface);
+      color: var(--accent);
+      font-weight: 600;
+      border-color: var(--border);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    /* ─── Archival Bento Cards & Hairline Surfaces ─── */
+    .tdg-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .tdg-card-raised {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-raised);
+    }
+    .tdg-card-warm {
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .tdg-divider {
+      border-color: var(--border-soft);
+    }
+    .tdg-border-main {
+      border-color: var(--border);
+    }
+
+    /* ─── Language Segmented Control & Region Tabs ─── */
+    .tdg-segment {
+      display: inline-flex;
+      padding: 2px;
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      gap: 2px;
+    }
+    .tdg-segment-btn {
+      padding: 4px 10px;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border-radius: var(--radius-sm);
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-segment-btn:hover {
+      color: var(--fg);
+    }
+    .tdg-segment-btn[aria-pressed="true"],
+    .tdg-segment-btn[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tdg-segment-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* ─── Quota Progress Bars (with 80% Tick & 10% Elastic Buffer Zone) ─── */
+    .tdg-progress-track {
+      position: relative;
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-warm);
+      border: 1px solid var(--border-soft);
+      overflow: hidden;
+    }
+    .tdg-progress-fill-warn {
+      height: 100%;
+      background: var(--warn);
+      border-radius: var(--radius-pill);
+      transition: width var(--motion-base) var(--ease-standard);
+    }
+    .tdg-progress-fill-slate {
+      height: 100%;
+      background: var(--fg-2);
+      border-radius: var(--radius-pill);
+      transition: width var(--motion-base) var(--ease-standard);
+    }
+    .tdg-progress-buffer-zone {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 9.1%;
+      background: repeating-linear-gradient(
+        -45deg,
+        color-mix(in oklab, var(--warn), transparent 82%),
+        color-mix(in oklab, var(--warn), transparent 82%) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+      border-left: 1px dashed var(--warn);
+    }
+    .tdg-progress-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: var(--border);
+    }
+
+    /* ─── Alert / Callout Strips ─── */
+    .tdg-callout-warn {
+      background: color-mix(in oklab, var(--warn), transparent 93%);
+      border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);
+      border-left: 3px solid var(--warn);
+      border-radius: var(--radius-md);
+      color: var(--fg);
+    }
+    .tdg-callout-info {
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--fg-2);
+      border-radius: var(--radius-md);
+      color: var(--fg-2);
+    }
+    .tdg-callout-danger {
+      background: color-mix(in oklab, var(--danger), transparent 93%);
+      border: 1px solid color-mix(in oklab, var(--danger), transparent 72%);
+      border-left: 3px solid var(--danger);
+      border-radius: var(--radius-md);
+      color: var(--fg);
+    }
+
+    /* ─── Plan Cards (Color-Response only, zero translateY) ─── */
+    .tdg-plan-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-plan-card:hover {
+      border-color: var(--fg-2);
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 65%);
+    }
+    .tdg-plan-card-featured {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 98%);
+    }
+    .tdg-plan-card-featured:hover {
+      border-color: var(--accent-hover);
+      background: color-mix(in oklab, var(--accent), var(--surface) 95%);
+    }
+
+    /* ─── Retention Radio Option Cards ─── */
+    .tdg-retention-option {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color var(--motion-fast) var(--ease-standard),
+                  background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-retention-option:hover {
+      border-color: var(--fg-2);
+      background: var(--surface-warm);
+    }
+    .tdg-retention-option[aria-checked="true"] {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--accent), var(--surface) 94%);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .tdg-retention-option:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* ─── Filter Pills & Ledger Table ─── */
+    .tdg-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--fg-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-filter-pill:hover {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+      color: var(--fg);
+    }
+    .tdg-filter-pill[aria-pressed="true"] {
+      background: var(--fg);
+      color: var(--surface);
+      border-color: var(--fg);
+    }
+    .tdg-filter-pill:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    .tdg-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+    .tdg-table thead th {
+      background: var(--surface-warm);
+      color: var(--muted);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .tdg-table tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: middle;
+      color: var(--fg);
+    }
+    .tdg-table tbody tr.ledger-row {
+      transition: background-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-table tbody tr.ledger-row:hover {
+      background: color-mix(in oklab, var(--surface-warm), transparent 40%);
+    }
+    .tdg-table tbody tr.ledger-expand-row td {
+      background: color-mix(in oklab, var(--surface-warm), var(--surface) 40%);
+      padding: 10px 16px 12px 24px;
+    }
+
+    .tdg-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg-2);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard),
+                  color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-icon-btn:hover {
+      background: var(--surface-warm);
+      border-color: var(--fg-2);
+      color: var(--fg);
+    }
+    .tdg-icon-btn:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    /* ─── Modal Overlay ─── */
+    .tdg-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 56%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+      animation: tdgFadeIn var(--motion-base) var(--ease-standard) both;
+    }
+    .tdg-modal-panel {
+      width: 100%;
+      max-width: 560px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--surface-overlay);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--elev-float);
+    }
+    .tdg-modal-backdrop[hidden] {
+      display: none;
+    }
+
+    /* ─── Toast Notification ─── */
+    .tdg-toast {
+      background: var(--fg);
+      color: var(--surface);
+      border: 1px solid var(--fg-2);
+      border-radius: var(--radius-md);
+      box-shadow: var(--elev-float);
+      padding: 10px 16px;
+      font-size: var(--text-sm);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: tdgFadeIn var(--motion-fast) var(--ease-standard) both;
+    }
+
+    /* ─── Audit Ref Link ─── */
+    .tdg-ref-link {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--fg);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--border);
+      transition: color var(--motion-fast) var(--ease-standard),
+                  border-color var(--motion-fast) var(--ease-standard);
+    }
+    .tdg-ref-link:hover {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ─── Mobile Sidebar Drawer ─── */
+    .tdg-mobile-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in oklab, var(--fg), transparent 56%);
+      z-index: 45;
+    }
+    .tdg-mobile-backdrop[hidden] {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tdg-stagger-item,
+      .tdg-evidence-box[data-active="true"],
+      .tdg-btn,
+      .tdg-finding-card,
+      .tdg-drawer-panel,
+      .tdg-modal-backdrop,
+      .tdg-toast,
+      .tdg-progress-fill-warn,
+      .tdg-progress-fill-slate {
+        animation: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" class="tdg-mobile-backdrop lg:hidden" hidden></div>
+
+  <div class="min-h-screen flex">
+    <!-- ===== 220px Fixed Left Sidebar ===== -->
+    <aside id="appSidebar" class="tdg-sidebar fixed inset-y-0 left-0 z-50 flex flex-col shrink-0 -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen transition-transform duration-150" aria-label="Workspace Navigation">
+      <!-- Brand Header -->
+      <div class="px-4 py-3.5 border-b tdg-border-main flex items-center justify-between">
+        <a href="阶段1_公开门面_落地页与免费试跑.html" class="flex items-center gap-2.5 no-underline group focus-visible:outline-none">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" class="shrink-0">
+            <rect x="1.5" y="1.5" width="25" height="25" rx="5" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"></rect>
+            <path d="M7.5 8.5H20.5M7.5 13.5H15.5M7.5 18.5H13" stroke="var(--fg)" stroke-width="1.75" stroke-linecap="round"></path>
+            <rect x="16.5" y="13.5" width="5.5" height="6.5" rx="1" stroke="var(--danger)" stroke-width="1.6" fill="color-mix(in oklab, var(--danger), transparent 86%)"></rect>
+          </svg>
+          <div class="min-w-0">
+            <div class="text-sm font-semibold tracking-tight text-fg leading-tight">TradeDocGuard</div>
+            <div class="text-xs text-muted truncate" data-i18n="workspace_name">太平洋进出口贸易</div>
+          </div>
+        </a>
+        <button id="closeMobileMenu" type="button" class="tdg-icon-btn lg:hidden" aria-label="Close navigation">
+          <i class="ph ph-x text-base"></i>
+        </button>
+      </div>
+
+      <!-- 3 Core Workspace Navigation Links -->
+      <nav class="flex-1 px-3 py-4 flex flex-col gap-1" aria-label="Primary">
+        <div class="px-2 pb-2 tdg-caps" data-i18n="nav_group">工作台导航</div>
+        <a href="阶段1_审单工作流_审单任务列表.html" class="tdg-nav-link">
+          <i class="ph ph-files text-base shrink-0"></i>
+          <span data-i18n="nav_audits">审单任务台</span>
+        </a>
+        <a href="阶段1_主数据资产_客户抬头与HS编码库.html" class="tdg-nav-link">
+          <i class="ph ph-address-book text-base shrink-0"></i>
+          <span data-i18n="nav_masters">客户抬头主数据</span>
+        </a>
+        <a href="阶段1_账户与合规_配额计费与隐私设置.html" class="tdg-nav-link" aria-current="page">
+          <i class="ph-fill ph-shield-check text-base shrink-0"></i>
+          <span data-i18n="nav_settings">配额与隐私设置</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Bottom Identity & Role -->
+      <div class="p-3 border-t tdg-border-main">
+        <div class="p-2.5 rounded-md" style="background: var(--surface); border: 1px solid var(--border-soft);">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded flex items-center justify-center font-mono-num text-xs font-semibold shrink-0" style="background: var(--surface-warm); color: var(--fg); border: 1px solid var(--border);">
+              CL
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold text-fg truncate" data-i18n="user_name">林静 · Claire Lin</div>
+              <div class="text-xs text-muted truncate font-mono-num" style="font-size: 11px;">claire@pacificrim.co</div>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t tdg-divider flex items-center justify-between gap-2">
+            <span class="tdg-badge tdg-badge-neutral" style="font-size: 10px;">
+              <i class="ph ph-key text-xs"></i>
+              <span data-i18n="role_admin">管理员 Admin</span>
+            </span>
+            <a href="阶段1_账号门禁_登录与注册.html" class="inline-flex items-center gap-1 text-xs text-muted hover:text-fg no-underline" data-i18n-title="sign_out" title="退出登录">
+              <i class="ph ph-sign-out text-sm"></i>
+              <span data-i18n="sign_out">退出</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== Right Main Area ===== -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Light Status Bar -->
+      <header class="tdg-topbar sticky top-0 z-30 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="openMobileMenu" type="button" class="tdg-icon-btn lg:hidden" aria-label="Open navigation">
+            <i class="ph ph-list text-base"></i>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base font-semibold text-fg tracking-tight leading-none" data-i18n="page_title">配额计费与隐私设置</h1>
+              <span class="hidden sm:inline text-xs text-muted font-mono-num">/settings</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <!-- Synced Remaining Quota Pill -->
+          <a href="#block-quota" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full no-underline font-mono-num text-xs font-medium" style="background: color-mix(in oklab, var(--warn), transparent 91%); color: var(--warn); border: 1px solid color-mix(in oklab, var(--warn), transparent 72%);">
+            <i class="ph-fill ph-warning text-xs"></i>
+            <span data-i18n="topbar_quota">本月已用 34 / 40 票 · 85%</span>
+          </a>
+
+          <!-- EN / 中文 Language Switcher (Strictly Decoupled from Currency) -->
+          <div class="tdg-segment" role="group" aria-label="Interface Language">
+            <button type="button" class="tdg-segment-btn" data-lang-btn="en" aria-pressed="false">EN</button>
+            <button type="button" class="tdg-segment-btn" data-lang-btn="zh" aria-pressed="true">中文</button>
+          </div>
+
+          <!-- Compact Sign Out / Account Link on Desktop -->
+          <a href="阶段1_账号门禁_登录与注册.html" class="tdg-btn tdg-btn-secondary tdg-btn-sm hidden sm:inline-flex">
+            <i class="ph ph-sign-out text-sm"></i>
+            <span data-i18n="logout_full">退出登录</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col gap-7">
+
+        <!-- =========================================================
+             BLOCK 1: 套餐与月度配额看板 (Plan & Monthly Quota Bento)
+             ========================================================= -->
+        <section id="block-quota" class="tdg-stagger-item flex flex-col gap-4" aria-labelledby="heading-quota">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <div class="tdg-caps" data-i18n="sec1_eyebrow">01 · USAGE &amp; METERING</div>
+              <h2 id="heading-quota" class="tdg-heading-xl mt-1" data-i18n="sec1_title">套餐与月度配额看板</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-muted font-mono-num">
+              <span class="tdg-badge tdg-badge-neutral">
+                <i class="ph ph-globe-hemisphere-west text-xs"></i>
+                <span data-i18n="region_lock_pill">账单结算区：USD · 海外美元区</span>
+              </span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded" style="background: var(--surface); border: 1px solid var(--border-soft);">
+                <i class="ph ph-calendar-blank text-xs"></i>
+                <span data-i18n="billing_cycle">周期 2026-12-01 至 2026-12-31</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Top Plan Summary Strip -->
+          <div class="tdg-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs text-muted" data-i18n="current_plan_label">当前套餐</span>
+                <span class="text-base font-semibold text-fg">Exporter</span>
+                <span class="font-mono-num text-sm font-semibold text-fg-2">$49 / mo</span>
+                <span class="tdg-badge tdg-badge-success">
+                  <i class="ph-fill ph-check-circle text-xs"></i>
+                  <span data-i18n="plan_active">生效中</span>
+                </span>
+              </div>
+              <div class="hidden sm:block h-4 w-px" style="background: var(--border);"></div>
+              <div class="flex items-center gap-2 text-sm text-fg-2">
+                <i class="ph ph-users text-base text-muted"></i>
+                <span data-i18n="seats_label">席位占用</span>
+                <span class="font-mono-num font-semibold text-fg">2 / 2</span>
+              </div>
+              <div class="hidden sm:block h-4 w-px" style="background: var(--border);"></div>
+              <div class="flex items-center gap-2 text-sm text-fg-2">
+                <i class="ph ph-arrows-clockwise text-base text-muted"></i>
+                <span data-i18n="reset_label">下次重置</span>
+                <span class="font-mono-num font-medium text-fg">2027-01-01</span>
+              </div>
+            </div>
+            <a href="#block-upgrade" class="tdg-btn tdg-btn-secondary tdg-btn-sm">
+              <i class="ph ph-arrow-up-right text-sm"></i>
+              <span data-i18n="view_upgrade_plans">查看升级方案</span>
+            </a>
+          </div>
+
+          <!-- Bento Grid: Monthly Runs (7 cols) + L2 Scan Pages (5 cols) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Monthly Audit Runs Card -->
+            <div class="tdg-card p-5 lg:col-span-7 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="text-sm font-semibold text-fg" data-i18n="quota_runs_title">月度审单票次</div>
+                  <div class="text-xs text-muted mt-0.5" data-i18n="quota_runs_sub">基础月额 40 票 · 含 10% 弹性缓冲（最多可平滑透支 +4 票）</div>
+                </div>
+                <span class="tdg-badge tdg-badge-warn">
+                  <i class="ph-fill ph-warning text-xs"></i>
+                  <span data-i18n="badge_85_warn">已用 85% · 预警</span>
+                </span>
+              </div>
+
+              <div>
+                <div class="flex items-baseline justify-between gap-2 mb-2">
+                  <div class="flex items-baseline gap-2">
+                    <span class="tdg-kpi-val">34</span>
+                    <span class="font-mono-num text-sm text-muted" data-i18n="quota_runs_denom">/ 40 票（基础上限）</span>
+                  </div>
+                  <div class="font-mono-num text-xs text-fg-2" data-i18n="quota_runs_rem">剩余 6 票 + 4 票弹性缓冲</div>
+                </div>
+
+                <!-- Segmented Progress Bar: 44 total scale -> 40 base = 90.9%, 34 used = 77.3% of full scale (85% of base) -->
+                <div class="tdg-progress-track" role="progressbar" aria-valuenow="34" aria-valuemin="0" aria-valuemax="40" aria-label="Monthly audit runs used">
+                  <div class="tdg-progress-fill-warn" style="width: 77.3%;"></div>
+                  <div class="tdg-progress-tick" style="left: 72.7%;" title="80% Warning Threshold (32 runs)"></div>
+                  <div class="tdg-progress-buffer-zone" title="+10% Elastic Buffer (+4 runs)"></div>
+                </div>
+
+                <div class="mt-1.5 flex items-center justify-between gap-2 text-xs font-mono-num text-muted">
+                  <span>0</span>
+                  <span data-i18n="tick_80">80% 预警线 (32)</span>
+                  <span data-i18n="tick_buffer">40 基础 · 44 缓冲上限</span>
+                </div>
+              </div>
+
+              <!-- Explicit 80% Amber Warning Strip -->
+              <div class="tdg-callout-warn px-3.5 py-2.5 flex items-start gap-2.5 text-sm">
+                <i class="ph-fill ph-warning-circle text-warn text-base shrink-0 mt-0.5"></i>
+                <p class="m-0 text-xs sm:text-sm leading-relaxed text-fg" data-i18n="warn_85_body">
+                  本月审单票次已使用 <strong class="font-mono-num">85%</strong>（剩余 <strong class="font-mono-num">6</strong> 票）。达到 100% 后将自动启用 <strong class="font-mono-num">10%</strong> 弹性缓冲（额外 <strong class="font-mono-num">+4</strong> 票，保障紧急截单不中断）；建议提前升级或转发老板代付。
+                </p>
+              </div>
+            </div>
+
+            <!-- L2 Scanned OCR Pages Card -->
+            <div class="tdg-card p-5 lg:col-span-5 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="text-sm font-semibold text-fg" data-i18n="l2_title">L2 扫描件兜底页数</div>
+                  <div class="text-xs text-muted mt-0.5" data-i18n="l2_sub">仅用于纯图片/盖章扫描件视觉识别</div>
+                </div>
+                <span class="tdg-badge tdg-badge-success">
+                  <i class="ph ph-infinity text-xs"></i>
+                  <span data-i18n="l1_unlimited_badge">L1 电子单无限页</span>
+                </span>
+              </div>
+
+              <div>
+                <div class="flex items-baseline justify-between gap-2 mb-2">
+                  <div class="flex items-baseline gap-2">
+                    <span class="tdg-kpi-val">21</span>
+                    <span class="font-mono-num text-sm text-muted" data-i18n="l2_denom">/ 30 页</span>
+                  </div>
+                  <div class="font-mono-num text-xs text-fg-2" data-i18n="l2_rem">已用 70% · 余 9 页</div>
+                </div>
+
+                <div class="tdg-progress-track" role="progressbar" aria-valuenow="21" aria-valuemin="0" aria-valuemax="30" aria-label="L2 scanned pages used">
+                  <div class="tdg-progress-fill-slate" style="width: 70%;"></div>
+                  <div class="tdg-progress-tick" style="left: 80%;" title="80% Alert (24 pages)"></div>
+                </div>
+
+                <div class="mt-1.5 flex items-center justify-between text-xs font-mono-num text-muted">
+                  <span>0</span>
+                  <span data-i18n="l2_tick_80">80% 预警线 (24 页)</span>
+                  <span>30</span>
+                </div>
+              </div>
+
+              <div class="tdg-callout-info px-3.5 py-2.5 flex items-start gap-2.5">
+                <i class="ph ph-file-pdf text-base shrink-0 mt-0.5 text-fg-2"></i>
+                <p class="m-0 text-xs leading-relaxed text-fg-2" data-i18n="l2_note">
+                  原生电子 PDF / Excel 发票与装箱单走 L1 确定性直读，<strong>无限页且不消耗 L2 配额</strong>；L2 用尽后仍可跳过扫描件先核电子单。
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transparent "1 Run" Metering Rules Ledger Strip -->
+          <div class="tdg-card-warm p-4 sm:p-5">
+            <div class="flex items-center gap-2 mb-3">
+              <i class="ph ph-scales text-base text-fg-2"></i>
+              <h3 class="text-sm font-semibold text-fg m-0" data-i18n="rules_title">透明计量说明：什么算「1 票」？</h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x tdg-divider">
+              <div class="lg:pr-4">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-fg mb-1">
+                  <i class="ph ph-stack text-sm text-fg-2"></i>
+                  <span data-i18n="rule1_head">单票文件集边界</span>
+                </div>
+                <p class="m-0 text-xs text-fg-2 leading-relaxed" data-i18n="rule1_body">
+                  每新建 1 票锁定该次初始上传单据（最多 <span class="font-mono-num font-medium text-fg">4</span> 份文件、合计 <span class="font-mono-num font-medium text-fg">≤30</span> 页、单文件 <span class="font-mono-num font-medium text-fg">≤20MB</span>）。
+                </p>
+              </div>
+              <div class="lg:px-4">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-fg mb-1">
+                  <i class="ph ph-arrows-clockwise text-sm text-fg-2"></i>
+                  <span data-i18n="rule2_head">同票纠偏重跑免费</span>
+                </div>
+                <p class="m-0 text-xs text-fg-2 leading-relaxed" data-i18n="rule2_body">
+                  同一票内修正识别误差或微调单证字段并重跑 30 条硬规则，<strong>绝不重复扣减票次</strong>。
+                </p>
+              </div>
+              <div class="lg:px-4">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-fg mb-1">
+                  <i class="ph ph-shield-check text-sm text-fg-2"></i>
+                  <span data-i18n="rule3_head">瞬检拦截不扣额</span>
+                </div>
+                <p class="m-0 text-xs text-fg-2 leading-relaxed" data-i18n="rule3_body">
+                  上传瞬间被安全闸门拦截的加密 PDF、损坏文件或超限/压缩炸弹文件，<strong>不扣除任何票次</strong>。
+                </p>
+              </div>
+              <div class="lg:pl-4">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-fg mb-1">
+                  <i class="ph ph-lifebuoy text-sm text-fg-2"></i>
+                  <span data-i18n="rule4_head">10% 弹性缓冲保障</span>
+                </div>
+                <p class="m-0 text-xs text-fg-2 leading-relaxed" data-i18n="rule4_body">
+                  正式套餐超额自动解锁 <span class="font-mono-num font-medium text-fg">+10%</span> 缓冲票次（本套餐 <span class="font-mono-num font-medium text-fg">+4</span> 票），保障截单高峰不断流；试用 2 票无缓冲。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             BLOCK 2: 本月挽损估算卡 + 转发老板代付 + 套餐升级区
+             ========================================================= -->
+        <section id="block-upgrade" class="tdg-stagger-item flex flex-col gap-4" aria-labelledby="heading-upgrade">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <div class="tdg-caps" data-i18n="sec2_eyebrow">02 · ROI SUMMARY &amp; PLANS</div>
+              <h2 id="heading-upgrade" class="tdg-heading-xl mt-1" data-i18n="sec2_title">本月挽损估算与套餐升级</h2>
+            </div>
+            <div class="text-xs text-muted" data-i18n="sec2_sub">量化团队核单回本账 · 支持一键转发老板或财务代付</div>
+          </div>
+
+          <!-- Monthly Loss-Prevention ROI Card -->
+          <div class="tdg-card-raised p-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b tdg-divider">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="tdg-caps" data-i18n="roi_eyebrow">MONTHLY LOSS-PREVENTION LEDGER</span>
+                  <span class="font-mono-num text-xs px-1.5 py-0.5 rounded" style="background: var(--surface-warm); color: var(--fg-2); border: 1px solid var(--border-soft);">2026-12</span>
+                </div>
+                <h3 class="tdg-heading-lg mt-1" data-i18n="roi_title">本月审单挽损估算汇总</h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button id="openBossPayBtn" type="button" class="tdg-btn tdg-btn-primary">
+                  <i class="ph ph-paper-plane-tilt text-base"></i>
+                  <span data-i18n="btn_boss_pay">转发老板代付</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 KPI Columns -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 py-4 lg:divide-x tdg-divider">
+              <div class="lg:pr-4">
+                <div class="text-xs text-muted mb-1.5 flex items-center gap-1.5">
+                  <i class="ph-fill ph-prohibit text-danger text-sm"></i>
+                  <span data-i18n="kpi_p0_label">本月拦截 P0 致命红灯</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="tdg-kpi-val text-danger">6</span>
+                  <span class="text-xs text-fg-2" data-i18n="kpi_p0_unit">处致命不符点</span>
+                </div>
+                <div class="text-xs text-muted mt-1" data-i18n="kpi_p0_detail">含金额尾差 2 · 抬头后缀 3 · 毛净重倒挂 1</div>
+              </div>
+
+              <div class="lg:px-4">
+                <div class="text-xs text-muted mb-1.5 flex items-center gap-1.5">
+                  <i class="ph ph-currency-circle-dollar text-fg-2 text-sm"></i>
+                  <span data-i18n="kpi_saved_label">预估避免改单/滞港费</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="tdg-kpi-val">$1,450</span>
+                  <span class="font-mono-num text-xs text-muted">USD</span>
+                </div>
+                <div class="text-xs text-muted mt-1 font-mono-num" data-i18n="kpi_saved_range">参考区间 $1,150 – $1,750</div>
+              </div>
+
+              <div class="lg:px-4">
+                <div class="text-xs text-muted mb-1.5 flex items-center gap-1.5">
+                  <i class="ph ph-clock text-fg-2 text-sm"></i>
+                  <span data-i18n="kpi_hours_label">累计节省人工核单</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span class="tdg-kpi-val">11.4</span>
+                  <span class="text-xs text-fg-2" data-i18n="kpi_hours_unit">小时</span>
+                </div>
+                <div class="text-xs text-muted mt-1" data-i18n="kpi_hours_detail">按已审 34 票 × 均值 20 分钟/票计</div>
+              </div>
+
+              <div class="lg:pl-4">
+                <div class="text-xs text-muted mb-1.5 flex items-center gap-1.5">
+                  <i class="ph ph-file-search text-fg-2 text-sm"></i>
+                  <span data-i18n="kpi_last_label">最近 1 票拦截摘要</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-ref-link">AUD-20261214-0042</a>
+                  <span class="tdg-badge tdg-badge-danger">2 P0</span>
+                </div>
+                <div class="text-xs text-muted mt-1.5" data-i18n="kpi_last_detail">R04 总价尾差 + R24 抬头差异 · 估省 $450</div>
+              </div>
+            </div>
+
+            <!-- Candid Legal Disclaimer -->
+            <div class="pt-3 border-t tdg-divider flex items-start gap-2 text-xs text-muted">
+              <i class="ph ph-info text-sm shrink-0 mt-0.5"></i>
+              <span data-i18n="roi_disclaimer">估算基于外贸实务常见船代改单费（$100–$300/次）、L/C 不符点扣费（$50–$300/次）及滞港查验参考均值，仅作内部效能评估，不构成保证零不符点或经济赔付承诺。</span>
+            </div>
+          </div>
+
+          <!-- Plan Upgrade & Regional Billing Section -->
+          <div class="tdg-card p-5 flex flex-col gap-4">
+            <!-- Region-Currency Decoupling Strip + Region Tab Switcher -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b tdg-divider">
+              <div class="flex items-start gap-2.5 max-w-2xl">
+                <i class="ph-fill ph-lock-simple text-fg-2 text-base shrink-0 mt-0.5"></i>
+                <div>
+                  <div class="text-sm font-semibold text-fg" data-i18n="decouple_title">结算币种按工作区账单地区严格绑定</div>
+                  <p class="m-0 text-xs text-muted mt-0.5 leading-relaxed" data-i18n="decouple_desc">
+                    切换顶部 <strong class="font-mono-num text-fg-2">EN / 中文</strong> 界面语言<strong>不会</strong>改变报价与结算币种，杜绝跨区串价。下方标签可分别查看海外美元区（MoR）与中国大陆人民币区（对公开票预约）方案。
+                  </p>
+                </div>
+              </div>
+
+              <!-- Billing Region Tabs -->
+              <div class="tdg-segment self-start lg:self-center shrink-0" role="tablist" aria-label="Billing Region Plans">
+                <button type="button" role="tab" class="tdg-segment-btn" id="tab-usd" data-region-tab="usd" aria-selected="true" aria-controls="panel-usd">
+                  <span data-i18n="tab_usd">海外美元区 · USD</span>
+                </button>
+                <button type="button" role="tab" class="tdg-segment-btn" id="tab-cny" data-region-tab="cny" aria-selected="false" aria-controls="panel-cny">
+                  <span data-i18n="tab_cny">中国大陆区 · CNY 对公开票</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- PANEL 1: Overseas USD Plans ($49 / $149 / $399) -->
+            <div id="panel-usd" role="tabpanel" aria-labelledby="tab-usd" class="flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-2 px-3 py-2 rounded" style="background: var(--surface-warm); border: 1px solid var(--border-soft);">
+                <span class="inline-flex items-center gap-1.5">
+                  <i class="ph-fill ph-check-circle text-success text-sm"></i>
+                  <span data-i18n="usd_bound_note">当前工作区已绑定：海外美元区（USD · MoR 全球合规收款与自动账单）</span>
+                </span>
+                <span class="font-mono-num text-muted" data-i18n="usd_currency_lock">CURRENCY LOCKED: USD</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Exporter $49 -->
+                <div class="tdg-plan-card p-5 flex flex-col justify-between gap-5">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="text-base font-semibold text-fg m-0">Exporter</h4>
+                      <span class="tdg-badge tdg-badge-neutral" data-i18n="badge_current_plan">当前方案</span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-1.5">
+                      <span class="font-mono-num text-2xl font-bold text-fg">$49</span>
+                      <span class="text-xs text-muted" data-i18n="per_month">/ 月</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-xs text-muted" data-i18n="exporter_desc">适合中小型外贸出口工厂与独立单证团队</p>
+                    <ul class="mt-4 mb-0 p-0 list-none flex flex-col gap-2 text-xs text-fg-2">
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="exp_f1"><strong class="font-mono-num text-fg">40</strong> 票/月（含 +4 票 10% 弹性缓冲）</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="exp_f2"><strong class="font-mono-num text-fg">2</strong> 个工作区席位</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="exp_f3">L1 无限页 + L2 扫描 <strong class="font-mono-num text-fg">30</strong> 页/月</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="exp_f4">勘误清单含轻品牌署名 · 180 天存证</span></li>
+                    </ul>
+                  </div>
+                  <button type="button" class="tdg-btn tdg-btn-secondary w-full" disabled data-i18n="btn_in_use">当前使用中</button>
+                </div>
+
+                <!-- Forwarder $149 (Recommended) -->
+                <div class="tdg-plan-card tdg-plan-card-featured p-5 flex flex-col justify-between gap-5">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="text-base font-semibold text-fg m-0">Forwarder</h4>
+                      <span class="tdg-badge tdg-badge-accent" data-i18n="badge_recommended">推荐升级</span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-1.5">
+                      <span class="font-mono-num text-2xl font-bold text-fg">$149</span>
+                      <span class="text-xs text-muted" data-i18n="per_month">/ 月</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-xs text-muted" data-i18n="forwarder_desc">适合高频出运货代、多客户单证中心</p>
+                    <ul class="mt-4 mb-0 p-0 list-none flex flex-col gap-2 text-xs text-fg-2">
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="fwd_f1"><strong class="font-mono-num text-fg">200</strong> 票/月（含 +20 票 10% 弹性缓冲）</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="fwd_f2"><strong class="font-mono-num text-fg">5</strong> 个席位（增席 <span class="font-mono-num">$15</span>/月）</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="fwd_f3">L1 无限页 + L2 扫描 <strong class="font-mono-num text-fg">150</strong> 页/月</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="fwd_f4">勘误清单去标白牌 · 客户主数据批量导入</span></li>
+                    </ul>
+                  </div>
+                  <div class="flex flex-col gap-2">
+                    <button type="button" class="tdg-btn tdg-btn-primary w-full" data-open-upgrade="forwarder_usd">
+                      <span data-i18n="btn_upgrade_fwd">升级至 Forwarder</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Enterprise $399 -->
+                <div class="tdg-plan-card p-5 flex flex-col justify-between gap-5">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="text-base font-semibold text-fg m-0">Enterprise</h4>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-1.5">
+                      <span class="font-mono-num text-2xl font-bold text-fg">$399</span>
+                      <span class="text-xs text-muted" data-i18n="per_month">/ 月</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-xs text-muted" data-i18n="enterprise_desc">适合集团型进出口商、大型国际物流企业</p>
+                    <ul class="mt-4 mb-0 p-0 list-none flex flex-col gap-2 text-xs text-fg-2">
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="ent_f1"><strong class="font-mono-num text-fg">600</strong> 票/月（含 +60 票 10% 弹性缓冲）</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="ent_f2"><strong class="font-mono-num text-fg">20</strong> 个工作区席位</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="ent_f3">L1 无限页 + L2 扫描 <strong class="font-mono-num text-fg">500</strong> 页/月</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="ent_f4">专属单证模板映射优先响应 · 合规对账支持</span></li>
+                    </ul>
+                  </div>
+                  <button type="button" class="tdg-btn tdg-btn-secondary w-full" data-open-upgrade="enterprise_usd">
+                    <span data-i18n="btn_upgrade_ent">升级至 Enterprise</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANEL 2: Mainland China CNY Plans (¥299 / ¥899 Corporate Invoice Reservation) -->
+            <div id="panel-cny" role="tabpanel" aria-labelledby="tab-cny" class="flex flex-col gap-4" hidden>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-2 px-3 py-2 rounded" style="background: var(--surface-warm); border: 1px solid var(--border-soft);">
+                <span class="inline-flex items-center gap-1.5">
+                  <i class="ph ph-buildings text-fg-2 text-sm"></i>
+                  <span data-i18n="cny_bound_note">中国大陆主体人民币区专属方案 · 支持对公银行转账与增值税专用/普通发票预约开具（需工作区注册地为中国大陆）</span>
+                </span>
+                <span class="font-mono-num text-muted" data-i18n="cny_currency_lock">REGION BOUND: CNY</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 外贸版 ¥299 -->
+                <div class="tdg-plan-card p-5 flex flex-col justify-between gap-5">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="text-base font-semibold text-fg m-0" data-i18n="cn_exporter_name">外贸版</h4>
+                      <span class="tdg-badge tdg-badge-neutral" data-i18n="badge_cny_vat">支持专票/普票</span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-1.5">
+                      <span class="font-mono-num text-2xl font-bold text-fg">¥299</span>
+                      <span class="text-xs text-muted" data-i18n="per_month">/ 月</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-xs text-muted" data-i18n="cn_exp_desc">适合国内工贸一体与自营出口企业日常单证核验</p>
+                    <ul class="mt-4 mb-0 p-0 list-none flex flex-col gap-2 text-xs text-fg-2">
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_exp_f1"><strong class="font-mono-num text-fg">40</strong> 票/月（含 +4 票 10% 弹性缓冲）</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_exp_f2"><strong class="font-mono-num text-fg">2</strong> 个工作区席位</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_exp_f3">L1 电子单无限页 + L2 扫描 <strong class="font-mono-num text-fg">30</strong> 页/月</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_exp_f4">对公打款人工快速核销 · 提供数电专票/普票</span></li>
+                    </ul>
+                  </div>
+                  <button type="button" class="tdg-btn tdg-btn-secondary w-full" data-open-upgrade="exporter_cny">
+                    <i class="ph ph-receipt text-sm"></i>
+                    <span data-i18n="btn_cny_reserve">对公开票与开通预约</span>
+                  </button>
+                </div>
+
+                <!-- 货代版 ¥899 -->
+                <div class="tdg-plan-card tdg-plan-card-featured p-5 flex flex-col justify-between gap-5">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <h4 class="text-base font-semibold text-fg m-0" data-i18n="cn_forwarder_name">货代版</h4>
+                      <span class="tdg-badge tdg-badge-accent" data-i18n="badge_recommended">推荐方案</span>
+                    </div>
+                    <div class="mt-3 flex items-baseline gap-1.5">
+                      <span class="font-mono-num text-2xl font-bold text-fg">¥899</span>
+                      <span class="text-xs text-muted" data-i18n="per_month">/ 月</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-xs text-muted" data-i18n="cn_fwd_desc">适合国内一级货代、报关行与多客户单证操作中心</p>
+                    <ul class="mt-4 mb-0 p-0 list-none flex flex-col gap-2 text-xs text-fg-2">
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_fwd_f1"><strong class="font-mono-num text-fg">200</strong> 票/月（含 +20 票 10% 弹性缓冲）</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_fwd_f2"><strong class="font-mono-num text-fg">5</strong> 个工作区席位</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_fwd_f3">L1 电子单无限页 + L2 扫描 <strong class="font-mono-num text-fg">150</strong> 页/月</span></li>
+                      <li class="flex items-start gap-2"><i class="ph ph-check text-success text-sm shrink-0 mt-0.5"></i><span data-i18n="cn_fwd_f4">勘误清单去标白牌 · 1 对 1 对公合同与专票支持</span></li>
+                    </ul>
+                  </div>
+                  <button type="button" class="tdg-btn tdg-btn-primary w-full" data-open-upgrade="forwarder_cny">
+                    <i class="ph ph-receipt text-sm"></i>
+                    <span data-i18n="btn_cny_reserve">对公开票与开通预约</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             BLOCK 3: 数据隐私与自动擦除策略 (Privacy & Auto-Wipe Policy)
+             ========================================================= -->
+        <section id="block-privacy" class="tdg-stagger-item flex flex-col gap-4" aria-labelledby="heading-privacy">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <div class="tdg-caps" data-i18n="sec3_eyebrow">03 · DATA PRIVACY &amp; ZERO-RETENTION</div>
+              <h2 id="heading-privacy" class="tdg-heading-xl mt-1" data-i18n="sec3_title">数据隐私与自动擦除策略</h2>
+            </div>
+            <span class="text-xs text-muted inline-flex items-center gap-1.5">
+              <i class="ph ph-shield-check text-sm text-fg-2"></i>
+              <span data-i18n="sec3_rbac">仅工作区管理员（Admin）可修改留存周期或执行全量擦除</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Left 7 cols: Default Auto-Wipe Retention Selector -->
+            <div class="tdg-card p-5 lg:col-span-7 flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="tdg-heading-lg m-0" data-i18n="retention_title">默认原件自动擦除周期</h3>
+                  <span id="savedRetentionBadge" class="tdg-badge tdg-badge-neutral">当前生效：7 天</span>
+                </div>
+                <p class="mt-2 mb-0 text-sm text-fg-2 leading-relaxed" data-i18n="retention_desc">
+                  审单完成后到期自动物理删除磁盘源单（PDF/Excel），同步清空数据库商业单价、总额与客户地址明文，仅留存 180 天脱敏 SHA-256 哈希存证。
+                </p>
+
+                <!-- 4-Option Retention Radio Group -->
+                <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="radiogroup" aria-label="Default Auto-Wipe Retention Period">
+                  <button type="button" role="radio" class="tdg-retention-option" data-retention-days="1" aria-checked="false">
+                    <span class="font-mono-num text-base font-semibold text-fg" data-i18n="ret_24h">24 小时</span>
+                    <span class="text-xs text-muted" data-i18n="ret_24h_sub">次日极速清场</span>
+                  </button>
+                  <button type="button" role="radio" class="tdg-retention-option" data-retention-days="7" aria-checked="true">
+                    <div class="flex items-center gap-1.5 w-full justify-between">
+                      <span class="font-mono-num text-base font-semibold text-fg" data-i18n="ret_7d">7 天</span>
+                      <span class="font-mono-num text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background: var(--surface-warm); color: var(--fg-2);" data-i18n="ret_default_tag">默认</span>
+                    </div>
+                    <span class="text-xs text-muted" data-i18n="ret_7d_sub">推荐截单复核窗</span>
+                  </button>
+                  <button type="button" role="radio" class="tdg-retention-option" data-retention-days="30" aria-checked="false">
+                    <span class="font-mono-num text-base font-semibold text-fg" data-i18n="ret_30d">30 天</span>
+                    <span class="text-xs text-muted" data-i18n="ret_30d_sub">月度核销留档</span>
+                  </button>
+                  <button type="button" role="radio" class="tdg-retention-option" data-retention-days="60" aria-checked="false">
+                    <span class="font-mono-num text-base font-semibold text-fg" data-i18n="ret_60d">60 天</span>
+                    <span class="text-xs text-muted" data-i18n="ret_60d_sub">长航线对账留存</span>
+                  </button>
+                </div>
+
+                <!-- Dynamic Shorten-Period Warning (shown only if selecting shorter than saved) -->
+                <div id="shortenWarning" class="tdg-callout-warn mt-3 px-3.5 py-2.5 flex items-start gap-2.5 text-xs" hidden>
+                  <i class="ph-fill ph-clock-countdown text-warn text-base shrink-0 mt-0.5"></i>
+                  <span id="shortenWarningText" class="leading-relaxed text-fg"></span>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t tdg-divider flex flex-wrap items-center justify-between gap-3">
+                <span class="text-xs text-muted font-mono-num" id="retentionUpdatedAt">上次更新：2026-12-01 09:00 · Admin</span>
+                <button id="saveRetentionBtn" type="button" class="tdg-btn tdg-btn-secondary" disabled>
+                  <i class="ph ph-floppy-disk text-sm"></i>
+                  <span data-i18n="btn_save_retention">保存擦除策略</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right 5 cols: Admin High-Risk Emergency Wipe -->
+            <div class="tdg-card p-5 lg:col-span-5 flex flex-col justify-between gap-4" style="border-top: 2px solid var(--danger);">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="tdg-heading-lg m-0" data-i18n="wipe_all_title">全量历史原件立即擦除</h3>
+                  <span class="tdg-badge tdg-badge-danger">
+                    <i class="ph ph-lock-key text-xs"></i>
+                    <span>ADMIN</span>
+                  </span>
+                </div>
+                <p class="mt-2 mb-0 text-xs text-fg-2 leading-relaxed" data-i18n="wipe_all_desc">
+                  应客户保密审计要求或大单出运结束后，可立刻粉碎当前工作区全部留存源单与商业明文，并即时写入脱敏 SHA-256 存证日志。
+                </p>
+
+                <!-- Active Un-wiped Inventory Readout -->
+                <div class="mt-4 p-3.5 rounded-md" style="background: var(--surface-warm); border: 1px solid var(--border);">
+                  <div class="text-xs text-muted mb-1" data-i18n="active_originals_label">当前留存未擦除原件</div>
+                  <div class="flex items-baseline gap-3">
+                    <span class="font-mono-num text-xl font-semibold text-fg" id="activeAuditCount">6</span>
+                    <span class="text-xs text-fg-2" data-i18n="unit_audits">票任务</span>
+                    <span class="text-muted">·</span>
+                    <span class="font-mono-num text-xl font-semibold text-fg" id="activeFileCount">19</span>
+                    <span class="text-xs text-fg-2" data-i18n="unit_files">份 PDF/Excel 源单</span>
+                  </div>
+                  <div class="mt-2 text-xs text-muted flex items-start gap-1.5">
+                    <i class="ph ph-info text-sm shrink-0 mt-0.5"></i>
+                    <span data-i18n="masters_safe_note">仅清理票次源单与明文，绝不误删「客户抬头主数据」库中已沉淀的标准抬头与 HS 编码。</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t tdg-divider flex flex-col gap-2">
+                <button id="openWipeAllBtn" type="button" class="tdg-btn tdg-btn-danger w-full">
+                  <i class="ph ph-trash text-base"></i>
+                  <span data-i18n="btn_wipe_all">全量历史原件立即擦除</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             BLOCK 4: 180 天脱敏擦除存证日志表 (180-Day Wipe Receipt Ledger)
+             ========================================================= -->
+        <section id="block-ledger" class="tdg-stagger-item flex flex-col gap-4" aria-labelledby="heading-ledger">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <div class="tdg-caps" data-i18n="sec4_eyebrow">04 · IMMUTABLE COMPLIANCE RECEIPTS</div>
+              <h2 id="heading-ledger" class="tdg-heading-xl mt-1" data-i18n="sec4_title">180 天脱敏擦除存证日志表</h2>
+            </div>
+            <div class="text-xs text-muted font-mono-num" id="ledgerTotalHeader" data-i18n="ledger_retention_tag">零商业明文 · SHA-256 防篡改留存 180 天</div>
+          </div>
+
+          <div class="tdg-card overflow-hidden">
+            <!-- Toolbar: Search + Trigger Pill Filters -->
+            <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <!-- Search Input -->
+              <div class="relative w-full lg:max-w-sm">
+                <i class="ph ph-magnifying-glass text-base text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="ledgerSearchInput"
+                  type="search"
+                  maxlength="64"
+                  class="tdg-input pl-9"
+                  data-i18n-placeholder="ledger_search_ph"
+                  placeholder="搜索票次号或 SHA-256 哈希前缀..."
+                  aria-label="Search audit ref or SHA-256 hash"
+                />
+              </div>
+
+              <!-- Trigger Type Pill Filters -->
+              <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by wipe trigger">
+                <button type="button" class="tdg-filter-pill" data-trigger-filter="ALL" aria-pressed="true">
+                  <span data-i18n="filter_all">全部</span>
+                  <span class="font-mono-num text-xs opacity-75" id="countAll">24</span>
+                </button>
+                <button type="button" class="tdg-filter-pill" data-trigger-filter="AUTO_RETENTION" aria-pressed="false">
+                  <span data-i18n="filter_auto">到期自动擦除</span>
+                  <span class="font-mono-num text-xs opacity-75" id="countAuto">14</span>
+                </button>
+                <button type="button" class="tdg-filter-pill" data-trigger-filter="MANUAL_SINGLE" aria-pressed="false">
+                  <span data-i18n="filter_manual">单票手动擦除</span>
+                  <span class="font-mono-num text-xs opacity-75" id="countManual">6</span>
+                </button>
+                <button type="button" class="tdg-filter-pill" data-trigger-filter="ADMIN_BULK" aria-pressed="false">
+                  <span data-i18n="filter_bulk">管理员全量擦除</span>
+                  <span class="font-mono-num text-xs opacity-75" id="countBulk">4</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Responsive Data Table -->
+            <div class="overflow-x-auto">
+              <table class="tdg-table" aria-label="180-Day Redacted Wipe Receipt Ledger">
+                <thead>
+                  <tr>
+                    <th data-i18n="col_ref">票次号</th>
+                    <th data-i18n="col_sha">原件 SHA-256 哈希（脱敏）</th>
+                    <th data-i18n="col_time">擦除时间（本地时区）</th>
+                    <th data-i18n="col_trigger">触发方式</th>
+                    <th data-i18n="col_expires">存证留存至</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerTableBody">
+                  <!-- Rendered via JS from realistic 24-record compliance dataset -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Pagination Footer -->
+            <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background: var(--surface-warm); border-top: 1px solid var(--border-soft);">
+              <div class="text-xs text-muted font-mono-num" id="ledgerPaginationInfo">
+                显示第 1–12 条，共 24 条存证记录
+              </div>
+              <div class="flex items-center gap-1.5" id="ledgerPaginationControls">
+                <!-- Dynamic page buttons -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Compliance Footer Note -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted px-1">
+            <span data-i18n="ledger_footer_note">为兼顾隐私最小化与合规可审计，原件及商业明文一经擦除即永久销毁，仅留存脱敏 SHA-256 存证满 180 天后自动清理。</span>
+          </div>
+        </section>
+
+        <!-- Global Legal Disclaimer Footer -->
+        <footer class="pt-4 pb-8 border-t tdg-border-main flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted">
+          <p class="m-0 leading-relaxed max-w-3xl" data-i18n="global_disclaimer">
+            TradeDocGuard 提供确定性规则辅助预检与原件受控擦除服务，不构成银行 UCP 600 法律终审或清关担保；单票挽损估值仅供参考，客户仍须在正式交单前完成人工复核。
+          </p>
+          <div class="font-mono-num shrink-0 flex items-center gap-3">
+            <span>v1.0.4</span>
+            <span>·</span>
+            <span>support@tradedocguard.com</span>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 1: 转发老板代付链接弹窗 (Generate Pay-by-Boss Link)
+       ========================================================= -->
+  <div id="bossPayModal" class="tdg-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bossPayTitle" hidden>
+    <div class="tdg-modal-panel">
+      <div class="px-5 py-4 border-b tdg-border-main flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i class="ph ph-paper-plane-tilt text-lg text-accent"></i>
+          <h3 id="bossPayTitle" class="tdg-heading-lg m-0" data-i18n="boss_modal_title">生成转发老板代付链接</h3>
+        </div>
+        <button type="button" class="tdg-icon-btn" data-close-modal="bossPayModal" aria-label="Close">
+          <i class="ph ph-x text-sm"></i>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4">
+        <!-- Recommended Plan Selector -->
+        <div>
+          <label for="bossPlanSelect" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="boss_plan_label">推荐升级套餐（按当前结算区锁定）</label>
+          <select id="bossPlanSelect" class="tdg-input">
+            <option value="forwarder_usd">Forwarder · $149 / 月（200 票 · 5 席位 · 白牌勘误）</option>
+            <option value="enterprise_usd">Enterprise · $399 / 月（600 票 · 20 席位 · 专属模板映射）</option>
+          </select>
+        </div>
+
+        <!-- Read-only Generated Share Link -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="bossLinkInput" class="text-xs font-semibold text-fg" data-i18n="boss_link_label">脱敏只读代付链接</label>
+            <span class="font-mono-num text-xs text-muted" data-i18n="boss_link_expiry">高熵令牌 · 7 天内有效</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="bossLinkInput" type="text" readonly class="tdg-input font-mono-num text-xs" value="https://app.tradedocguard.com/pay-by-boss/pb_9f4e2a8c71d0b5e3?plan=forwarder_usd" />
+            <button id="copyBossLinkBtn" type="button" class="tdg-btn tdg-btn-secondary shrink-0">
+              <i class="ph ph-copy text-sm"></i>
+              <span data-i18n="btn_copy_link">复制链接</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Pre-written Reimbursement Pitch (CN / EN switchable) -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="bossPitchText" class="text-xs font-semibold text-fg" data-i18n="boss_pitch_label">请款汇报话术（自动带入本月挽损实绩）</label>
+            <div class="tdg-segment">
+              <button type="button" class="tdg-segment-btn" data-pitch-lang="zh" aria-pressed="true">中文话术</button>
+              <button type="button" class="tdg-segment-btn" data-pitch-lang="en" aria-pressed="false">EN Pitch</button>
+            </div>
+          </div>
+          <textarea id="bossPitchText" rows="5" class="tdg-textarea font-mono-num text-xs" readonly></textarea>
+        </div>
+
+        <!-- Redacted Privacy Guarantee -->
+        <div class="tdg-callout-info px-3.5 py-2.5 flex items-start gap-2 text-xs">
+          <i class="ph-fill ph-shield-check text-success text-base shrink-0 mt-0.5"></i>
+          <span data-i18n="boss_privacy_note">该链接仅包含脱敏挽损汇总（6 处红灯 / 预估 $1,450）与套餐付款入口，<strong>不包含</strong>任何发票原件、客户抬头或成交单价。</span>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t tdg-border-main flex items-center justify-end gap-2.5" style="background: var(--surface-warm);">
+        <button type="button" class="tdg-btn tdg-btn-secondary" data-close-modal="bossPayModal" data-i18n="btn_close">关闭</button>
+        <button id="copyBossPitchBtn" type="button" class="tdg-btn tdg-btn-primary">
+          <i class="ph ph-clipboard-text text-sm"></i>
+          <span data-i18n="btn_copy_pitch">复制完整请款话术</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: 套餐升级 / 国内对公开票预约弹窗
+       ========================================================= -->
+  <div id="upgradeModal" class="tdg-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="upgradeModalTitle" hidden>
+    <div class="tdg-modal-panel">
+      <div class="px-5 py-4 border-b tdg-border-main flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i class="ph ph-receipt text-lg text-accent"></i>
+          <h3 id="upgradeModalTitle" class="tdg-heading-lg m-0" data-i18n="upg_modal_title">套餐升级与开通登记</h3>
+        </div>
+        <button type="button" class="tdg-icon-btn" data-close-modal="upgradeModal" aria-label="Close">
+          <i class="ph ph-x text-sm"></i>
+        </button>
+      </div>
+
+      <form id="upgradeForm" novalidate>
+        <div id="upgradeFormFields" class="p-5 flex flex-col gap-4">
+          <!-- Selected Plan Banner -->
+          <div class="px-3.5 py-3 rounded-md flex items-center justify-between gap-2" style="background: var(--surface-warm); border: 1px solid var(--border);">
+            <div>
+              <div class="text-xs text-muted" data-i18n="upg_target_label">目标升级方案</div>
+              <div id="upgPlanSummary" class="text-sm font-semibold text-fg mt-0.5 font-mono-num">Forwarder · $149 / 月</div>
+            </div>
+            <span id="upgRegionBadge" class="tdg-badge tdg-badge-neutral">USD · MoR</span>
+          </div>
+
+          <!-- Company Name -->
+          <div>
+            <label for="upgCompany" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="upg_company_label">企业 / 公司全称 *</label>
+            <input id="upgCompany" type="text" class="tdg-input" value="Pacific Rim Trading Co., Ltd." data-i18n-placeholder="ph_company" placeholder="请输入营业执照上的完整公司名称" required />
+            <p id="errCompany" class="mt-1 mb-0 text-xs text-danger" hidden></p>
+          </div>
+
+          <!-- CNY-only Fields: Tax ID & VAT Invoice Type -->
+          <div id="cnyInvoiceFields" class="flex flex-col gap-4" hidden>
+            <div>
+              <label for="upgTaxId" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="upg_taxid_label">纳税人识别号 / 统一社会信用代码 *</label>
+              <input id="upgTaxId" type="text" maxlength="20" class="tdg-input font-mono-num uppercase" data-i18n-placeholder="ph_taxid" placeholder="请输入 15–20 位统一社会信用代码（如 91310115MA1K389X2B）" />
+              <p id="errTaxId" class="mt-1 mb-0 text-xs text-danger" hidden></p>
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-fg mb-1.5" data-i18n="upg_vattype_label">发票类型 *</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="flex items-center gap-2 px-3 py-2.5 rounded-md cursor-pointer text-xs font-medium text-fg" style="border: 1px solid var(--border); background: var(--surface);">
+                  <input type="radio" name="vatType" value="VAT_SPECIAL" checked />
+                  <span data-i18n="vat_special">增值税专用发票（数电）</span>
+                </label>
+                <label class="flex items-center gap-2 px-3 py-2.5 rounded-md cursor-pointer text-xs font-medium text-fg" style="border: 1px solid var(--border); background: var(--surface);">
+                  <input type="radio" name="vatType" value="VAT_NORMAL" />
+                  <span data-i18n="vat_normal">增值税普通发票</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="upgContact" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="upg_contact_label">联系人姓名 *</label>
+              <input id="upgContact" type="text" class="tdg-input" value="Claire Lin" data-i18n-placeholder="ph_contact" placeholder="财务或管理员姓名" required />
+              <p id="errContact" class="mt-1 mb-0 text-xs text-danger" hidden></p>
+            </div>
+            <div>
+              <label for="upgEmail" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="upg_email_label">工作邮箱 / 手机号 *</label>
+              <input id="upgEmail" type="text" class="tdg-input" value="claire@pacificrim.co" data-i18n-placeholder="ph_email" placeholder="手机号或工作邮箱" required />
+              <p id="errEmail" class="mt-1 mb-0 text-xs text-danger" hidden></p>
+            </div>
+          </div>
+
+          <div>
+            <label for="upgNotes" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="upg_notes_label">补充说明（选填，300 字以内）</label>
+            <textarea id="upgNotes" rows="2" maxlength="300" class="tdg-textarea" data-i18n-placeholder="ph_notes" placeholder="例如：预计对公打款时间、是否需要额外增购席位等"></textarea>
+          </div>
+        </div>
+
+        <!-- Receipt State (Shown after valid submission) -->
+        <div id="upgradeSuccessPanel" class="p-6 flex flex-col gap-3" hidden>
+          <div class="flex items-center gap-2.5">
+            <i class="ph-fill ph-check-circle text-success text-2xl"></i>
+            <div>
+              <div class="text-base font-semibold text-fg" data-i18n="upg_success_title">预约开通与开票申请已受理</div>
+              <div class="text-xs text-muted font-mono-num mt-0.5" id="upgReceiptNo">预约单号：RSV-20261214-8821</div>
+            </div>
+          </div>
+          <p class="m-0 text-sm text-fg-2 leading-relaxed" id="upgSuccessDesc"></p>
+        </div>
+
+        <div class="px-5 py-3.5 border-t tdg-border-main flex items-center justify-end gap-2.5" style="background: var(--surface-warm);">
+          <button type="button" class="tdg-btn tdg-btn-secondary" data-close-modal="upgradeModal" data-i18n="btn_cancel">取消</button>
+          <button id="submitUpgradeBtn" type="submit" class="tdg-btn tdg-btn-primary">
+            <i class="ph ph-check text-sm"></i>
+            <span data-i18n="btn_submit_upgrade">提交开通预约</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: 全量历史原件立即擦除 · 高危二次确认弹窗 (WIPE ALL)
+       ========================================================= -->
+  <div id="wipeAllModal" class="tdg-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="wipeAllTitle" data-locked="true" hidden>
+    <div class="tdg-modal-panel" style="border-top: 3px solid var(--danger);">
+      <div class="px-5 py-4 border-b tdg-border-main flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <i class="ph-fill ph-warning-octagon text-danger text-xl"></i>
+          <h3 id="wipeAllTitle" class="tdg-heading-lg m-0 text-danger" data-i18n="wipe_modal_title">确认立即擦除本工作区全部历史原件？</h3>
+        </div>
+        <button id="wipeCloseX" type="button" class="tdg-icon-btn" data-close-modal="wipeAllModal" aria-label="Close">
+          <i class="ph ph-x text-sm"></i>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4">
+        <div class="tdg-callout-danger p-3.5 text-xs sm:text-sm leading-relaxed">
+          <div class="font-semibold text-danger mb-1.5" data-i18n="wipe_scope_head">本次操作不可逆，将立即同步执行以下三步闭环：</div>
+          <ul class="m-0 pl-4 flex flex-col gap-1 text-fg">
+            <li data-i18n="wipe_step1">物理删除当前留存的 <strong class="font-mono-num" id="modalAuditCount">6</strong> 票共 <strong class="font-mono-num" id="modalFileCount">19</strong> 份源单 PDF / Excel 文件；</li>
+            <li data-i18n="wipe_step2">彻底清空数据库中所有单价、总额、客户地址等商业明文（安全覆写）；</li>
+            <li data-i18n="wipe_step3">为每票自动生成 180 天脱敏 SHA-256 存证记录并写入下方合规台账。</li>
+          </ul>
+          <div class="mt-2 pt-2 border-t text-xs text-fg-2" style="border-color: color-mix(in oklab, var(--danger), transparent 76%);" data-i18n="wipe_masters_boundary">
+            安全边界：「客户抬头与 HS 编码库」中您主动沉淀的标准主数据不受任何影响。
+          </div>
+        </div>
+
+        <!-- Exact WIPE ALL Confirmation Input -->
+        <div>
+          <label for="wipeConfirmInput" class="block text-xs font-semibold text-fg mb-1.5" data-i18n="wipe_input_label">
+            请输入 <code class="font-mono-num px-1.5 py-0.5 rounded text-danger" style="background: color-mix(in oklab, var(--danger), transparent 90%);">WIPE ALL</code>（严格区分大小写）以解锁确认按钮
+          </label>
+          <input
+            id="wipeConfirmInput"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            class="tdg-input font-mono-num"
+            placeholder="WIPE ALL"
+          />
+        </div>
+
+        <!-- Irreversible Checkbox -->
+        <label class="flex items-start gap-2.5 text-xs text-fg cursor-pointer select-none">
+          <input id="wipeAckCheckbox" type="checkbox" class="mt-0.5 shrink-0" />
+          <span data-i18n="wipe_ack_label">我已知晓本工作区全部历史原件与商业明文将被永久销毁且无法恢复</span>
+        </label>
+
+        <!-- Execution Progress Message -->
+        <div id="wipeExecutingBar" class="px-3.5 py-2.5 rounded-md flex items-center gap-2.5 text-xs font-medium text-fg" style="background: var(--surface-warm); border: 1px solid var(--border);" hidden>
+          <i class="ph ph-spinner-gap text-base text-danger animate-spin"></i>
+          <span data-i18n="wipe_executing_text">正在执行磁盘原件物理删除、数据库明文清空与 SHA-256 存证写入...</span>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t tdg-border-main flex items-center justify-end gap-2.5" style="background: var(--surface-warm);">
+        <button id="wipeCancelBtn" type="button" class="tdg-btn tdg-btn-secondary" data-close-modal="wipeAllModal" data-i18n="btn_cancel">取消</button>
+        <button id="confirmWipeAllBtn" type="button" class="tdg-btn tdg-btn-danger-solid" disabled>
+          <i class="ph ph-trash text-sm"></i>
+          <span data-i18n="btn_confirm_wipe">确认立即全量擦除</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===========================================================
+         1. Bilingual Dictionary (EN / 中文 · Strictly Decoupled from Currency)
+         =========================================================== */
+      const I18N = {
+        zh: {
+          workspace_name: '太平洋进出口贸易',
+          nav_group: '工作台导航',
+          nav_audits: '审单任务台',
+          nav_masters: '客户抬头主数据',
+          nav_settings: '配额与隐私设置',
+          user_name: '林静 · Claire Lin',
+          role_admin: '管理员 Admin',
+          sign_out: '退出',
+          logout_full: '退出登录',
+          page_title: '配额计费与隐私设置',
+          topbar_quota: '本月已用 34 / 40 票 · 85%',
+          sec1_eyebrow: '01 · USAGE & METERING',
+          sec1_title: '套餐与月度配额看板',
+          region_lock_pill: '账单结算区：USD · 海外美元区',
+          billing_cycle: '周期 2026-12-01 至 2026-12-31',
+          current_plan_label: '当前套餐',
+          plan_active: '生效中',
+          seats_label: '席位占用',
+          reset_label: '下次重置',
+          view_upgrade_plans: '查看升级方案',
+          quota_runs_title: '月度审单票次',
+          quota_runs_sub: '基础月额 40 票 · 含 10% 弹性缓冲（最多可平滑透支 +4 票）',
+          badge_85_warn: '已用 85% · 预警',
+          quota_runs_denom: '/ 40 票（基础上限）',
+          quota_runs_rem: '剩余 6 票 + 4 票弹性缓冲',
+          tick_80: '80% 预警线 (32)',
+          tick_buffer: '40 基础 · 44 缓冲上限',
+          warn_85_body: '本月审单票次已使用 <strong class="font-mono-num">85%</strong>（剩余 <strong class="font-mono-num">6</strong> 票）。达到 100% 后将自动启用 <strong class="font-mono-num">10%</strong> 弹性缓冲（额外 <strong class="font-mono-num">+4</strong> 票，保障紧急截单不中断）；建议提前升级或转发老板代付。',
+          l2_title: 'L2 扫描件兜底页数',
+          l2_sub: '仅用于纯图片/盖章扫描件视觉识别',
+          l1_unlimited_badge: 'L1 电子单无限页',
+          l2_denom: '/ 30 页',
+          l2_rem: '已用 70% · 余 9 页',
+          l2_tick_80: '80% 预警线 (24 页)',
+          l2_note: '原生电子 PDF / Excel 发票与装箱单走 L1 确定性直读，<strong>无限页且不消耗 L2 配额</strong>；L2 用尽后仍可跳过扫描件先核电子单。',
+          rules_title: '透明计量说明：什么算「1 票」？',
+          rule1_head: '单票文件集边界',
+          rule1_body: '每新建 1 票锁定该次初始上传单据（最多 <span class="font-mono-num font-medium text-fg">4</span> 份文件、合计 <span class="font-mono-num font-medium text-fg">≤30</span> 页、单文件 <span class="font-mono-num font-medium text-fg">≤20MB</span>）。',
+          rule2_head: '同票纠偏重跑免费',
+          rule2_body: '同一票内修正识别误差或微调单证字段并重跑 30 条硬规则，<strong>绝不重复扣减票次</strong>。',
+          rule3_head: '瞬检拦截不扣额',
+          rule3_body: '上传瞬间被安全闸门拦截的加密 PDF、损坏文件或超限/压缩炸弹文件，<strong>不扣除任何票次</strong>。',
+          rule4_head: '10% 弹性缓冲保障',
+          rule4_body: '正式套餐超额自动解锁 <span class="font-mono-num font-medium text-fg">+10%</span> 缓冲票次（本套餐 <span class="font-mono-num font-medium text-fg">+4</span> 票），保障截单高峰不断流；试用 2 票无缓冲。',
+          sec2_eyebrow: '02 · ROI SUMMARY & PLANS',
+          sec2_title: '本月挽损估算与套餐升级',
+          sec2_sub: '量化团队核单回本账 · 支持一键转发老板或财务代付',
+          roi_eyebrow: 'MONTHLY LOSS-PREVENTION LEDGER',
+          roi_title: '本月审单挽损估算汇总',
+          btn_boss_pay: '转发老板代付',
+          kpi_p0_label: '本月拦截 P0 致命红灯',
+          kpi_p0_unit: '处致命不符点',
+          kpi_p0_detail: '含金额尾差 2 · 抬头后缀 3 · 毛净重倒挂 1',
+          kpi_saved_label: '预估避免改单/滞港费',
+          kpi_saved_range: '参考区间 $1,150 – $1,750',
+          kpi_hours_label: '累计节省人工核单',
+          kpi_hours_unit: '小时',
+          kpi_hours_detail: '按已审 34 票 × 均值 20 分钟/票计',
+          kpi_last_label: '最近 1 票拦截摘要',
+          kpi_last_detail: 'R04 总价尾差 + R24 抬头差异 · 估省 $450',
+          roi_disclaimer: '估算基于外贸实务常见船代改单费（$100–$300/次）、L/C 不符点扣费（$50–$300/次）及滞港查验参考均值，仅作内部效能评估，不构成保证零不符点或经济赔付承诺。',
+          decouple_title: '结算币种按工作区账单地区严格绑定',
+          decouple_desc: '切换顶部 <strong class="font-mono-num text-fg-2">EN / 中文</strong> 界面语言<strong>不会</strong>改变报价与结算币种，杜绝跨区串价。下方标签可分别查看海外美元区（MoR）与中国大陆人民币区（对公开票预约）方案。',
+          tab_usd: '海外美元区 · USD',
+          tab_cny: '中国大陆区 · CNY 对公开票',
+          usd_bound_note: '当前工作区已绑定：海外美元区（USD · MoR 全球合规收款与自动账单）',
+          usd_currency_lock: 'CURRENCY LOCKED: USD',
+          cny_bound_note: '中国大陆主体人民币区专属方案 · 支持对公银行转账与增值税专用/普通发票预约开具（需工作区注册地为中国大陆）',
+          cny_currency_lock: 'REGION BOUND: CNY',
+          badge_current_plan: '当前方案',
+          badge_recommended: '推荐升级',
+          badge_cny_vat: '支持专票/普票',
+          per_month: '/ 月',
+          exporter_desc: '适合中小型外贸出口工厂与独立单证团队',
+          exp_f1: '<strong class="font-mono-num text-fg">40</strong> 票/月（含 +4 票 10% 弹性缓冲）',
+          exp_f2: '<strong class="font-mono-num text-fg">2</strong> 个工作区席位',
+          exp_f3: 'L1 无限页 + L2 扫描 <strong class="font-mono-num text-fg">30</strong> 页/月',
+          exp_f4: '勘误清单含轻品牌署名 · 180 天存证',
+          btn_in_use: '当前使用中',
+          forwarder_desc: '适合高频出运货代、多客户单证中心',
+          fwd_f1: '<strong class="font-mono-num text-fg">200</strong> 票/月（含 +20 票 10% 弹性缓冲）',
+          fwd_f2: '<strong class="font-mono-num text-fg">5</strong> 个席位（增席 <span class="font-mono-num">$15</span>/月）',
+          fwd_f3: 'L1 无限页 + L2 扫描 <strong class="font-mono-num text-fg">150</strong> 页/月',
+          fwd_f4: '勘误清单去标白牌 · 客户主数据批量导入',
+          btn_upgrade_fwd: '升级至 Forwarder',
+          enterprise_desc: '适合集团型进出口商、大型国际物流企业',
+          ent_f1: '<strong class="font-mono-num text-fg">600</strong> 票/月（含 +60 票 10% 弹性缓冲）',
+          ent_f2: '<strong class="font-mono-num text-fg">20</strong> 个工作区席位',
+          ent_f3: 'L1 无限页 + L2 扫描 <strong class="font-mono-num text-fg">500</strong> 页/月',
+          ent_f4: '专属单证模板映射优先响应 · 合规对账支持',
+          btn_upgrade_ent: '升级至 Enterprise',
+          cn_exporter_name: '外贸版',
+          cn_exp_desc: '适合国内工贸一体与自营出口企业日常单证核验',
+          cn_exp_f1: '<strong class="font-mono-num text-fg">40</strong> 票/月（含 +4 票 10% 弹性缓冲）',
+          cn_exp_f2: '<strong class="font-mono-num text-fg">2</strong> 个工作区席位',
+          cn_exp_f3: 'L1 电子单无限页 + L2 扫描 <strong class="font-mono-num text-fg">30</strong> 页/月',
+          cn_exp_f4: '对公打款人工快速核销 · 提供数电专票/普票',
+          cn_forwarder_name: '货代版',
+          cn_fwd_desc: '适合国内一级货代、报关行与多客户单证操作中心',
+          cn_fwd_f1: '<strong class="font-mono-num text-fg">200</strong> 票/月（含 +20 票 10% 弹性缓冲）',
+          cn_fwd_f2: '<strong class="font-mono-num text-fg">5</strong> 个工作区席位',
+          cn_fwd_f3: 'L1 电子单无限页 + L2 扫描 <strong class="font-mono-num text-fg">150</strong> 页/月',
+          cn_fwd_f4: '勘误清单去标白牌 · 1 对 1 对公合同与专票支持',
+          btn_cny_reserve: '对公开票与开通预约',
+          sec3_eyebrow: '03 · DATA PRIVACY & ZERO-RETENTION',
+          sec3_title: '数据隐私与自动擦除策略',
+          sec3_rbac: '仅工作区管理员（Admin）可修改留存周期或执行全量擦除',
+          retention_title: '默认原件自动擦除周期',
+          retention_desc: '审单完成后到期自动物理删除磁盘源单（PDF/Excel），同步清空数据库商业单价、总额与客户地址明文，仅留存 180 天脱敏 SHA-256 哈希存证。',
+          ret_24h: '24 小时',
+          ret_24h_sub: '次日极速清场',
+          ret_7d: '7 天',
+          ret_default_tag: '默认',
+          ret_7d_sub: '推荐截单复核窗',
+          ret_30d: '30 天',
+          ret_30d_sub: '月度核销留档',
+          ret_60d: '60 天',
+          ret_60d_sub: '长航线对账留存',
+          btn_save_retention: '保存擦除策略',
+          wipe_all_title: '全量历史原件立即擦除',
+          wipe_all_desc: '应客户保密审计要求或大单出运结束后，可立刻粉碎当前工作区全部留存源单与商业明文，并即时写入脱敏 SHA-256 存证日志。',
+          active_originals_label: '当前留存未擦除原件',
+          unit_audits: '票任务',
+          unit_files: '份 PDF/Excel 源单',
+          masters_safe_note: '仅清理票次源单与明文，绝不误删「客户抬头主数据」库中已沉淀的标准抬头与 HS 编码。',
+          btn_wipe_all: '全量历史原件立即擦除',
+          sec4_eyebrow: '04 · IMMUTABLE COMPLIANCE RECEIPTS',
+          sec4_title: '180 天脱敏擦除存证日志表',
+          ledger_retention_tag: '零商业明文 · SHA-256 防篡改留存 180 天',
+          ledger_search_ph: '搜索票次号或 SHA-256 哈希前缀...',
+          filter_all: '全部',
+          filter_auto: '到期自动擦除',
+          filter_manual: '单票手动擦除',
+          filter_bulk: '管理员全量擦除',
+          col_ref: '票次号',
+          col_sha: '原件 SHA-256 哈希（脱敏）',
+          col_time: '擦除时间（本地时区）',
+          col_trigger: '触发方式',
+          col_expires: '存证留存至',
+          ledger_footer_note: '为兼顾隐私最小化与合规可审计，原件及商业明文一经擦除即永久销毁，仅留存脱敏 SHA-256 存证满 180 天后自动清理。',
+          global_disclaimer: 'TradeDocGuard 提供确定性规则辅助预检与原件受控擦除服务，不构成银行 UCP 600 法律终审或清关担保；单票挽损估值仅供参考，客户仍须在正式交单前完成人工复核。',
+          boss_modal_title: '生成转发老板代付链接',
+          boss_plan_label: '推荐升级套餐（按当前结算区锁定）',
+          boss_link_label: '脱敏只读代付链接',
+          boss_link_expiry: '高熵令牌 · 7 天内有效',
+          btn_copy_link: '复制链接',
+          boss_pitch_label: '请款汇报话术（自动带入本月挽损实绩）',
+          boss_privacy_note: '该链接仅包含脱敏挽损汇总（6 处红灯 / 预估 $1,450）与套餐付款入口，<strong>不包含</strong>任何发票原件、客户抬头或成交单价。',
+          btn_close: '关闭',
+          btn_copy_pitch: '复制完整请款话术',
+          upg_modal_title: '套餐升级与开通登记',
+          upg_target_label: '目标升级方案',
+          upg_company_label: '企业 / 公司全称 *',
+          upg_taxid_label: '纳税人识别号 / 统一社会信用代码 *',
+          upg_vattype_label: '发票类型 *',
+          vat_special: '增值税专用发票（数电）',
+          vat_normal: '增值税普通发票',
+          upg_contact_label: '联系人姓名 *',
+          upg_email_label: '工作邮箱 / 手机号 *',
+          upg_notes_label: '补充说明（选填，300 字以内）',
+          upg_success_title: '预约开通与开票申请已受理',
+          btn_cancel: '取消',
+          btn_submit_upgrade: '提交开通预约',
+          wipe_modal_title: '确认立即擦除本工作区全部历史原件？',
+          wipe_scope_head: '本次操作不可逆，将立即同步执行以下三步闭环：',
+          wipe_step1: '物理删除当前留存的 <strong class="font-mono-num" id="modalAuditCount">6</strong> 票共 <strong class="font-mono-num" id="modalFileCount">19</strong> 份源单 PDF / Excel 文件；',
+          wipe_step2: '彻底清空数据库中所有单价、总额、客户地址等商业明文（安全覆写）；',
+          wipe_step3: '为每票自动生成 180 天脱敏 SHA-256 存证记录并写入下方合规台账。',
+          wipe_masters_boundary: '安全边界：「客户抬头与 HS 编码库」中您主动沉淀的标准主数据不受任何影响。',
+          wipe_input_label: '请输入 <code class="font-mono-num px-1.5 py-0.5 rounded text-danger" style="background: color-mix(in oklab, var(--danger), transparent 90%);">WIPE ALL</code>（严格区分大小写）以解锁确认按钮',
+          wipe_ack_label: '我已知晓本工作区全部历史原件与商业明文将被永久销毁且无法恢复',
+          wipe_executing_text: '正在执行磁盘原件物理删除、数据库明文清空与 SHA-256 存证写入...',
+          btn_confirm_wipe: '确认立即全量擦除',
+          ph_company: '请输入营业执照上的完整公司名称',
+          ph_taxid: '请输入 15–20 位统一社会信用代码（如 91310115MA1K389X2B）',
+          ph_contact: '财务或管理员姓名',
+          ph_email: '手机号或工作邮箱',
+          ph_notes: '例如：预计对公打款时间、是否需要额外增购席位等',
+          trigger_auto: '到期自动擦除',
+          trigger_manual: '单票手动擦除',
+          trigger_bulk: '管理员全量擦除',
+          copy_hash: '复制 64 位',
+          copied_hash: '已复制',
+          expand_files: '展开全部',
+          collapse_files: '收起',
+          files_suffix: '份',
+          prev_page: '上一页',
+          next_page: '下一页',
+          empty_ledger: '未找到匹配的脱敏擦除存证记录，可尝试清空搜索词或切换触发方式。',
+          reset_filters: '重置筛选'
+        },
+        en: {
+          workspace_name: 'Pacific Rim Trading',
+          nav_group: 'WORKSPACE',
+          nav_audits: 'Audits',
+          nav_masters: 'Master Data',
+          nav_settings: 'Billing & Privacy',
+          user_name: 'Claire Lin',
+          role_admin: 'Admin',
+          sign_out: 'Sign out',
+          logout_full: 'Sign out',
+          page_title: 'Billing, Quota & Privacy',
+          topbar_quota: '34 / 40 runs · 85%',
+          sec1_eyebrow: '01 · USAGE & METERING',
+          sec1_title: 'Plan & Monthly Quota Dashboard',
+          region_lock_pill: 'Billing Region: USD · International',
+          billing_cycle: 'Cycle 2026-12-01 to 2026-12-31',
+          current_plan_label: 'Current Plan',
+          plan_active: 'Active',
+          seats_label: 'Seats',
+          reset_label: 'Resets on',
+          view_upgrade_plans: 'Upgrade Plans',
+          quota_runs_title: 'Monthly Audit Runs',
+          quota_runs_sub: '40 base runs/mo · Includes 10% elastic buffer (up to +4 grace runs)',
+          badge_85_warn: '85% Used · Alert',
+          quota_runs_denom: '/ 40 runs (base cap)',
+          quota_runs_rem: '6 base + 4 buffer runs left',
+          tick_80: '80% Alert (32)',
+          tick_buffer: '40 Base · 44 Buffer Cap',
+          warn_85_body: 'You have used <strong class="font-mono-num">85%</strong> of your monthly runs (<strong class="font-mono-num">6</strong> base runs remaining). At 100%, the <strong class="font-mono-num">10%</strong> elastic buffer (<strong class="font-mono-num">+4</strong> grace runs) activates automatically so cut-off deadlines stay uninterrupted.',
+          l2_title: 'L2 Scanned OCR Pages',
+          l2_sub: 'Consumed only when image-only/stamped scans invoke L2 fallback',
+          l1_unlimited_badge: 'L1 Digital Unlimited',
+          l2_denom: '/ 30 pages',
+          l2_rem: '70% used · 9 pages left',
+          l2_tick_80: '80% Alert (24 pp)',
+          l2_note: 'Native digital PDFs and Excel packing lists run on deterministic L1 extraction with <strong>unlimited pages and zero L2 consumption</strong>.',
+          rules_title: 'Transparent Metering: What Counts as "1 Run"?',
+          rule1_head: 'Locked Document Set',
+          rule1_body: 'Each new run locks one shipment upload (up to <span class="font-mono-num font-medium text-fg">4</span> files, <span class="font-mono-num font-medium text-fg">≤30</span> pages total, <span class="font-mono-num font-medium text-fg">≤20MB</span> per file).',
+          rule2_head: 'Free In-Run Re-Checks',
+          rule2_body: 'Fixing extraction edits or tweaking fields and re-running all 30 hard rules within the same shipment costs <strong>0 extra runs</strong>.',
+          rule3_head: 'Pre-Check Rejects Are Free',
+          rule3_body: 'Encrypted PDFs, corrupted files, or oversized/zip-bomb files blocked at upload gate <strong>never consume a run</strong>.',
+          rule4_head: '10% Elastic Cut-Off Buffer',
+          rule4_body: 'Paid plans unlock <span class="font-mono-num font-medium text-fg">+10%</span> grace runs (<span class="font-mono-num font-medium text-fg">+4</span> on Exporter) to prevent deadline lockouts; Free Trial (2 runs) has no buffer.',
+          sec2_eyebrow: '02 · ROI SUMMARY & PLANS',
+          sec2_title: 'Loss-Prevention ROI & Plan Upgrades',
+          sec2_sub: 'Quantify caught discrepancies · Generate a redacted Pay-by-Boss approval link',
+          roi_eyebrow: 'MONTHLY LOSS-PREVENTION LEDGER',
+          roi_title: 'Monthly Estimated Loss Prevention',
+          btn_boss_pay: 'Generate Pay-by-Boss Link',
+          kpi_p0_label: 'P0 Critical Blockers Caught',
+          kpi_p0_unit: 'discrepancies',
+          kpi_p0_detail: '2 amount mismatches · 3 legal entity diffs · 1 weight inversion',
+          kpi_saved_label: 'Est. Amendment / Demurrage Avoided',
+          kpi_saved_range: 'Reference range $1,150 – $1,750',
+          kpi_hours_label: 'Manual Checking Hours Saved',
+          kpi_hours_unit: 'hours',
+          kpi_hours_detail: 'Based on 34 audited runs × 20 min avg/run',
+          kpi_last_label: 'Latest Caught Shipment',
+          kpi_last_detail: 'R04 Total diff + R24 Consignee suffix · Est. $450 saved',
+          roi_disclaimer: 'Estimates reference typical carrier amendment fees ($100–$300), L/C discrepancy fees ($50–$300), and demurrage benchmarks for internal ROI evaluation only. Not a guarantee of zero discrepancies or financial indemnity.',
+          decouple_title: 'Billing Currency Is Strictly Bound to Workspace Region',
+          decouple_desc: 'Switching <strong class="font-mono-num text-fg-2">EN / 中文</strong> interface language <strong>never</strong> alters plan currency or pricing. Tabs below let you inspect International USD (MoR) and Mainland China CNY (Corporate VAT Invoice) tiers.',
+          tab_usd: 'International · USD',
+          tab_cny: 'Mainland China · CNY VAT',
+          usd_bound_note: 'Bound to this workspace: International USD (Merchant of Record automated billing & receipts)',
+          usd_currency_lock: 'CURRENCY LOCKED: USD',
+          cny_bound_note: 'Mainland China entities only · Supports corporate wire transfer & VAT Special/General invoice reservation',
+          cny_currency_lock: 'REGION BOUND: CNY',
+          badge_current_plan: 'Current Plan',
+          badge_recommended: 'Recommended',
+          badge_cny_vat: 'VAT Invoice',
+          per_month: '/ mo',
+          exporter_desc: 'For export manufacturers and lean documentation desks',
+          exp_f1: '<strong class="font-mono-num text-fg">40</strong> runs/mo (+4 runs 10% elastic buffer)',
+          exp_f2: '<strong class="font-mono-num text-fg">2</strong> workspace seats',
+          exp_f3: 'Unlimited L1 digital + <strong class="font-mono-num text-fg">30</strong> L2 OCR pages/mo',
+          exp_f4: 'Light-branded errata sheet · 180-day receipts',
+          btn_in_use: 'Active Plan',
+          forwarder_desc: 'For high-volume freight forwarders & multi-client desks',
+          fwd_f1: '<strong class="font-mono-num text-fg">200</strong> runs/mo (+20 runs 10% elastic buffer)',
+          fwd_f2: '<strong class="font-mono-num text-fg">5</strong> seats (extra seat <span class="font-mono-num">$15</span>/mo)',
+          fwd_f3: 'Unlimited L1 digital + <strong class="font-mono-num text-fg">150</strong> L2 OCR pages/mo',
+          fwd_f4: 'White-label errata PDF · Bulk master-data import',
+          btn_upgrade_fwd: 'Upgrade to Forwarder',
+          enterprise_desc: 'For enterprise trading groups and global logistics teams',
+          ent_f1: '<strong class="font-mono-num text-fg">600</strong> runs/mo (+60 runs 10% elastic buffer)',
+          ent_f2: '<strong class="font-mono-num text-fg">20</strong> workspace seats',
+          ent_f3: 'Unlimited L1 digital + <strong class="font-mono-num text-fg">500</strong> L2 OCR pages/mo',
+          ent_f4: 'Priority custom template mapping · Audit support',
+          btn_upgrade_ent: 'Upgrade to Enterprise',
+          cn_exporter_name: 'Exporter CN (外贸版)',
+          cn_exp_desc: 'For Mainland China export factories & trading teams',
+          cn_exp_f1: '<strong class="font-mono-num text-fg">40</strong> runs/mo (+4 runs 10% elastic buffer)',
+          cn_exp_f2: '<strong class="font-mono-num text-fg">2</strong> workspace seats',
+          cn_exp_f3: 'Unlimited L1 digital + <strong class="font-mono-num text-fg">30</strong> L2 OCR pages/mo',
+          cn_exp_f4: 'Corporate bank wire settlement · Digital VAT invoice',
+          cn_forwarder_name: 'Forwarder CN (货代版)',
+          cn_fwd_desc: 'For Mainland China freight forwarders & customs brokers',
+          cn_fwd_f1: '<strong class="font-mono-num text-fg">200</strong> runs/mo (+20 runs 10% elastic buffer)',
+          cn_fwd_f2: '<strong class="font-mono-num text-fg">5</strong> workspace seats',
+          cn_fwd_f3: 'Unlimited L1 digital + <strong class="font-mono-num text-fg">150</strong> L2 OCR pages/mo',
+          cn_fwd_f4: 'White-label errata · 1-on-1 corporate contract & VAT',
+          btn_cny_reserve: 'Reserve Corporate Invoice',
+          sec3_eyebrow: '03 · DATA PRIVACY & ZERO-RETENTION',
+          sec3_title: 'Data Privacy & Auto-Wipe Policy',
+          sec3_rbac: 'Only Workspace Admins can change retention periods or trigger bulk wipes',
+          retention_title: 'Default Auto-Wipe Retention Window',
+          retention_desc: 'Original PDF/Excel files on disk and extracted commercial plaintext (unit prices, totals, buyer addresses) are physically purged on schedule, leaving only 180-day redacted SHA-256 receipts.',
+          ret_24h: '24 Hours',
+          ret_24h_sub: 'Next-day purge',
+          ret_7d: '7 Days',
+          ret_default_tag: 'Default',
+          ret_7d_sub: 'Cut-off review window',
+          ret_30d: '30 Days',
+          ret_30d_sub: 'Monthly closing',
+          ret_60d: '60 Days',
+          ret_60d_sub: 'Long-haul transit',
+          btn_save_retention: 'Save Policy',
+          wipe_all_title: 'Wipe All Historical Originals',
+          wipe_all_desc: 'Immediately shred all retained source documents and commercial plaintext across this workspace and record redacted SHA-256 compliance receipts.',
+          active_originals_label: 'Currently Retained Originals',
+          unit_audits: 'audits',
+          unit_files: 'PDF/Excel source files',
+          masters_safe_note: 'Only shipment originals and plaintext are purged; curated buyer titles & HS codes in Master Data remain intact.',
+          btn_wipe_all: 'Wipe All Historical Originals',
+          sec4_eyebrow: '04 · IMMUTABLE COMPLIANCE RECEIPTS',
+          sec4_title: '180-Day Redacted Wipe Receipt Ledger',
+          ledger_retention_tag: 'Zero Commercial Plaintext · SHA-256 Retained 180 Days',
+          ledger_search_ph: 'Search audit ref or SHA-256 prefix...',
+          filter_all: 'All',
+          filter_auto: 'Auto-Retention',
+          filter_manual: 'Manual Single',
+          filter_bulk: 'Admin Bulk Wipe',
+          col_ref: 'Audit Ref',
+          col_sha: 'Original SHA-256 Digest (Redacted)',
+          col_time: 'Wiped At (Local Time)',
+          col_trigger: 'Trigger',
+          col_expires: 'Retained Until',
+          ledger_footer_note: 'To uphold data minimization and auditability, originals and commercial plaintext are destroyed permanently upon wipe; only redacted SHA-256 receipts remain for 180 days.',
+          global_disclaimer: 'TradeDocGuard provides deterministic pre-submission checking and controlled file erasure. It does not constitute legal UCP 600 banking review or customs clearance guarantee; human sign-off remains required.',
+          boss_modal_title: 'Generate Pay-by-Boss Link',
+          boss_plan_label: 'Recommended Plan (Bound to Billing Region)',
+          boss_link_label: 'Redacted Read-Only Approval Link',
+          boss_link_expiry: 'High-entropy token · Valid 7 days',
+          btn_copy_link: 'Copy Link',
+          boss_pitch_label: 'Approval Message (Pre-filled with Monthly ROI)',
+          boss_privacy_note: 'This link displays only redacted ROI totals (6 P0 blockers / est. $1,450 avoided) and checkout access—<strong>zero</strong> source invoices, buyer names, or unit prices.',
+          btn_close: 'Close',
+          btn_copy_pitch: 'Copy Full Pitch',
+          upg_modal_title: 'Plan Upgrade & Billing Reservation',
+          upg_target_label: 'Selected Plan',
+          upg_company_label: 'Legal Company Name *',
+          upg_taxid_label: 'Taxpayer ID / Unified Social Credit Code *',
+          upg_vattype_label: 'VAT Invoice Type *',
+          vat_special: 'VAT Special Invoice (E-Fapiao)',
+          vat_normal: 'VAT General Invoice',
+          upg_contact_label: 'Contact Name *',
+          upg_email_label: 'Work Email / Phone *',
+          upg_notes_label: 'Notes (Optional, max 300 chars)',
+          upg_success_title: 'Upgrade Reservation Received',
+          btn_cancel: 'Cancel',
+          btn_submit_upgrade: 'Submit Reservation',
+          wipe_modal_title: 'Wipe All Historical Originals Now?',
+          wipe_scope_head: 'This action is irreversible and atomically executes:',
+          wipe_step1: 'Physically delete all <strong class="font-mono-num" id="modalAuditCount">6</strong> retained audits (<strong class="font-mono-num" id="modalFileCount">19</strong> PDF / Excel source files);',
+          wipe_step2: 'Permanently scrub all unit prices, invoice totals, and buyer addresses from database plaintext;',
+          wipe_step3: 'Write 180-day redacted SHA-256 compliance receipts to the audit ledger below.',
+          wipe_masters_boundary: 'Safety boundary: Curated buyer headers & HS codes in Master Data will NOT be deleted.',
+          wipe_input_label: 'Type <code class="font-mono-num px-1.5 py-0.5 rounded text-danger" style="background: color-mix(in oklab, var(--danger), transparent 90%);">WIPE ALL</code> (case-sensitive) to unlock confirmation',
+          wipe_ack_label: 'I understand all retained source files and commercial plaintext will be permanently destroyed.',
+          wipe_executing_text: 'Physically shredding source files, scrubbing plaintext, and committing SHA-256 receipts...',
+          btn_confirm_wipe: 'Confirm Wipe All',
+          ph_company: 'Enter full registered legal company name',
+          ph_taxid: 'Enter 15–20 character Unified Social Credit Code',
+          ph_contact: 'Finance or admin contact name',
+          ph_email: 'Work email or phone number',
+          ph_notes: 'e.g., expected wire date, extra seat needs',
+          trigger_auto: 'Auto-Retention',
+          trigger_manual: 'Manual Single',
+          trigger_bulk: 'Admin Bulk Wipe',
+          copy_hash: 'Copy 64-char',
+          copied_hash: 'Copied',
+          expand_files: 'Show all',
+          collapse_files: 'Hide',
+          files_suffix: 'files',
+          prev_page: 'Prev',
+          next_page: 'Next',
+          empty_ledger: 'No redacted wipe receipts match your query. Clear the search or switch trigger filters.',
+          reset_filters: 'Reset Filters'
+        }
+      };
+
+      /* ===========================================================
+         2. Realistic 24-Record Redacted Wipe Receipt Dataset
+         =========================================================== */
+      let receiptRecords = [
+        {
+          ref: 'AUD-20261214-0038',
+          wipedAtLocal: '2026-12-14 11:42:19',
+          wipedAtUtc: '2026-12-14T03:42:19Z',
+          trigger: 'MANUAL_SINGLE',
+          expires: '2027-06-12',
+          files: [
+            { docType: 'CI', sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
+            { docType: 'PL', sha256: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a' },
+            { docType: 'Draft B/L', sha256: 'ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d' }
+          ]
+        },
+        {
+          ref: 'AUD-20261213-0035',
+          wipedAtLocal: '2026-12-13 23:00:04',
+          wipedAtUtc: '2026-12-13T15:00:04Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-11',
+          files: [
+            { docType: 'CI', sha256: '7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451' },
+            { docType: 'PL', sha256: '2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3' }
+          ]
+        },
+        {
+          ref: 'AUD-20261213-0031',
+          wipedAtLocal: '2026-12-13 17:15:33',
+          wipedAtUtc: '2026-12-13T09:15:33Z',
+          trigger: 'MANUAL_SINGLE',
+          expires: '2027-06-11',
+          files: [
+            { docType: 'CI', sha256: '19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7' },
+            { docType: 'PL', sha256: '4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5' },
+            { docType: 'Draft B/L', sha256: '6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b' },
+            { docType: 'CO', sha256: 'd4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35' }
+          ]
+        },
+        {
+          ref: 'AUD-20261212-0029',
+          wipedAtLocal: '2026-12-12 23:00:02',
+          wipedAtUtc: '2026-12-12T15:00:02Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-10',
+          files: [
+            { docType: 'CI', sha256: '4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce' },
+            { docType: 'Draft B/L', sha256: 'b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9' }
+          ]
+        },
+        {
+          ref: 'AUD-20261211-0026',
+          wipedAtLocal: '2026-12-11 18:04:51',
+          wipedAtUtc: '2026-12-11T10:04:51Z',
+          trigger: 'ADMIN_BULK',
+          expires: '2027-06-09',
+          files: [
+            { docType: 'CI', sha256: '3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea' },
+            { docType: 'PL', sha256: '5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9' },
+            { docType: 'Draft B/L', sha256: '8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61' }
+          ]
+        },
+        {
+          ref: 'AUD-20261211-0025',
+          wipedAtLocal: '2026-12-11 18:04:51',
+          wipedAtUtc: '2026-12-11T10:04:51Z',
+          trigger: 'ADMIN_BULK',
+          expires: '2027-06-09',
+          files: [
+            { docType: 'CI', sha256: 'e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb' },
+            { docType: 'PL', sha256: 'b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8aa2' }
+          ]
+        },
+        {
+          ref: 'AUD-20261210-0022',
+          wipedAtLocal: '2026-12-10 23:00:08',
+          wipedAtUtc: '2026-12-10T15:00:08Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-08',
+          files: [
+            { docType: 'CI', sha256: '4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3' },
+            { docType: 'PL', sha256: '4ec9599fc203d176a301536c2e091a19bc852759b255bd6818810a42c5fed14a' },
+            { docType: 'Draft B/L', sha256: '9400f1b21cb527d7fa3d3eabba93557a18ebe7a2ca4e471cfe5e4c5b4ca7f767' }
+          ]
+        },
+        {
+          ref: 'AUD-20261209-0019',
+          wipedAtLocal: '2026-12-09 15:29:10',
+          wipedAtUtc: '2026-12-09T07:29:10Z',
+          trigger: 'MANUAL_SINGLE',
+          expires: '2027-06-07',
+          files: [
+            { docType: 'CI', sha256: 'f5ca38f748a1d6eaf726b8a42fb575c3c71f1864a8143301782de13da2d9202b' }
+          ]
+        },
+        {
+          ref: 'AUD-20261208-0017',
+          wipedAtLocal: '2026-12-08 23:00:03',
+          wipedAtUtc: '2026-12-08T15:00:03Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-06',
+          files: [
+            { docType: 'CI', sha256: '6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918' },
+            { docType: 'PL', sha256: '3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278' },
+            { docType: 'Draft B/L', sha256: '86e50149658661312a9e0b35558d84f6c6d3da797f552a9657fe0558ca40cdef' }
+          ]
+        },
+        {
+          ref: 'AUD-20261207-0014',
+          wipedAtLocal: '2026-12-07 23:00:05',
+          wipedAtUtc: '2026-12-07T15:00:05Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-05',
+          files: [
+            { docType: 'CI', sha256: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae' },
+            { docType: 'PL', sha256: 'fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9' }
+          ]
+        },
+        {
+          ref: 'AUD-20261206-0011',
+          wipedAtLocal: '2026-12-06 14:11:27',
+          wipedAtUtc: '2026-12-06T06:11:27Z',
+          trigger: 'MANUAL_SINGLE',
+          expires: '2027-06-04',
+          files: [
+            { docType: 'CI', sha256: 'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3' },
+            { docType: 'Draft B/L', sha256: 'b3a8e0e1f9ab1bfe3a36f231f676f78bb30a519d2b21e6c530c0eee8ebb4a5d0' }
+          ]
+        },
+        {
+          ref: 'AUD-20261205-0008',
+          wipedAtLocal: '2026-12-05 23:00:01',
+          wipedAtUtc: '2026-12-05T15:00:01Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-03',
+          files: [
+            { docType: 'CI', sha256: '35a9e381b1a27567549b5f8a6f783c167ebf809f1c4d6a9e367240484d8ce281' },
+            { docType: 'PL', sha256: 'c775e7b757ede630cd0aa1113bd102661ab38829ca52a6422ab782862f268646' },
+            { docType: 'Draft B/L', sha256: '532eaabd9574880dbf76b9b8cc00832c20a6ec113d682299550d7a6e0f345e25' }
+          ]
+        },
+        /* Page 2 (records 13–24) */
+        {
+          ref: 'AUD-20261204-0006',
+          wipedAtLocal: '2026-12-04 23:00:06',
+          wipedAtUtc: '2026-12-04T15:00:06Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-06-02',
+          files: [
+            { docType: 'CI', sha256: '1d28c120568c10e19b9d8abe8b66d0983fa3d2e11ee7751aca50f83c6f4a43aa' },
+            { docType: 'PL', sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08' }
+          ]
+        },
+        {
+          ref: 'AUD-20261203-0004',
+          wipedAtLocal: '2026-12-03 19:45:00',
+          wipedAtUtc: '2026-12-03T11:45:00Z',
+          trigger: 'ADMIN_BULK',
+          expires: '2027-06-01',
+          files: [
+            { docType: 'CI', sha256: '60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752' },
+            { docType: 'PL', sha256: 'fd61a03af4f77d870fc21e05e7e80678095c92d808cfb3b5c279ee04c74aca13' },
+            { docType: 'Draft B/L', sha256: 'a4e624d686e03ed2767c0abd85c14426b0b1157d2ce81d27bb4fe4f6f01d688a' }
+          ]
+        },
+        {
+          ref: 'AUD-20261203-0003',
+          wipedAtLocal: '2026-12-03 19:45:00',
+          wipedAtUtc: '2026-12-03T11:45:00Z',
+          trigger: 'ADMIN_BULK',
+          expires: '2027-06-01',
+          files: [
+            { docType: 'CI', sha256: '2b5c9f1d4e8a7c3b6d0f2a4c8e1b9d7f3a5c0e2b4d6f8a1c3e5b7d9f0a2c4e6b' }
+          ]
+        },
+        {
+          ref: 'AUD-20261202-0002',
+          wipedAtLocal: '2026-12-02 23:00:02',
+          wipedAtUtc: '2026-12-02T15:00:02Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-31',
+          files: [
+            { docType: 'CI', sha256: '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4' },
+            { docType: 'PL', sha256: '5994471abb01112afcc18159f6cc74b4f511b99806da59b3caf5a9c173cacfc5' }
+          ]
+        },
+        {
+          ref: 'AUD-20261130-0097',
+          wipedAtLocal: '2026-11-30 23:00:09',
+          wipedAtUtc: '2026-11-30T15:00:09Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-29',
+          files: [
+            { docType: 'CI', sha256: '91b4d142823f7d20c5f08df69122de43f35f057a988d9619f6d3138485c9a203' },
+            { docType: 'Draft B/L', sha256: 'cd2eb0837c9b4c962c22d2ff8b5441b7b45805887f051d39bf133b583baf6860' }
+          ]
+        },
+        {
+          ref: 'AUD-20261129-0094',
+          wipedAtLocal: '2026-11-29 10:12:44',
+          wipedAtUtc: '2026-11-29T02:12:44Z',
+          trigger: 'MANUAL_SINGLE',
+          expires: '2027-05-28',
+          files: [
+            { docType: 'CI', sha256: 'f8c3bf62a9aa3e6fc1619c250e48abe7519373d3edf41be62eb5dc45199af2ef' },
+            { docType: 'PL', sha256: 'd2d2d2d2a7f34b9c0e1234567890abcdef1234567890abcdef1234567890abcd' }
+          ]
+        },
+        {
+          ref: 'AUD-20261128-0090',
+          wipedAtLocal: '2026-11-28 23:00:03',
+          wipedAtUtc: '2026-11-28T15:00:03Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-27',
+          files: [
+            { docType: 'CI', sha256: '0f74a05b7b1b32b8b96a69d0b1a4f7c1e0e5d9c3b8a2f6e1d4c7b0a9e8d7c6b5' },
+            { docType: 'PL', sha256: '7c4a8d09ca3762af61e59520943dc26494f8941b0022a1b4f0c5d8e9a1b2c3d4' },
+            { docType: 'Draft B/L', sha256: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92' }
+          ]
+        },
+        {
+          ref: 'AUD-20261127-0086',
+          wipedAtLocal: '2026-11-27 23:00:07',
+          wipedAtUtc: '2026-11-27T15:00:07Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-26',
+          files: [
+            { docType: 'CI', sha256: '5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8' }
+          ]
+        },
+        {
+          ref: 'AUD-20261126-0082',
+          wipedAtLocal: '2026-11-26 16:38:15',
+          wipedAtUtc: '2026-11-26T08:38:15Z',
+          trigger: 'MANUAL_SINGLE',
+          expires: '2027-05-25',
+          files: [
+            { docType: 'CI', sha256: '15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225' },
+            { docType: 'PL', sha256: 'c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2' }
+          ]
+        },
+        {
+          ref: 'AUD-20261125-0079',
+          wipedAtLocal: '2026-11-25 23:00:04',
+          wipedAtUtc: '2026-11-25T15:00:04Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-24',
+          files: [
+            { docType: 'CI', sha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9' },
+            { docType: 'Draft B/L', sha256: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e' }
+          ]
+        },
+        {
+          ref: 'AUD-20261124-0075',
+          wipedAtLocal: '2026-11-24 23:00:01',
+          wipedAtUtc: '2026-11-24T15:00:01Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-23',
+          files: [
+            { docType: 'CI', sha256: '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824' },
+            { docType: 'PL', sha256: '486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7' }
+          ]
+        },
+        {
+          ref: 'AUD-20261123-0071',
+          wipedAtLocal: '2026-11-23 23:00:06',
+          wipedAtUtc: '2026-11-23T15:00:06Z',
+          trigger: 'AUTO_RETENTION',
+          expires: '2027-05-22',
+          files: [
+            { docType: 'CI', sha256: '7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069' },
+            { docType: 'PL', sha256: '9b71d224bd62f3785d96d46ad3ea3d73319bfbc2890caadae2dff72519673ca7' },
+            { docType: 'Draft B/L', sha256: 'e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683' }
+          ]
+        }
+      ];
+
+      /* ===========================================================
+         3. State
+         =========================================================== */
+      const state = {
+        lang: 'zh',
+        regionTab: 'usd',
+        savedRetention: 7,
+        draftRetention: 7,
+        retentionLastSavedAt: '2026-12-01 09:00',
+        activeAudits: 6,
+        activeFiles: 19,
+        ledgerFilter: 'ALL',
+        ledgerQuery: '',
+        ledgerPage: 1,
+        pageSize: 12,
+        expandedRefs: new Set(),
+        pitchLang: 'zh',
+        activeUpgradePlan: 'forwarder_usd',
+        wipeExecuting: false
+      };
+
+      const PLAN_META = {
+        forwarder_usd: { region: 'usd', labelZh: 'Forwarder · $149 / 月（200 票 · 5 席位）', labelEn: 'Forwarder · $149 / mo (200 runs · 5 seats)', badge: 'USD · MoR', price: '$149/mo' },
+        enterprise_usd: { region: 'usd', labelZh: 'Enterprise · $399 / 月（600 票 · 20 席位）', labelEn: 'Enterprise · $399 / mo (600 runs · 20 seats)', badge: 'USD · MoR', price: '$399/mo' },
+        exporter_cny: { region: 'cny', labelZh: '外贸版 · ¥299 / 月（40 票 · 2 席位）', labelEn: 'Exporter CN · ¥299 / mo (40 runs · 2 seats)', badge: 'CNY · 对公开票', price: '¥299/月' },
+        forwarder_cny: { region: 'cny', labelZh: '货代版 · ¥899 / 月（200 票 · 5 席位）', labelEn: 'Forwarder CN · ¥899 / mo (200 runs · 5 seats)', badge: 'CNY · 对公开票', price: '¥899/月' }
+      };
+
+      /* ===========================================================
+         4. Toast Notification Helper
+         =========================================================== */
+      function showToast(message, iconClass) {
+        const stack = document.getElementById('toastStack');
+        const el = document.createElement('div');
+        el.className = 'tdg-toast pointer-events-auto';
+        el.innerHTML = `<i class="${iconClass || 'ph-fill ph-check-circle'} text-base shrink-0"></i><span>${message}</span>`;
+        stack.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 150ms ease';
+          setTimeout(function () { el.remove(); }, 160);
+        }, 2500);
+      }
+
+      function copyToClipboard(text, toastMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(toastMsg, 'ph-fill ph-check-circle');
+          }).catch(function () {
+            fallbackCopy(text, toastMsg);
+          });
+        } else {
+          fallbackCopy(text, toastMsg);
+        }
+      }
+
+      function fallbackCopy(text, toastMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+        showToast(toastMsg, 'ph-fill ph-check-circle');
+      }
+
+      /* ===========================================================
+         5. Language Switcher (Strictly Decoupled from Billing Region)
+         =========================================================== */
+      function applyLanguage(lang) {
+        state.lang = lang;
+        document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+        document.title = lang === 'en'
+          ? 'Billing, Quota & Privacy · TradeDocGuard'
+          : '配额计费与隐私设置 · TradeDocGuard';
+
+        const dict = I18N[lang];
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          const key = el.getAttribute('data-i18n');
+          if (dict[key] !== undefined) {
+            el.innerHTML = dict[key];
+          }
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+          const key = el.getAttribute('data-i18n-placeholder');
+          if (dict[key] !== undefined) {
+            el.setAttribute('placeholder', dict[key]);
+          }
+        });
+
+        document.querySelectorAll('[data-lang-btn]').forEach(function (btn) {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-lang-btn') === lang ? 'true' : 'false');
+        });
+
+        const modalAuditEl = document.getElementById('modalAuditCount');
+        const modalFileEl = document.getElementById('modalFileCount');
+        if (modalAuditEl) modalAuditEl.textContent = String(state.activeAudits);
+        if (modalFileEl) modalFileEl.textContent = String(state.activeFiles);
+
+        updateRetentionBadges();
+        updateBossPayContent();
+        renderLedger();
+      }
+
+      document.querySelectorAll('[data-lang-btn]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const nextLang = btn.getAttribute('data-lang-btn');
+          if (nextLang !== state.lang) {
+            applyLanguage(nextLang);
+            showToast(
+              nextLang === 'en'
+                ? 'Interface switched to English · Billing currency unchanged (USD)'
+                : '界面已切换为中文 · 结算币种保持锁定（USD）不变',
+              'ph ph-translate'
+            );
+          }
+        });
+      });
+
+      /* ===========================================================
+         6. Mobile Sidebar Toggle
+         =========================================================== */
+      const sidebar = document.getElementById('appSidebar');
+      const mobileBackdrop = document.getElementById('mobileBackdrop');
+
+      function openMobileNav() {
+        sidebar.classList.remove('-translate-x-full');
+        mobileBackdrop.hidden = false;
+      }
+      function closeMobileNav() {
+        sidebar.classList.add('-translate-x-full');
+        mobileBackdrop.hidden = true;
+      }
+      document.getElementById('openMobileMenu').addEventListener('click', openMobileNav);
+      document.getElementById('closeMobileMenu').addEventListener('click', closeMobileNav);
+      mobileBackdrop.addEventListener('click', closeMobileNav);
+
+      /* ===========================================================
+         7. Billing Region Tabs (USD vs CNY Corporate Invoice View)
+         =========================================================== */
+      document.querySelectorAll('[data-region-tab]').forEach(function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+          const target = tabBtn.getAttribute('data-region-tab');
+          state.regionTab = target;
+          document.querySelectorAll('[data-region-tab]').forEach(function (b) {
+            b.setAttribute('aria-selected', b.getAttribute('data-region-tab') === target ? 'true' : 'false');
+          });
+          document.getElementById('panel-usd').hidden = target !== 'usd';
+          document.getElementById('panel-cny').hidden = target !== 'cny';
+        });
+      });
+
+      /* ===========================================================
+         8. Pay-by-Boss Modal Logic
+         =========================================================== */
+      const bossPayModal = document.getElementById('bossPayModal');
+      const bossPlanSelect = document.getElementById('bossPlanSelect');
+      const bossLinkInput = document.getElementById('bossLinkInput');
+      const bossPitchText = document.getElementById('bossPitchText');
+
+      function updateBossPayContent() {
+        const plan = bossPlanSelect.value;
+        const link = 'https://app.tradedocguard.com/pay-by-boss/pb_9f4e2a8c71d0b5e3?plan=' + plan;
+        bossLinkInput.value = link;
+
+        const isEnterprise = plan === 'enterprise_usd';
+        const planTitleZh = isEnterprise ? 'Enterprise（$399/月 · 600 票 · 20 席位）' : 'Forwarder（$149/月 · 200 票 · 5 席位 · 白牌勘误）';
+        const planTitleEn = isEnterprise ? 'Enterprise ($399/mo · 600 runs · 20 seats)' : 'Forwarder ($149/mo · 200 runs · 5 seats · White-label)';
+
+        if (state.pitchLang === 'zh') {
+          bossPitchText.value =
+            '老板您好，本月我们用 TradeDocGuard 已核验 34/40 票出口单证（用量达 85%），提前拦下 6 处致命红灯不符点（含金额尾差与提单抬头后缀差异），预估已避免约 $1,450 改单与滞港费，节省约 11.4 小时人工核对。\n' +
+            '为避免月底截单额度不足，建议升级至 ' + planTitleZh + '。\n' +
+            '脱敏代付链接（7 天有效，不含客户原件与单价）：' + link;
+        } else {
+          bossPitchText.value =
+            'Hi Boss, we have used 34/40 monthly audit runs (85%) on TradeDocGuard this month. It caught 6 P0 critical discrepancies (invoice totals & consignee legal suffix mismatches), avoiding an estimated $1,450 in amendment/demurrage fees and saving ~11.4 manual hours.\n' +
+            'To keep upcoming cut-offs uninterrupted, I recommend upgrading to ' + planTitleEn + '.\n' +
+            'Redacted Pay-by-Boss link (valid 7 days, zero commercial plaintext): ' + link;
+        }
+      }
+
+      document.getElementById('openBossPayBtn').addEventListener('click', function () {
+        state.pitchLang = state.lang;
+        document.querySelectorAll('[data-pitch-lang]').forEach(function (b) {
+          b.setAttribute('aria-pressed', b.getAttribute('data-pitch-lang') === state.pitchLang ? 'true' : 'false');
+        });
+        updateBossPayContent();
+        bossPayModal.hidden = false;
+      });
+
+      bossPlanSelect.addEventListener('change', updateBossPayContent);
+
+      document.querySelectorAll('[data-pitch-lang]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.pitchLang = btn.getAttribute('data-pitch-lang');
+          document.querySelectorAll('[data-pitch-lang]').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.getAttribute('data-pitch-lang') === state.pitchLang ? 'true' : 'false');
+          });
+          updateBossPayContent();
+        });
+      });
+
+      document.getElementById('copyBossLinkBtn').addEventListener('click', function () {
+        copyToClipboard(
+          bossLinkInput.value,
+          state.lang === 'en'
+            ? 'Pay-by-Boss link copied (valid 7 days, redacted)'
+            : '代付链接已复制，可直接发送给老板或财务'
+        );
+      });
+
+      document.getElementById('copyBossPitchBtn').addEventListener('click', function () {
+        copyToClipboard(
+          bossPitchText.value,
+          state.lang === 'en'
+            ? 'Full reimbursement pitch copied to clipboard'
+            : '完整请款汇报话术已复制'
+        );
+      });
+
+      /* ===========================================================
+         9. Upgrade & CNY Corporate Invoice Reservation Modal
+         =========================================================== */
+      const upgradeModal = document.getElementById('upgradeModal');
+      const upgradeForm = document.getElementById('upgradeForm');
+      const upgradeFormFields = document.getElementById('upgradeFormFields');
+      const upgradeSuccessPanel = document.getElementById('upgradeSuccessPanel');
+      const submitUpgradeBtn = document.getElementById('submitUpgradeBtn');
+      const cnyInvoiceFields = document.getElementById('cnyInvoiceFields');
+
+      function openUpgradeModal(planCode) {
+        state.activeUpgradePlan = planCode;
+        const meta = PLAN_META[planCode];
+        const isCny = meta.region === 'cny';
+
+        document.getElementById('upgPlanSummary').textContent = state.lang === 'en' ? meta.labelEn : meta.labelZh;
+        document.getElementById('upgRegionBadge').textContent = meta.badge;
+        cnyInvoiceFields.hidden = !isCny;
+
+        document.getElementById('upgradeModalTitle').textContent = isCny
+          ? (state.lang === 'en' ? 'Corporate Wire & VAT Invoice Reservation' : '国内对公开票与开通预约')
+          : (state.lang === 'en' ? 'Plan Upgrade & Billing Checkout' : '海外套餐升级与开通登记');
+
+        upgradeFormFields.hidden = false;
+        upgradeSuccessPanel.hidden = true;
+        submitUpgradeBtn.hidden = false;
+        clearUpgradeErrors();
+        upgradeModal.hidden = false;
+      }
+
+      document.querySelectorAll('[data-open-upgrade]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openUpgradeModal(btn.getAttribute('data-open-upgrade'));
+        });
+      });
+
+      function clearUpgradeErrors() {
+        ['errCompany', 'errTaxId', 'errContact', 'errEmail'].forEach(function (id) {
+          const el = document.getElementById(id);
+          el.hidden = true;
+          el.textContent = '';
+        });
+        ['upgCompany', 'upgTaxId', 'upgContact', 'upgEmail'].forEach(function (id) {
+          document.getElementById(id).removeAttribute('aria-invalid');
+        });
+      }
+
+      upgradeForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearUpgradeErrors();
+        const meta = PLAN_META[state.activeUpgradePlan];
+        const isCny = meta.region === 'cny';
+        let valid = true;
+
+        const company = document.getElementById('upgCompany').value.trim();
+        const taxIdInput = document.getElementById('upgTaxId');
+        const taxId = taxIdInput.value.replace(/\s+/g, '').toUpperCase();
+        taxIdInput.value = taxId;
+        const contact = document.getElementById('upgContact').value.trim();
+        const email = document.getElementById('upgEmail').value.trim();
+
+        if (company.length < 2 || company.length > 120) {
+          valid = false;
+          document.getElementById('upgCompany').setAttribute('aria-invalid', 'true');
+          const err = document.getElementById('errCompany');
+          err.textContent = state.lang === 'en' ? 'Enter a valid legal company name (2–120 chars).' : '请输入 2–120 字的完整企业名称。';
+          err.hidden = false;
+        }
+
+        if (isCny && !/^[A-Z0-9]{15,20}$/.test(taxId)) {
+          valid = false;
+          taxIdInput.setAttribute('aria-invalid', 'true');
+          const err = document.getElementById('errTaxId');
+          err.textContent = state.lang === 'en' ? 'Enter a valid 15–20 alphanumeric Tax ID.' : '请输入正确的 15–20 位纳税人识别号 / 统一社会信用代码。';
+          err.hidden = false;
+        }
+
+        if (contact.length < 2) {
+          valid = false;
+          document.getElementById('upgContact').setAttribute('aria-invalid', 'true');
+          const err = document.getElementById('errContact');
+          err.textContent = state.lang === 'en' ? 'Enter contact name.' : '请输入联系人姓名。';
+          err.hidden = false;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !/^\+?[0-9-]{8,18}$/.test(email)) {
+          valid = false;
+          document.getElementById('upgEmail').setAttribute('aria-invalid', 'true');
+          const err = document.getElementById('errEmail');
+          err.textContent = state.lang === 'en' ? 'Enter a valid work email or phone number.' : '请输入有效的手机号或工作邮箱。';
+          err.hidden = false;
+        }
+
+        if (!valid) return;
+
+        const rsvNo = 'RSV-20261214-' + String(Math.floor(1000 + Math.random() * 8999));
+        document.getElementById('upgReceiptNo').textContent = (state.lang === 'en' ? 'Reservation Ref: ' : '预约单号：') + rsvNo;
+        document.getElementById('upgSuccessDesc').textContent = isCny
+          ? (state.lang === 'en'
+              ? 'Our corporate billing desk will email the wire instructions and VAT invoice confirmation to ' + email + ' within 1 business day.'
+              : '对公结算专员将在 1 个工作日内向 ' + email + ' 发送对公汇款账号、服务合同及电子开票核对单，到账后即刻激活额度。')
+          : (state.lang === 'en'
+              ? 'Your upgrade request for ' + meta.labelEn + ' has been logged. A secure MoR billing link will be dispatched to ' + email + ' shortly.'
+              : '您的 ' + meta.labelZh + ' 升级登记已归档，合规结账与额度开通指引将发送至 ' + email + '。');
+
+        upgradeFormFields.hidden = true;
+        upgradeSuccessPanel.hidden = false;
+        submitUpgradeBtn.hidden = true;
+        showToast(
+          state.lang === 'en' ? 'Reservation ' + rsvNo + ' submitted' : '开通预约已提交（' + rsvNo + '）',
+          'ph-fill ph-check-circle'
+        );
+      });
+
+      /* ===========================================================
+         10. Data Privacy & Auto-Wipe Retention Policy
+         =========================================================== */
+      const saveRetentionBtn = document.getElementById('saveRetentionBtn');
+      const shortenWarning = document.getElementById('shortenWarning');
+      const shortenWarningText = document.getElementById('shortenWarningText');
+      const savedRetentionBadge = document.getElementById('savedRetentionBadge');
+
+      function formatDaysLabel(days, lang) {
+        if (days === 1) return lang === 'en' ? '24 Hours' : '24 小时';
+        return lang === 'en' ? days + ' Days' : days + ' 天';
+      }
+
+      function updateRetentionBadges() {
+        savedRetentionBadge.textContent = state.lang === 'en'
+          ? 'Active: ' + formatDaysLabel(state.savedRetention, 'en')
+          : '当前生效：' + formatDaysLabel(state.savedRetention, 'zh');
+
+        document.getElementById('retentionUpdatedAt').textContent = state.lang === 'en'
+          ? 'Last saved: ' + state.retentionLastSavedAt + ' · Admin'
+          : '上次更新：' + state.retentionLastSavedAt + ' · Admin';
+
+        const isShortened = state.draftRetention < state.savedRetention && state.activeAudits > 0;
+        shortenWarning.hidden = !isShortened;
+        if (isShortened) {
+          const affected = Math.max(1, Math.min(state.activeAudits, state.draftRetention === 1 ? 4 : 2));
+          shortenWarningText.innerHTML = state.lang === 'en'
+            ? `Shortening retention recalculates countdowns for <strong>${state.activeAudits}</strong> retained audits: <strong class="font-mono-num">${affected}</strong> audits older than ${formatDaysLabel(state.draftRetention, 'en')} will be purged in the next scheduled run.`
+            : `缩短周期将重算现存 <strong class="font-mono-num">${state.activeAudits}</strong> 票原件倒计时：其中 <strong class="font-mono-num">${affected}</strong> 票存放已超 ${formatDaysLabel(state.draftRetention, 'zh')}，将在下次定时清理中立即物理擦除。`;
+        }
+
+        saveRetentionBtn.disabled = state.draftRetention === state.savedRetention;
+      }
+
+      document.querySelectorAll('[data-retention-days]').forEach(function (optBtn) {
+        optBtn.addEventListener('click', function () {
+          state.draftRetention = Number(optBtn.getAttribute('data-retention-days'));
+          document.querySelectorAll('[data-retention-days]').forEach(function (b) {
+            b.setAttribute('aria-checked', Number(b.getAttribute('data-retention-days')) === state.draftRetention ? 'true' : 'false');
+          });
+          updateRetentionBadges();
+        });
+      });
+
+      saveRetentionBtn.addEventListener('click', function () {
+        state.savedRetention = state.draftRetention;
+        state.retentionLastSavedAt = '2026-12-14 14:52';
+        updateRetentionBadges();
+        showToast(
+          state.lang === 'en'
+            ? 'Auto-wipe window updated to ' + formatDaysLabel(state.savedRetention, 'en')
+            : '自动擦除周期已更新为 ' + formatDaysLabel(state.savedRetention, 'zh'),
+          'ph-fill ph-shield-check'
+        );
+      });
+
+      /* ===========================================================
+         11. Admin High-Risk "Wipe All Historical Originals" Modal
+         =========================================================== */
+      const wipeAllModal = document.getElementById('wipeAllModal');
+      const openWipeAllBtn = document.getElementById('openWipeAllBtn');
+      const wipeConfirmInput = document.getElementById('wipeConfirmInput');
+      const wipeAckCheckbox = document.getElementById('wipeAckCheckbox');
+      const confirmWipeAllBtn = document.getElementById('confirmWipeAllBtn');
+      const wipeExecutingBar = document.getElementById('wipeExecutingBar');
+      const wipeCancelBtn = document.getElementById('wipeCancelBtn');
+      const wipeCloseX = document.getElementById('wipeCloseX');
+
+      function updateWipeConfirmState() {
+        const matchExact = wipeConfirmInput.value === 'WIPE ALL';
+        confirmWipeAllBtn.disabled = !(matchExact && wipeAckCheckbox.checked) || state.wipeExecuting;
+      }
+
+      openWipeAllBtn.addEventListener('click', function () {
+        if (state.activeAudits === 0) return;
+        document.getElementById('modalAuditCount').textContent = String(state.activeAudits);
+        document.getElementById('modalFileCount').textContent = String(state.activeFiles);
+        wipeConfirmInput.value = '';
+        wipeAckCheckbox.checked = false;
+        wipeExecutingBar.hidden = true;
+        state.wipeExecuting = false;
+        wipeCancelBtn.disabled = false;
+        wipeCloseX.disabled = false;
+        updateWipeConfirmState();
+        wipeAllModal.hidden = false;
+        setTimeout(function () { wipeConfirmInput.focus(); }, 50);
+      });
+
+      wipeConfirmInput.addEventListener('input', updateWipeConfirmState);
+      wipeAckCheckbox.addEventListener('change', updateWipeConfirmState);
+
+      confirmWipeAllBtn.addEventListener('click', function () {
+        if (wipeConfirmInput.value !== 'WIPE ALL' || !wipeAckCheckbox.checked || state.wipeExecuting) return;
+        state.wipeExecuting = true;
+        confirmWipeAllBtn.disabled = true;
+        wipeCancelBtn.disabled = true;
+        wipeCloseX.disabled = true;
+        wipeConfirmInput.disabled = true;
+        wipeAckCheckbox.disabled = true;
+        wipeExecutingBar.hidden = false;
+
+        /* Deliberate server-confirmation delay (no optimistic updates) */
+        setTimeout(function () {
+          const wipedCount = state.activeAudits;
+          const nowBatch = [
+            {
+              ref: 'AUD-20261214-0042',
+              wipedAtLocal: '2026-12-14 14:53:12',
+              wipedAtUtc: '2026-12-14T06:53:12Z',
+              trigger: 'ADMIN_BULK',
+              expires: '2027-06-12',
+              files: [
+                { docType: 'CI', sha256: 'c4ca4238a0b923820dcc509a6f75849b8f01a4e5c9d2b7f6e3a1c8d4f5b2a9e0' },
+                { docType: 'PL', sha256: 'a87ff679a2f3e71d9181a67b7542122c6d4e9f1b3a5c7e8d2f4a6b8c0d1e2f3a' },
+                { docType: 'Draft B/L', sha256: 'e4da3b7fbbce2345d7772b0674a318d59a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d' }
+              ]
+            },
+            {
+              ref: 'AUD-20261214-0041',
+              wipedAtLocal: '2026-12-14 14:53:12',
+              wipedAtUtc: '2026-12-14T06:53:12Z',
+              trigger: 'ADMIN_BULK',
+              expires: '2027-06-12',
+              files: [
+                { docType: 'CI', sha256: '1679091c5a880faf6fb5e6087eb1b2dc7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c' },
+                { docType: 'PL', sha256: '8f14e45fceea167a5a36dedd4bea25432c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f' }
+              ]
+            }
+          ];
+
+          receiptRecords = nowBatch.concat(receiptRecords);
+          state.activeAudits = 0;
+          state.activeFiles = 0;
+          state.wipeExecuting = false;
+          state.ledgerPage = 1;
+
+          document.getElementById('activeAuditCount').textContent = '0';
+          document.getElementById('activeFileCount').textContent = '0';
+          openWipeAllBtn.disabled = true;
+
+          wipeConfirmInput.disabled = false;
+          wipeAckCheckbox.disabled = false;
+          wipeCancelBtn.disabled = false;
+          wipeCloseX.disabled = false;
+          wipeAllModal.hidden = true;
+
+          updateRetentionBadges();
+          renderLedger();
+          showToast(
+            state.lang === 'en'
+              ? 'Purged ' + wipedCount + ' audits & all plaintext · SHA-256 receipts committed'
+              : '已完成 ' + wipedCount + ' 票原件与商业明文彻底擦除，存证哈希已归档',
+            'ph-fill ph-shield-check'
+          );
+        }, 900);
+      });
+
+      /* ===========================================================
+         12. Modal Close Handlers (Backdrop respects data-locked="true")
+         =========================================================== */
+      document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const modalId = btn.getAttribute('data-close-modal');
+          if (modalId === 'wipeAllModal' && state.wipeExecuting) return;
+          document.getElementById(modalId).hidden = true;
+        });
+      });
+
+      document.querySelectorAll('.tdg-modal-backdrop').forEach(function (backdrop) {
+        backdrop.addEventListener('click', function (e) {
+          if (e.target === backdrop && backdrop.getAttribute('data-locked') !== 'true') {
+            backdrop.hidden = true;
+          }
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (!bossPayModal.hidden) bossPayModal.hidden = true;
+          if (!upgradeModal.hidden) upgradeModal.hidden = true;
+          if (!wipeAllModal.hidden && !state.wipeExecuting) wipeAllModal.hidden = true;
+        }
+      });
+
+      /* ===========================================================
+         13. 180-Day Redacted Wipe Receipt Ledger (Search + Pills + Pagination)
+         =========================================================== */
+      const ledgerTableBody = document.getElementById('ledgerTableBody');
+      const ledgerSearchInput = document.getElementById('ledgerSearchInput');
+      const ledgerPaginationInfo = document.getElementById('ledgerPaginationInfo');
+      const ledgerPaginationControls = document.getElementById('ledgerPaginationControls');
+
+      function truncateSha(hash) {
+        return hash.slice(0, 12) + '…' + hash.slice(-8);
+      }
+
+      function renderTriggerBadge(trigger) {
+        const dict = I18N[state.lang];
+        if (trigger === 'AUTO_RETENTION') {
+          return `<span class="tdg-badge tdg-badge-neutral"><i class="ph ph-clock-counter-clockwise text-xs"></i><span>${dict.trigger_auto}</span></span>`;
+        }
+        if (trigger === 'MANUAL_SINGLE') {
+          return `<span class="tdg-badge tdg-badge-warn"><i class="ph ph-hand-tap text-xs"></i><span>${dict.trigger_manual}</span></span>`;
+        }
+        return `<span class="tdg-badge tdg-badge-danger"><i class="ph ph-shield-warning text-xs"></i><span>${dict.trigger_bulk}</span></span>`;
+      }
+
+      function updateFilterCounts() {
+        document.getElementById('countAll').textContent = String(receiptRecords.length);
+        document.getElementById('countAuto').textContent = String(receiptRecords.filter(function (r) { return r.trigger === 'AUTO_RETENTION'; }).length);
+        document.getElementById('countManual').textContent = String(receiptRecords.filter(function (r) { return r.trigger === 'MANUAL_SINGLE'; }).length);
+        document.getElementById('countBulk').textContent = String(receiptRecords.filter(function (r) { return r.trigger === 'ADMIN_BULK'; }).length);
+      }
+
+      function getFilteredReceipts() {
+        const q = state.ledgerQuery.trim().toLowerCase();
+        return receiptRecords.filter(function (rec) {
+          if (state.ledgerFilter !== 'ALL' && rec.trigger !== state.ledgerFilter) return false;
+          if (!q) return true;
+          if (rec.ref.toLowerCase().includes(q)) return true;
+          return rec.files.some(function (f) { return f.sha256.toLowerCase().includes(q); });
+        });
+      }
+
+      function renderLedger() {
+        updateFilterCounts();
+        const dict = I18N[state.lang];
+        const filtered = getFilteredReceipts();
+        const total = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+        if (state.ledgerPage > totalPages) state.ledgerPage = totalPages;
+
+        const startIdx = (state.ledgerPage - 1) * state.pageSize;
+        const slice = filtered.slice(startIdx, startIdx + state.pageSize);
+
+        if (slice.length === 0) {
+          ledgerTableBody.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-10 text-center">
+                <div class="flex flex-col items-center gap-2.5 text-muted">
+                  <i class="ph ph-file-dashed text-2xl"></i>
+                  <span class="text-sm">${dict.empty_ledger}</span>
+                  <button type="button" id="resetLedgerBtn" class="tdg-btn tdg-btn-secondary tdg-btn-sm mt-1">${dict.reset_filters}</button>
+                </div>
+              </td>
+            </tr>
+          `;
+          const resetBtn = document.getElementById('resetLedgerBtn');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+              state.ledgerQuery = '';
+              state.ledgerFilter = 'ALL';
+              state.ledgerPage = 1;
+              ledgerSearchInput.value = '';
+              document.querySelectorAll('[data-trigger-filter]').forEach(function (b) {
+                b.setAttribute('aria-pressed', b.getAttribute('data-trigger-filter') === 'ALL' ? 'true' : 'false');
+              });
+              renderLedger();
+            });
+          }
+        } else {
+          let html = '';
+          slice.forEach(function (rec) {
+            const primary = rec.files[0];
+            const multi = rec.files.length > 1;
+            const isExpanded = state.expandedRefs.has(rec.ref);
+
+            html += `
+              <tr class="ledger-row">
+                <td class="whitespace-nowrap">
+                  <a href="阶段1_审单工作流_双栏审单与红框溯源台.html" class="tdg-ref-link">${rec.ref}</a>
+                </td>
+                <td>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono-num text-[11px] font-semibold px-1.5 py-0.5 rounded" style="background: var(--surface-warm); color: var(--fg-2); border: 1px solid var(--border-soft);">${primary.docType}</span>
+                    <code class="font-mono-num text-xs text-fg" title="${primary.sha256}">${truncateSha(primary.sha256)}</code>
+                    <button type="button" class="tdg-icon-btn" data-copy-sha="${primary.sha256}" aria-label="Copy SHA-256">
+                      <i class="ph ph-copy text-xs"></i>
+                      <span>${dict.copy_hash}</span>
+                    </button>
+                    ${multi ? `
+                      <button type="button" class="tdg-icon-btn" data-toggle-expand="${rec.ref}" aria-expanded="${isExpanded}">
+                        <i class="ph ${isExpanded ? 'ph-caret-up' : 'ph-caret-down'} text-xs"></i>
+                        <span>${isExpanded ? dict.collapse_files : dict.expand_files} ${rec.files.length} ${dict.files_suffix}</span>
+                      </button>
+                    ` : ''}
+                  </div>
+                </td>
+                <td class="whitespace-nowrap font-mono-num text-xs text-fg-2" title="UTC: ${rec.wipedAtUtc}">
+                  ${rec.wipedAtLocal}
+                </td>
+                <td class="whitespace-nowrap">
+                  ${renderTriggerBadge(rec.trigger)}
+                </td>
+                <td class="whitespace-nowrap font-mono-num text-xs text-muted">
+                  ${rec.expires}
+                </td>
+              </tr>
+            `;
+
+            if (multi && isExpanded) {
+              const itemsHtml = rec.files.map(function (f) {
+                return `
+                  <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b tdg-divider last:border-b-0">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                      <span class="font-mono-num text-[11px] font-semibold px-1.5 py-0.5 rounded shrink-0" style="background: var(--surface); color: var(--fg-2); border: 1px solid var(--border);">${f.docType}</span>
+                      <code class="font-mono-num text-xs text-fg break-all">${f.sha256}</code>
+                    </div>
+                    <button type="button" class="tdg-icon-btn shrink-0" data-copy-sha="${f.sha256}">
+                      <i class="ph ph-copy text-xs"></i>
+                      <span>${dict.copy_hash}</span>
+                    </button>
+                  </div>
+                `;
+              }).join('');
+              html += `
+                <tr class="ledger-expand-row">
+                  <td colspan="5">
+                    <div class="flex flex-col">${itemsHtml}</div>
+                  </td>
+                </tr>
+              `;
+            }
+          });
+          ledgerTableBody.innerHTML = html;
+        }
+
+        /* Pagination info & buttons */
+        const shownStart = total === 0 ? 0 : startIdx + 1;
+        const shownEnd = Math.min(total, startIdx + state.pageSize);
+        ledgerPaginationInfo.textContent = state.lang === 'en'
+          ? `Showing ${shownStart}–${shownEnd} of ${total} redacted receipts`
+          : `显示第 ${shownStart}–${shownEnd} 条，共 ${total} 条脱敏存证记录`;
+
+        let pagHtml = `
+          <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" data-page-nav="${state.ledgerPage - 1}" ${state.ledgerPage <= 1 ? 'disabled' : ''}>
+            <i class="ph ph-caret-left text-xs"></i>
+            <span>${dict.prev_page}</span>
+          </button>
+        `;
+        for (let p = 1; p <= totalPages; p++) {
+          const activeStyle = p === state.ledgerPage
+            ? 'background: var(--fg); color: var(--surface); border-color: var(--fg);'
+            : '';
+          pagHtml += `
+            <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm font-mono-num" style="min-width: 30px; padding: 0 8px; ${activeStyle}" data-page-nav="${p}" aria-current="${p === state.ledgerPage ? 'page' : 'false'}">
+              ${p}
+            </button>
+          `;
+        }
+        pagHtml += `
+          <button type="button" class="tdg-btn tdg-btn-secondary tdg-btn-sm" data-page-nav="${state.ledgerPage + 1}" ${state.ledgerPage >= totalPages ? 'disabled' : ''}>
+            <span>${dict.next_page}</span>
+            <i class="ph ph-caret-right text-xs"></i>
+          </button>
+        `;
+        ledgerPaginationControls.innerHTML = pagHtml;
+      }
+
+      /* Delegated table interactions */
+      ledgerTableBody.addEventListener('click', function (e) {
+        const copyBtn = e.target.closest('[data-copy-sha]');
+        if (copyBtn) {
+          const sha = copyBtn.getAttribute('data-copy-sha');
+          copyToClipboard(
+            sha,
+            state.lang === 'en' ? 'Full 64-char SHA-256 digest copied' : '完整 64 位 SHA-256 哈希已复制'
+          );
+          const span = copyBtn.querySelector('span');
+          const icon = copyBtn.querySelector('i');
+          if (span && icon) {
+            const prevText = span.textContent;
+            icon.className = 'ph-fill ph-check text-xs text-success';
+            span.textContent = I18N[state.lang].copied_hash;
+            setTimeout(function () {
+              icon.className = 'ph ph-copy text-xs';
+              span.textContent = prevText;
+            }, 1500);
+          }
+          return;
+        }
+
+        const expandBtn = e.target.closest('[data-toggle-expand]');
+        if (expandBtn) {
+          const ref = expandBtn.getAttribute('data-toggle-expand');
+          if (state.expandedRefs.has(ref)) {
+            state.expandedRefs.delete(ref);
+          } else {
+            state.expandedRefs.add(ref);
+          }
+          renderLedger();
+        }
+      });
+
+      ledgerPaginationControls.addEventListener('click', function (e) {
+        const pageBtn = e.target.closest('[data-page-nav]');
+        if (!pageBtn || pageBtn.disabled) return;
+        state.ledgerPage = Number(pageBtn.getAttribute('data-page-nav'));
+        renderLedger();
+      });
+
+      document.querySelectorAll('[data-trigger-filter]').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          state.ledgerFilter = pill.getAttribute('data-trigger-filter');
+          state.ledgerPage = 1;
+          document.querySelectorAll('[data-trigger-filter]').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.getAttribute('data-trigger-filter') === state.ledgerFilter ? 'true' : 'false');
+          });
+          renderLedger();
+        });
+      });
+
+      let searchTimer = null;
+      ledgerSearchInput.addEventListener('input', function () {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          state.ledgerQuery = ledgerSearchInput.value;
+          state.ledgerPage = 1;
+          renderLedger();
+        }, 180);
+      });
+
+      /* Initial Render */
+      applyLanguage('zh');
+    })();
+  </script>
+</body>
+</html>
