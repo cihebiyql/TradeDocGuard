@@ -20,6 +20,7 @@ dist/
 build/
 coverage/
 *.tsbuildinfo
+frontend/public/pdf.worker.min.mjs
 
 # Local databases & uploads
 *.db

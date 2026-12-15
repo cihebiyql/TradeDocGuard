@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+:root {
+  /* ─── Surface (5 levels) ─── */
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --surface-warm: #f2f0ea;
+  --surface-raised: var(--surface);
+  --surface-overlay: var(--surface);
+
+  /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+  --fg: #141923;
+  --fg-2: #334155;
+  --muted: #525f75;
+  --meta: var(--muted);
+
+  /* ─── Border (2 levels) ─── */
+  --border: #d9d6ce;
+  --border-soft: #e8e5de;
+
+  /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
+  --accent: #0b4f6c;
+  --accent-on: #ffffff;
+  --accent-hover: color-mix(in oklab, var(--accent), black 10%);
+  --accent-active: color-mix(in oklab, var(--accent), black 18%);
+
+  /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
+  --success: #15803d;
+  --warn: #9a3412;
+  --danger: #b91c1c;
+
+  /* ─── Typography — fonts ─── */
+  --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* ─── Type scale ─── */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --text-4xl: 44px;
+
+  /* ─── Leading & Tracking ─── */
+  --leading-body: 1.6;
+  --leading-tight: 1.2;
+  --tracking-display: -0.025em;
+
+  /* ─── Spacing (4px base) ─── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* ─── Radius (Crisp Archival Instrument) ─── */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 9999px;
+
+  /* ─── Surface elevation ─── */
+  --elev-flat: none;
+  --elev-ring: 0 0 0 1px var(--border);
+  --elev-raised: 0 2px 8px color-mix(in oklab, var(--fg), transparent 93%);
+  --elev-float: 0 10px 30px color-mix(in oklab, var(--fg), transparent 88%);
+
+  /* ─── Focus ─── */
+  --focus-ring: 0 0 0 3px color-mix(in oklab, var(--accent), transparent 72%);
+
+  /* ─── Motion (Restrained Color-Response Physics, ZERO translateY) ─── */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ─── Layout ─── */
+  --container-max: 1280px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible focus ring across all interactive elements */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+/* Crisp Archival Instrument Buttons — Color-Response Only, Zero translateY */
+.tdg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  padding: 8px 14px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  transition: background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+  transform: none;
+}
+
+.tdg-btn:hover:not(:disabled) {
+  background: var(--surface-warm);
+  border-color: var(--fg-2);
+  transform: none;
+}
+
+.tdg-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tdg-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+
+.tdg-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-on);
+}
+
+.tdg-btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.tdg-btn-danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger), black 12%);
+  border-color: color-mix(in oklab, var(--danger), black 12%);
+  color: #ffffff;
+}
+
+.tdg-btn-danger-outline {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.tdg-btn-danger-outline:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger), white 92%);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Inputs & validation state */
+.tdg-input {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 8px 10px;
+  font-size: var(--text-base);
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.tdg-input[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: color-mix(in oklab, var(--danger), white 97%);
+}
+
+/* Semantic Badges — Guaranteed ≥5.02:1 contrast on #FFFFFF surface */
+.tdg-badge-danger {
+  background: var(--surface);
+  border: 1px solid color-mix(in oklab, var(--danger), white 55%);
+  color: var(--danger);
+}
+
+.tdg-badge-warn {
+  background: var(--surface);
+  border: 1px solid color-mix(in oklab, var(--warn), white 55%);
+  color: var(--warn);
+}
+
+.tdg-badge-success {
+  background: var(--surface);
+  border: 1px solid color-mix(in oklab, var(--success), white 55%);
+  color: var(--success);
+}
+
+.tdg-badge-muted {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* Character Diff Chips — Guaranteed ≥ 6.0:1 WCAG AA contrast */
+.tdg-diff-del {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  text-decoration: line-through;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+}
+
+.tdg-diff-ins {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #14532d;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+/* Finding Card — Zero translateY physics */
+.tdg-finding-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+  transform: none;
+}
+
+.tdg-finding-card:hover {
+  border-color: var(--fg-2);
+  transform: none;
+}
+
+.tdg-finding-card[data-active="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* PDF Evidence Vermilion Overlay */
+.tdg-evidence-box {
+  position: absolute;
+  border: 2px solid color-mix(in oklab, var(--danger), transparent 45%);
+  background: color-mix(in oklab, var(--danger), transparent 90%);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.tdg-evidence-box[data-active="true"] {
+  border: 2.5px solid var(--danger);
+  background: color-mix(in oklab, var(--danger), transparent 82%);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--danger), transparent 78%);
+}
+
+/* Reduced Motion Full Compliance (A-A11Y-09) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  .tdg-btn,
+  .tdg-finding-card,
+  .tdg-evidence-box,
+  .tdg-stagger-item,
+  .tdg-drawer-panel {
+    animation-name: none !important;
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
