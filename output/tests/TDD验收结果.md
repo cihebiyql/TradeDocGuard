@@ -8,7 +8,7 @@
 | 阶段 / 层级 | 目标范围 | 执行命令 | 通过 / 总数 | 覆盖率 | 防假绿灯回归证明 | 状态 |
 | :--- | :--- | :--- | :---: | :---: | :--- | :---: |
 | Step 1 · `doc_core` 单元层 | `U-CORE-01` ~ `U-CORE-44`（零业务依赖、安全门检、PDF CropBox+Rotate、Excel 合并单元格与 `.xls`、L2 协议、进程池幂等） | `uv run pytest -c pyproject.toml ../packages/doc_core/tests/test_doc_core.py --cov=doc_core --cov-report=term-missing -v` | **44 / 44** | **94%**（门禁 ≥90%） | 破坏 `MAX_ZIP_UNCOMPRESSED_BYTES` → `U-CORE-04` 立即失败（exit 1）→ 恢复复绿（exit 0） | ✅ PASS |
-| Step 2 · `trade_domain` 规则层 | `U-RULE-01` ~ `U-RULE-41`（30 条确定性规则 R01–R30 + 映射器 + 勘误单 + 草稿 PDF） | 待执行 | - | - | - | ⏳ 待开工 |
+| Step 2 · `trade_domain` 规则层 | `U-RULE-01` ~ `U-RULE-41`（30 条确定性规则 R01–R30 + 真实黄金样本映射 + 三态勘误单 + 草稿 PDF SSRF 沙箱） | `uv run pytest -c pyproject.toml tests/test_trade_rules.py --cov=trade_domain --cov-report=term-missing -v` | **44 / 44**（含 41 条规则 + 黄金端到端 + 勘误/PDF） | **91%**（`rules.py` 96%，门禁 ≥90%） | 破坏 `R01` `0.02` 容差 → `U-RULE-01` 立即失败（exit 1）→ 恢复后 88/88 全绿（exit 0） | ✅ PASS |
 | Step 3 · 后端 API / 安全 / 边界 / 性能 | `I-API-01..24`, `S-SEC-01..49`（43 P0）, `B-EDGE-01..20`, `P-PERF-01..05` | 待执行 | - | - | - | ⏳ 待开工 |
 | Step 4 · 前端组件层 | `C-UI-01` ~ `C-UI-24` | 待执行 | - | - | - | ⏳ 待开工 |
 | Step 5 · E2E / 无障碍 / 性能 / 真图 | `E-FLOW-01..12`, `A-A11Y-01..10`, `P-PERF-06..08` + 8 张真图人工审验 | 待执行 | - | - | - | ⏳ 待开工 |

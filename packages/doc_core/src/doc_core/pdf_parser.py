@@ -184,6 +184,20 @@ def parse_pdf(
                         cell_txt = "" if raw_v is None else str(raw_v).strip()
                         bbox = cell_bboxes[c_idx] if c_idx < len(cell_bboxes) else None
                         if bbox is not None:
+                            # Recover glyphs slightly overflowing the rightmost cell border (common in B/L & CI PDFs)
+                            if c_idx == len(row_vals) - 1:
+                                ext_x1 = min(float(page.bbox[2]), float(bbox[2]) + 40.0)
+                                if ext_x1 > float(bbox[2]):
+                                    try:
+                                        ext_txt = (
+                                            page.crop((float(bbox[0]), float(bbox[1]), ext_x1, float(bbox[3])))
+                                            .extract_text()
+                                            or ""
+                                        ).strip()
+                                        if len(ext_txt) > len(cell_txt):
+                                            cell_txt = ext_txt
+                                    except Exception:
+                                        pass
                             rect = _normalize_rect(page, bbox[0], bbox[1], bbox[2], bbox[3], idx)
                         else:
                             tb = tbl.bbox
