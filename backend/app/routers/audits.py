@@ -90,6 +90,10 @@ class DocumentPatchRequest(BaseModel):
 class RunAuditRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     idempotency_key: str | None = Field(default=None, max_length=128)
+    reference_no: str | None = Field(default=None, max_length=100)
+    trade_mode: Literal["TT", "LC"] | None = None
+    lc_tolerance_pct: str | None = None
+    bound_master_party_id: str | None = Field(default=None, max_length=36)
 
 
 class ResolveFindingRequest(BaseModel):
@@ -582,6 +586,19 @@ async def run_audit(
 
     if audit.status == "WIPED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "AUDIT_WIPED"})
+
+    # Apply final pre-check parameters set by the user before starting run
+    if body is not None and audit.status == "UPLOADING":
+        if body.reference_no is not None and body.reference_no.strip():
+            audit.reference_no = reject_dangerous_html(body.reference_no.strip())
+        if body.trade_mode is not None:
+            audit.trade_mode = body.trade_mode
+        if body.lc_tolerance_pct is not None:
+            tol_check = safe_decimal(body.lc_tolerance_pct)
+            if not tol_check.invalid and tol_check.value is not None and Decimal("0") <= tol_check.value <= Decimal("0.20"):
+                audit.lc_tolerance_pct = str(tol_check.value)
+        if body.bound_master_party_id is not None:
+            audit.bound_master_party_id = body.bound_master_party_id or None
 
     # Idempotent replay if already completed
     if audit.status in ("AUDITED_PASS", "AUDITED_WARN", "AUDITED_FAIL", "EXPORTED"):

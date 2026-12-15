@@ -74,20 +74,20 @@ export default function LandingPage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleLocale}
               data-testid="landing-locale-btn"
-              className="tdg-btn py-1.5 px-2.5 text-xs"
+              className="tdg-btn py-1.5 px-2.5 text-xs whitespace-nowrap"
             >
-              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{locale === "en" ? "中文" : "EN"}</span>
             </button>
-            <Link href="/login" className="tdg-btn py-1.5 px-3 text-xs no-underline">
+            <Link href="/login" className="tdg-btn py-1.5 px-3 text-xs no-underline whitespace-nowrap">
               {t("Sign In", "登录")}
             </Link>
-            <Link href="/login?from=demo" className="tdg-btn tdg-btn-primary py-1.5 px-3 text-xs no-underline hidden sm:inline-flex">
+            <Link href="/login?from=demo" className="tdg-btn tdg-btn-primary py-1.5 px-3 text-xs no-underline whitespace-nowrap hidden sm:inline-flex">
               {t("2 Free Audits", "免费审 2 票")}
             </Link>
           </div>

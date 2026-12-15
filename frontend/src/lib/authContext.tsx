@@ -1,8 +1,8 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { apiFetch, clearAllDrafts, registerReauthHandler } from "./api";
+import { usePathname, useRouter } from "next/navigation";
+import { apiFetch, clearAllDrafts, readCookie, registerReauthHandler } from "./api";
 import type { QuotaSettingsDTO, UserDTO } from "./types";
 import { ReauthModal } from "@/components/ReauthModal";
 
@@ -28,11 +28,14 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname() || "/";
   const [user, setUser] = useState<UserDTO | null>(null);
   const [quota, setQuota] = useState<QuotaSettingsDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [reauthOpen, setReauthOpen] = useState(false);
   const reauthResolverRef = useRef<((ok: boolean) => void) | null>(null);
+  const userRef = useRef<UserDTO | null>(null);
+  userRef.current = user;
 
   const refreshQuota = useCallback(async (): Promise<QuotaSettingsDTO | null> => {
     try {
@@ -60,11 +63,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshQuota]);
 
   useEffect(() => {
+    const isPublicRoute =
+      pathname === "/" ||
+      pathname.startsWith("/login") ||
+      pathname.startsWith("/audits/demo") ||
+      pathname.startsWith("/pay/");
+    if (isPublicRoute && !readCookie("tdg_csrf")) {
+      setLoading(false);
+      return;
+    }
     void refreshAuth();
-  }, [refreshAuth]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     registerReauthHandler(() => {
+      // Only trigger in-page keep-alive modal when an active user session expired;
+      // unauthenticated first-time visits should fall through to /login?redirect=...
+      if (!userRef.current) {
+        return Promise.resolve(false);
+      }
       return new Promise<boolean>((resolve) => {
         reauthResolverRef.current = resolve;
         setReauthOpen(true);

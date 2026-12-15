@@ -62,6 +62,8 @@ export default function NewAuditPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const runLockRef = useRef(false);
+  const auditIdRef = useRef<string | null>(null);
+  const auditCreatePromiseRef = useRef<Promise<string> | null>(null);
 
   useEffect(() => {
     apiFetch<{ items: MasterPartyDTO[] }>("/api/v1/masters/parties?party_role=CONSIGNEE")
@@ -70,8 +72,9 @@ export default function NewAuditPage() {
   }, []);
 
   const ensureAuditCreated = async (): Promise<string> => {
-    if (auditId) return auditId;
-    const created = await apiFetch<AuditDetailDTO>("/api/v1/audits", {
+    if (auditIdRef.current) return auditIdRef.current;
+    if (auditCreatePromiseRef.current) return auditCreatePromiseRef.current;
+    auditCreatePromiseRef.current = apiFetch<AuditDetailDTO>("/api/v1/audits", {
       method: "POST",
       body: JSON.stringify({
         reference_no: referenceNo.trim(),
@@ -79,9 +82,16 @@ export default function NewAuditPage() {
         lc_tolerance_pct: tradeMode === "LC" ? lcTolerance : "0",
         bound_master_party_id: boundMasterId || null,
       }),
-    });
-    setAuditId(created.id);
-    return created.id;
+    })
+      .then((created) => {
+        auditIdRef.current = created.id;
+        setAuditId(created.id);
+        return created.id;
+      })
+      .finally(() => {
+        auditCreatePromiseRef.current = null;
+      });
+    return auditCreatePromiseRef.current;
   };
 
   const handleFilesSelected = async (fileList: FileList | null) => {
@@ -227,7 +237,13 @@ export default function NewAuditPage() {
     try {
       await apiFetch<AuditDetailDTO>(`/api/v1/audits/${auditId}/run`, {
         method: "POST",
-        body: JSON.stringify({ idempotency_key: `run-${auditId}` }),
+        body: JSON.stringify({
+          idempotency_key: `run-${auditId}`,
+          reference_no: referenceNo.trim() || undefined,
+          trade_mode: tradeMode,
+          lc_tolerance_pct: tradeMode === "LC" ? lcTolerance : "0",
+          bound_master_party_id: boundMasterId || null,
+        }),
       });
       void refreshQuota();
       router.push(`/audits/${auditId}`);
@@ -384,7 +400,7 @@ export default function NewAuditPage() {
                     </div>
 
                     {/* Doc Type, Sheet Selector, Page Range Slicing */}
-                    <div className="grid gap-2 sm:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
                       <div>
                         <label htmlFor={`dt-${doc.id}`} className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]">
                           {t("Document Type", "单证类型")}

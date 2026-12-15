@@ -43,7 +43,7 @@ export function ExcelEvidenceViewer({ previewUrl, activeCell }: ExcelEvidenceVie
     };
   }, [previewUrl, reloadTick]);
 
-  // Auto-scroll target Excel row into view
+  // Auto-scroll target Excel row & column into view (both vertical and horizontal)
   useEffect(() => {
     if (!activeCell || !data || !scrollerRef.current) return;
     const idx = data.rows.findIndex((r) => r.row === activeCell.row);
@@ -51,6 +51,10 @@ export function ExcelEvidenceViewer({ previewUrl, activeCell }: ExcelEvidenceVie
       const targetTop = Math.max(0, (idx - 3) * ROW_HEIGHT);
       scrollerRef.current.scrollTop = targetTop;
       setScrollTop(targetTop);
+      window.requestAnimationFrame(() => {
+        const cellEl = scrollerRef.current?.querySelector<HTMLElement>('td[data-active="true"]');
+        cellEl?.scrollIntoView?.({ block: "nearest", inline: "center" });
+      });
     }
   }, [activeCell, data]);
 

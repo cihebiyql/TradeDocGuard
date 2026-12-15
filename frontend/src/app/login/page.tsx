@@ -135,8 +135,8 @@ function LoginFormInner() {
         </button>
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm space-y-5">
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-3">
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-3">
           <div>
             <h1 className="text-xl font-bold text-[var(--fg)]">
               {tab === "register"
@@ -183,7 +183,7 @@ function LoginFormInner() {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
+          <form onSubmit={handleSubmit} noValidate className="space-y-2.5">
             <div>
               <label htmlFor="auth-email" className="mb-1 block text-xs font-semibold text-[var(--fg-2)]">
                 {t("Work Email", "工作邮箱")}

@@ -112,6 +112,7 @@ body {
   box-shadow: var(--focus-ring);
 }
 
+@layer components {
 /* Crisp Archival Instrument Buttons — Color-Response Only, Zero translateY */
 .tdg-btn {
   display: inline-flex;
@@ -277,6 +278,7 @@ body {
   border: 2.5px solid var(--danger);
   background: color-mix(in oklab, var(--danger), transparent 82%);
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--danger), transparent 78%);
+}
 }
 
 /* Reduced Motion Full Compliance (A-A11Y-09) */

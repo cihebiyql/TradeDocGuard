@@ -578,16 +578,20 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
     for (const f of audit.findings) {
       if (f.severity !== "P0" && f.severity !== "P1") continue;
       if (f.source_doc_types.length > 0 && !f.source_doc_types.includes(activeDoc.doc_type)) continue;
-      for (const anc of f.anchors_json || []) {
-        if (anc.kind === "pdf_rect") {
-          boxes.push({
-            findingId: f.id,
-            ruleId: f.rule_id,
-            rect: anc as PdfNormRect,
-            active: f.id === activeFindingId,
-          });
+      const anchors = f.anchors_json || [];
+      anchors.forEach((anc, idx) => {
+        if (anc.kind !== "pdf_rect") return;
+        // Match cross-doc anchors 1-to-1 with source_doc_types so foreign B/L rects never bleed onto CI!
+        if (f.source_doc_types.length === anchors.length && f.source_doc_types[idx] !== activeDoc.doc_type) {
+          return;
         }
-      }
+        boxes.push({
+          findingId: f.id,
+          ruleId: f.rule_id,
+          rect: anc as PdfNormRect,
+          active: f.id === activeFindingId,
+        });
+      });
     }
     return boxes;
   }, [activeDoc, isActiveDocExcel, audit.findings, activeFindingId]);
@@ -873,22 +877,28 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                       {/* Source Document Anchor Badges + Inline Resolve Trigger */}
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {(f.anchors_json || []).map((anc, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveFindingId(f.id);
-                                focusAnchorOnRight(anc, f.source_doc_types);
-                              }}
-                              className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-warm)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fg-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] font-mono-num"
-                            >
-                              {anc.kind === "pdf_rect"
-                                ? `${f.source_doc_types[0] || "PDF"} · P${anc.page}`
-                                : `PL · ${anc.sheet}!R${anc.row}C${anc.col}`}
-                            </button>
-                          ))}
+                          {(f.anchors_json || []).map((anc, idx) => {
+                            const ancDocType =
+                              f.source_doc_types.length === (f.anchors_json || []).length
+                                ? f.source_doc_types[idx]
+                                : f.source_doc_types[0] || "PDF";
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActiveFindingId(f.id);
+                                  focusAnchorOnRight(anc, [ancDocType]);
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-warm)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fg-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] font-mono-num"
+                              >
+                                {anc.kind === "pdf_rect"
+                                  ? `${ancDocType} · P${anc.page}`
+                                  : `PL · ${anc.sheet}!R${anc.row}C${anc.col}`}
+                              </button>
+                            );
+                          })}
                         </div>
 
                         {(f.severity === "P0" || f.severity === "P1") && !audit.is_demo && audit.status !== "WIPED" && (
@@ -1152,7 +1162,7 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                         type="button"
                         data-testid={`doc-tab-${doc.doc_type}`}
                         onClick={() => setActiveDocId(doc.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap border transition-colors ${
+                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap border ${
                           active
                             ? "border-[var(--accent)] bg-[var(--accent)] text-white"
                             : "border-[var(--border)] bg-[var(--surface)] text-[var(--fg-2)] hover:bg-[var(--surface-warm)]"
