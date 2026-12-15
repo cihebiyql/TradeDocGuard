@@ -1,0 +1,135 @@
+"""Subscription plan catalog, billing-region pricing isolation, and atomic quota deduction."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.config import utc_now
+from app.models import SubscriptionQuota, Workspace
+
+PLAN_CATALOG: dict[str, dict[str, Any]] = {
+    "FREE": {
+        "audits_limit": 2,
+        "l2_pages_limit": 0,
+        "seats_limit": 1,
+        "elastic_buffer_pct": 0,
+        "intl_usd_price": 0,
+        "cn_cny_price": 0,
+    },
+    "EXPORTER": {
+        "audits_limit": 40,
+        "l2_pages_limit": 30,
+        "seats_limit": 2,
+        "elastic_buffer_pct": 10,
+        "intl_usd_price": 49,
+        "cn_cny_price": 299,
+    },
+    "FORWARDER": {
+        "audits_limit": 200,
+        "l2_pages_limit": 150,
+        "seats_limit": 5,
+        "elastic_buffer_pct": 10,
+        "intl_usd_price": 149,
+        "cn_cny_price": 899,
+    },
+    "ENTERPRISE": {
+        "audits_limit": 1000,
+        "l2_pages_limit": 800,
+        "seats_limit": 20,
+        "elastic_buffer_pct": 10,
+        "intl_usd_price": 399,
+        "cn_cny_price": 2499,
+    },
+}
+
+
+def current_period_ym() -> str:
+    return utc_now().strftime("%Y-%m")
+
+
+def effective_audit_cap(plan_tier: str, audits_limit: int) -> int:
+    """FREE has strict 0% buffer (2/2 hard stop); paid plans get +10% elastic buffer (e.g. 40 -> 44)."""
+    spec = PLAN_CATALOG.get(plan_tier.upper(), PLAN_CATALOG["FREE"])
+    buf = spec["elastic_buffer_pct"]
+    if buf <= 0:
+        return audits_limit
+    return audits_limit + (audits_limit * buf) // 100
+
+
+def get_or_create_quota(db: Session, workspace: Workspace) -> SubscriptionQuota:
+    ym = current_period_ym()
+    q = db.execute(
+        select(SubscriptionQuota).where(
+            SubscriptionQuota.workspace_id == workspace.id,
+            SubscriptionQuota.period_ym == ym,
+        )
+    ).scalars().first()
+    if q is None:
+        spec = PLAN_CATALOG.get(workspace.plan_tier.upper(), PLAN_CATALOG["FREE"])
+        q = SubscriptionQuota(
+            workspace_id=workspace.id,
+            period_ym=ym,
+            audits_used=0,
+            audits_limit=spec["audits_limit"],
+            l2_pages_used=0,
+            l2_pages_limit=spec["l2_pages_limit"],
+            seats_limit=spec["seats_limit"],
+        )
+        db.add(q)
+        db.flush()
+    return q
+
+
+def consume_audit_quota_atomic(db: Session, workspace: Workspace) -> bool:
+    """Atomically increment audits_used by 1 iff strictly below effective cap (prevents TOCTOU race)."""
+    q = get_or_create_quota(db, workspace)
+    cap = effective_audit_cap(workspace.plan_tier, q.audits_limit)
+    res = db.execute(
+        update(SubscriptionQuota)
+        .where(
+            SubscriptionQuota.id == q.id,
+            SubscriptionQuota.workspace_id == workspace.id,
+            SubscriptionQuota.audits_used < cap,
+        )
+        .values(audits_used=SubscriptionQuota.audits_used + 1, updated_at=utc_now())
+    )
+    return (res.rowcount or 0) == 1
+
+
+def refund_audit_quota_atomic(db: Session, workspace: Workspace) -> None:
+    ym = current_period_ym()
+    db.execute(
+        update(SubscriptionQuota)
+        .where(
+            SubscriptionQuota.workspace_id == workspace.id,
+            SubscriptionQuota.period_ym == ym,
+            SubscriptionQuota.audits_used > 0,
+        )
+        .values(audits_used=SubscriptionQuota.audits_used - 1, updated_at=utc_now())
+    )
+
+
+def apply_plan_upgrade(
+    db: Session,
+    workspace: Workspace,
+    *,
+    plan_tier: str,
+    provider_customer_id: str | None = None,
+) -> SubscriptionQuota:
+    tier = plan_tier.upper()
+    if tier not in PLAN_CATALOG:
+        raise ValueError(f"Unknown plan_tier: {plan_tier}")
+    spec = PLAN_CATALOG[tier]
+    workspace.plan_tier = tier
+    q = get_or_create_quota(db, workspace)
+    q.audits_limit = spec["audits_limit"]
+    q.l2_pages_limit = spec["l2_pages_limit"]
+    q.seats_limit = spec["seats_limit"]
+    if provider_customer_id:
+        q.provider_customer_id = provider_customer_id
+    q.updated_at = utc_now()
+    db.flush()
+    return q

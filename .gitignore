@@ -30,6 +30,7 @@ coverage/
 *.sqlite3-wal
 *.sqlite3-shm
 uploads/
+backend/data/
 tmp/
 .tmp/
 
