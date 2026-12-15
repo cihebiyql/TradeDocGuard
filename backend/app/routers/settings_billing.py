@@ -21,6 +21,7 @@ from app.models import (
     BossPayLink,
     CnInvoiceRequest,
     RuleFinding,
+    UpgradeReservation,
     WipeReceiptLog,
     Workspace,
 )
@@ -33,6 +34,26 @@ router = APIRouter(tags=["settings_billing"])
 _CN_USCC_RE = re.compile(r"^[0-9A-HJ-NPQRTUWXY]{18}$")
 _CN_PLANS = {"EXPORTER_CNY", "FORWARDER_CNY", "ENTERPRISE_CNY"}
 _USD_PLANS = {"EXPORTER_USD", "FORWARDER_USD", "ENTERPRISE_USD"}
+_BOSS_PAY_PLAN_NAMES: dict[str, str] = {
+    "EXPORTER": "Exporter",
+    "FORWARDER": "Forwarder",
+    "ENTERPRISE": "Enterprise",
+}
+
+
+def _as_utc(dt: datetime.datetime) -> datetime.datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc)
+
+
+def _boss_pay_plan_meta(target_plan: str, billing_region: str) -> tuple[str, int, str]:
+    tier = target_plan.strip().upper()
+    spec = PLAN_CATALOG.get(tier, PLAN_CATALOG["EXPORTER"])
+    currency = "USD" if billing_region == "INTL_USD" else "CNY"
+    price = int(spec["intl_usd_price"] if billing_region == "INTL_USD" else spec["cn_cny_price"])
+    name = _BOSS_PAY_PLAN_NAMES.get(tier, tier.title())
+    return name, price, currency
 
 
 class RetentionUpdateRequest(BaseModel):
@@ -55,7 +76,7 @@ class WipeAllRequest(BaseModel):
 
 class BossPayCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    target_plan: str = Field(default="EXPORTER", max_length=32)
+    target_plan: Literal["EXPORTER", "FORWARDER", "ENTERPRISE"] = "EXPORTER"
 
 
 class CnInvoiceRequestBody(BaseModel):
@@ -115,8 +136,10 @@ def get_quota_settings(
 
     cap = effective_audit_cap(ctx.workspace.plan_tier, q.audits_limit)
     usage_pct = round((q.audits_used / q.audits_limit) * 100, 1) if q.audits_limit > 0 else 100.0
-    mor_ready = bool(settings.mor_api_key.strip())
-    l2_ready = bool(settings.l2_vision_api_key.strip())
+    # Checkout mode is 'mor' ONLY when BOTH mor_api_key AND mor_checkout_base_url are configured (P0-15)
+    mor_ready = bool(settings.mor_api_key.strip() and settings.mor_checkout_base_url.strip())
+    # Honest L2 availability: False until a real L2 OCR adapter is wired into parse_pool (P0-15)
+    l2_ready = False
 
     region = ctx.workspace.billing_region
     currency = "USD" if region == "INTL_USD" else "CNY"
@@ -154,6 +177,37 @@ def get_quota_settings(
         "checkout_mode": "mor" if mor_ready else "reservation",
         "l2_available": l2_ready,
         "plans": plans,
+    }
+
+
+@router.get("/api/v1/settings/retention-impact")
+def preview_retention_impact(
+    retention_days: int = Query(...),
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_raw_db),
+) -> dict:
+    """Compute exact count of active audits that would immediately become eligible for TTL wipe."""
+    if retention_days not in (1, 7, 30, 60):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_RETENTION_DAYS", "message": "retention_days must be one of 1, 7, 30, 60"},
+        )
+    db.info["workspace_id"] = ctx.workspace.id
+    active = list(
+        db.execute(
+            select(AuditRun).where(
+                AuditRun.workspace_id == ctx.workspace.id,
+                AuditRun.status != "WIPED",
+            )
+        ).scalars().all()
+    )
+    now = utc_now()
+    delta = datetime.timedelta(days=retention_days)
+    eligible = sum(1 for a in active if (_as_utc(a.created_at) + delta) <= now)
+    return {
+        "retention_days": retention_days,
+        "eligible_immediately_count": eligible,
+        "total_active_audits": len(active),
     }
 
 
@@ -257,10 +311,19 @@ def create_boss_pay_link(
             )
         ).scalars().all()
     )
-    low_usd = max(p0_count, 1) * 150
-    high_usd = max(p0_count, 1) * 450
-    est = f"${low_usd:,} - ${high_usd:,}" if ctx.workspace.billing_region == "INTL_USD" else f"¥{low_usd * 7:,} - ¥{high_usd * 7:,}"
+    # P1-23: Zero discrepancies must NEVER produce fictional intercepted savings
+    if p0_count == 0:
+        est = ""
+    else:
+        low_usd = p0_count * 100
+        high_usd = p0_count * 350
+        est = (
+            f"${low_usd:,} - ${high_usd:,}"
+            if ctx.workspace.billing_region == "INTL_USD"
+            else f"¥{low_usd * 7:,} - ¥{high_usd * 7:,}"
+        )
 
+    plan_name, monthly_price, currency = _boss_pay_plan_meta(target_plan, ctx.workspace.billing_region)
     now = utc_now()
     expires = now + datetime.timedelta(days=7)
     token = secrets.token_urlsafe(36)
@@ -281,6 +344,9 @@ def create_boss_pay_link(
         "url_path": f"/api/v1/billing/boss-pay/{token}",
         "billing_region": link.billing_region,
         "target_plan": link.target_plan,
+        "plan_name": plan_name,
+        "monthly_price": monthly_price,
+        "currency": currency,
         "p0_intercepted_count": link.p0_intercepted_count,
         "estimated_savings_range": link.estimated_savings_range,
         "expires_at": link.expires_at.isoformat(),
@@ -297,16 +363,19 @@ def read_boss_pay_link(token: str, db: Session = Depends(get_raw_db)) -> dict:
     ).scalars().first()
     if link is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment link not found")
-    exp = link.expires_at
-    if exp.tzinfo is None:
-        exp = exp.replace(tzinfo=datetime.timezone.utc)
+    exp = _as_utc(link.expires_at)
     if utc_now() > exp:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="Payment link expired")
+    plan_name, monthly_price, currency = _boss_pay_plan_meta(link.target_plan, link.billing_region)
+    savings = "" if link.p0_intercepted_count == 0 else link.estimated_savings_range
     return {
         "billing_region": link.billing_region,
         "target_plan": link.target_plan,
+        "plan_name": plan_name,
+        "monthly_price": monthly_price,
+        "currency": currency,
         "p0_intercepted_count": link.p0_intercepted_count,
-        "estimated_savings_range": link.estimated_savings_range,
+        "estimated_savings_range": savings,
         "expires_at": link.expires_at.isoformat(),
     }
 
@@ -346,20 +415,38 @@ def create_cn_invoice_request(
 def initiate_checkout(
     body: CheckoutRequest,
     ctx: AuthContext = Depends(require_admin),
+    db: Session = Depends(get_raw_db),
 ) -> dict:
     plan_code = _validate_region_plan(ctx.workspace.billing_region, body.plan_code)
-    checkout_base = getattr(settings, "mor_checkout_base_url", "").strip()
-    if not settings.mor_api_key.strip() or not checkout_base:
+    mor_ready = bool(settings.mor_api_key.strip() and settings.mor_checkout_base_url.strip())
+    if not mor_ready:
+        db.info["workspace_id"] = ctx.workspace.id
+        res_no = f"RES-{utc_now().strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
+        contact_email = (body.contact_email or ctx.user.email or "").strip()[:180] or None
+        if contact_email:
+            contact_email = reject_dangerous_html(contact_email, "contact_email")
+        rec = UpgradeReservation(
+            workspace_id=ctx.workspace.id,
+            reservation_no=res_no,
+            plan_code=plan_code,
+            contact_email=contact_email,
+            status="PENDING_REVIEW",
+        )
+        db.add(rec)
+        db.commit()
         return {
+            "id": rec.id,
             "checkout_mode": "reservation",
-            "plan_code": plan_code,
-            "reservation_no": f"RES-{utc_now().strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}",
-            "message": "Online checkout is in reservation mode; your upgrade request has been logged.",
+            "plan_code": rec.plan_code,
+            "reservation_no": rec.reservation_no,
+            "status": rec.status,
+            "created_at": rec.created_at.isoformat(),
+            "message": "Online checkout is in reservation mode; your upgrade request has been recorded.",
         }
     return {
         "checkout_mode": "mor",
         "plan_code": plan_code,
-        "checkout_url": f"{checkout_base.rstrip('/')}/{secrets.token_urlsafe(12)}",
+        "checkout_url": f"{settings.mor_checkout_base_url.strip().rstrip('/')}/{secrets.token_urlsafe(12)}",
     }
 
 

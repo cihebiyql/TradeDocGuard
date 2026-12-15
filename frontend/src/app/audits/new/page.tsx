@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -10,6 +9,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   FileText,
+  Loader2,
   Play,
   ShieldCheck,
   Trash2,
@@ -33,10 +33,12 @@ const MAX_BYTES = 20 * 1024 * 1024;
 
 function inferDocType(filename: string): DocType {
   const low = filename.toLowerCase();
-  if (low.includes("lc") || low.includes("mt700")) return "LC";
-  if (low.includes("bl") || low.includes("lading")) return "BL";
-  if (low.includes("pl") || low.includes("pack") || low.endsWith(".xlsx") || low.endsWith(".xls")) return "PL";
-  if (low.includes("po") || low.includes("order")) return "PO";
+  if (/(?:^|[\s._-])(lc|mt700|credit)(?:[\s._-]|$)/.test(low) || low.includes("mt700")) return "LC";
+  if (/(?:^|[\s._-])(bl|b_l|lading|bol)(?:[\s._-]|$)/.test(low) || low.includes("lading")) return "BL";
+  if (/(?:^|[\s._-])(po|purchase|order)(?:[\s._-]|$)/.test(low)) return "PO";
+  if (/(?:^|[\s._-])(ci|inv|invoice)(?:[\s._-]|$)/.test(low) || low.includes("invoice")) return "CI";
+  if (/(?:^|[\s._-])(pl|pack|packing)(?:[\s._-]|$)/.test(low) || low.includes("pack")) return "PL";
+  if (low.endsWith(".xlsx") || low.endsWith(".xls")) return "PL";
   return "CI";
 }
 
@@ -54,8 +56,10 @@ export default function NewAuditPage() {
 
   const [docs, setDocs] = useState<UploadedDocumentDTO[]>([]);
   const [blockedItems, setBlockedItems] = useState<BlockedItem[]>([]);
+  const [rangeDrafts, setRangeDrafts] = useState<Record<string, string>>({});
   const [rangeErrors, setRangeErrors] = useState<Record<string, string>>({});
-  const [uploading, setUploading] = useState(false);
+  const [inFlightFiles, setInFlightFiles] = useState<string[]>([]);
+  const [pendingOps, setPendingOps] = useState<number>(0);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
@@ -96,10 +100,10 @@ export default function NewAuditPage() {
 
   const handleFilesSelected = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    setUploading(true);
+    const files = Array.from(fileList);
+    setPendingOps((n) => n + 1);
     setRunError(null);
     try {
-      const files = Array.from(fileList);
       for (const file of files) {
         // Client pre-check 20MB hard limit (zero network wasted, zero quota!)
         if (file.size > MAX_BYTES) {
@@ -117,13 +121,15 @@ export default function NewAuditPage() {
           ]);
           continue;
         }
-        const aid = await ensureAuditCreated();
-        const inferred = inferDocType(file.name);
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("doc_type", inferred);
 
+        setInFlightFiles((prev) => [...prev, file.name]);
         try {
+          const aid = await ensureAuditCreated();
+          const inferred = inferDocType(file.name);
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("doc_type", inferred);
+
           const dto = await apiFetch<UploadedDocumentDTO>(`/api/v1/audits/${aid}/documents`, {
             method: "POST",
             body: fd,
@@ -146,33 +152,62 @@ export default function NewAuditPage() {
                 errorCode: code,
                 message:
                   code === "ENCRYPTED_PDF"
-                    ? t("Encrypted PDF detected. Please remove password and re-upload (0 quota deducted).", "检测到加密 PDF，请移除密码后重传（本次拦截不扣除票次额度）。")
+                    ? t(
+                        "Encrypted PDF detected. Please remove password and re-upload (0 quota deducted).",
+                        "检测到加密 PDF，请移除密码后重传（本次拦截不扣除票次额度）。"
+                      )
                     : code === "CORRUPT_PDF"
-                      ? t("Corrupt or truncated PDF. Please re-export from source ERP (0 quota deducted).", "文件已损坏或截断，请重新导出后上传（本次拦截不扣除票次额度）。")
+                      ? t(
+                          "Corrupt or truncated PDF. Please re-export from source ERP (0 quota deducted).",
+                          "文件已损坏或截断，请重新导出后上传（本次拦截不扣除票次额度）。"
+                        )
                       : code.startsWith("ZIP_BOMB")
-                        ? t("ZIP bomb security gate triggered (0 quota deducted).", "触发压缩炸弹安全门禁拦截（本次拦截不扣除票次额度）。")
+                        ? t(
+                            "File failed safety inspection (0 quota deducted).",
+                            "文件未通过安全校验（本次拦截不扣除票次额度）。"
+                          )
                         : code === "UNCACHED_FORMULA"
-                          ? t("Uncached Excel formulas detected. Open & re-save in Excel first (0 quota deducted).", "Excel 含未缓存公式，请用 Excel 打开保存一次后再传（本次拦截不扣除票次额度）。")
+                          ? t(
+                              "Uncached Excel formulas detected. Open and save the workbook in Excel first (0 quota deducted).",
+                              "Excel 含未缓存公式，请用 Excel 打开保存一次后再上传（本次拦截不扣除票次额度）。"
+                            )
                           : err.message,
               },
             ]);
+          } else {
+            setRunError(
+              t(
+                `Upload failed for "${file.name}". Check your connection and try again.`,
+                `「${file.name}」上传失败，请检查网络连接后重试。`
+              )
+            );
           }
+        } finally {
+          setInFlightFiles((prev) => {
+            const idx = prev.indexOf(file.name);
+            if (idx < 0) return prev;
+            return [...prev.slice(0, idx), ...prev.slice(idx + 1)];
+          });
         }
       }
     } finally {
-      setUploading(false);
+      setPendingOps((n) => Math.max(0, n - 1));
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
   const handlePatchDoc = async (docId: string, patch: Record<string, unknown>) => {
     if (!auditId) return;
+    setPendingOps((n) => n + 1);
     setRunError(null);
     try {
-      const updated = await apiFetch<UploadedDocumentDTO>(`/api/v1/audits/${auditId}/documents/${docId}`, {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      });
+      const updated = await apiFetch<UploadedDocumentDTO>(
+        `/api/v1/audits/${auditId}/documents/${docId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        }
+      );
       setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
       if (updated.doc_type === "LC") setTradeMode("LC");
       setRangeErrors((prev) => {
@@ -182,23 +217,45 @@ export default function NewAuditPage() {
       });
     } catch (err) {
       if (err instanceof ApiError) {
-        const det = (typeof err.detail === "object" && err.detail !== null ? err.detail : {}) as Record<string, string>;
+        const det = (typeof err.detail === "object" && err.detail !== null
+          ? err.detail
+          : {}) as Record<string, string>;
         if (det.code === "INVALID_PAGE_RANGE") {
-          setRangeErrors((prev) => ({ ...prev, [docId]: det.message || "Invalid page range" }));
+          setRangeErrors((prev) => ({
+            ...prev,
+            [docId]: det.message || t("Invalid page range", "页码区间格式有误"),
+          }));
         } else {
           setRunError(det.message || err.message);
         }
+      } else {
+        setRunError(t("Failed to save document setting. Please retry.", "保存单据设置失败，请重试。"));
       }
+    } finally {
+      setPendingOps((n) => Math.max(0, n - 1));
     }
   };
 
   const handleDeleteDoc = async (docId: string) => {
     if (!auditId) return;
+    setPendingOps((n) => n + 1);
+    setRunError(null);
     try {
       await apiFetch(`/api/v1/audits/${auditId}/documents/${docId}`, { method: "DELETE" });
       setDocs((prev) => prev.filter((d) => d.id !== docId));
-    } catch {
-      // ignore
+      setRangeErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[docId];
+        return copy;
+      });
+    } catch (err) {
+      setRunError(
+        err instanceof ApiError
+          ? err.message
+          : t("Could not remove document. Please try again.", "移除文件失败，请重试。")
+      );
+    } finally {
+      setPendingOps((n) => Math.max(0, n - 1));
     }
   };
 
@@ -219,18 +276,51 @@ export default function NewAuditPage() {
   const activeCount = docs.filter((d) => d.parse_tier !== "SKIPPED").length;
 
   const blockReason = useMemo(() => {
-    if (blockedItems.length > 0) return t("Resolve or dismiss blocked files before running", "请先移除或替换被门禁拦截的文件");
-    if (pendingScannedCount > 0)
-      return t(`${pendingScannedCount} scanned PDF awaiting Skip or L2 choice`, `尚有 ${pendingScannedCount} 份扫描件未选择跳过或 L2 兜底`);
-    if (Object.keys(rangeErrors).length > 0) return t("Fix invalid page ranges first", "请先修正非法页码区间");
-    if (activeCount === 0) return t("Upload at least 1 valid document", "请至少上传 1 份有效电子单证");
-    if (docs.length > 4) return t("Maximum 4 documents per shipment", "单票最多支持 4 份单证");
-    if (effectiveTotalPages > 30) return t(`Effective pages (${effectiveTotalPages}) exceed 30-page limit`, `有效总页数（${effectiveTotalPages} 页）超出 30 页上限，请切分剔除附页`);
+    if (pendingOps > 0 || inFlightFiles.length > 0) {
+      return t(
+        "Waiting for file uploads and settings to finish saving...",
+        "正在上传文件或保存单据设置，请稍候..."
+      );
+    }
+    if (blockedItems.length > 0) {
+      return t("Remove or replace blocked files before checking", "请先移除或替换未通过校验的文件");
+    }
+    if (pendingScannedCount > 0) {
+      return t(
+        `${pendingScannedCount} scanned PDF needs a choice (skip or OCR)`,
+        `尚有 ${pendingScannedCount} 份扫描件未选择处理方式`
+      );
+    }
+    if (Object.keys(rangeErrors).length > 0) {
+      return t("Fix invalid page ranges first", "请先修正无效的页码区间");
+    }
+    if (activeCount === 0) {
+      return t("Add at least 1 readable document", "请至少上传 1 份可读取的电子单据");
+    }
+    if (docs.length > 4) {
+      return t("Maximum 4 documents per shipment", "单票最多上传 4 份单据");
+    }
+    if (effectiveTotalPages > 30) {
+      return t(
+        `Selected pages (${effectiveTotalPages}) exceed the 30-page limit`,
+        `总页数（${effectiveTotalPages} 页）超出 30 页上限，请通过页码区间剔除附页`
+      );
+    }
     return null;
-  }, [blockedItems.length, pendingScannedCount, rangeErrors, activeCount, docs.length, effectiveTotalPages, t]);
+  }, [
+    pendingOps,
+    inFlightFiles.length,
+    blockedItems.length,
+    pendingScannedCount,
+    rangeErrors,
+    activeCount,
+    docs.length,
+    effectiveTotalPages,
+    t,
+  ]);
 
   const handleRunAudit = async () => {
-    if (!auditId || blockReason || running || runLockRef.current) return;
+    if (!auditId || blockReason || pendingOps > 0 || running || runLockRef.current) return;
     runLockRef.current = true;
     setRunning(true);
     setRunError(null);
@@ -248,18 +338,25 @@ export default function NewAuditPage() {
       void refreshQuota();
       router.push(`/audits/${auditId}`);
     } catch (err) {
-      setRunError(err instanceof ApiError ? err.message : t("Audit run failed", "启动预检失败，未扣票次，请重试"));
+      setRunError(
+        err instanceof ApiError
+          ? err.message
+          : t("Check could not start (0 quota used). Please retry.", "启动核对失败（未扣除额度），请重试。")
+      );
       runLockRef.current = false;
       setRunning(false);
     }
   };
 
-  const docTypesPresent = new Set(docs.filter((d) => d.parse_tier !== "SKIPPED").map((d) => d.doc_type));
-  const retentionDays = user?.workspace.retention_days ?? 7;
+  const docTypesPresent = new Set(
+    docs.filter((d) => d.parse_tier !== "SKIPPED").map((d) => d.doc_type)
+  );
+  // Sync with actual workspace policy (never hardcoded 7 days!)
+  const retentionDays = quota?.retention_days ?? user?.workspace.retention_days ?? 7;
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-[1120px] p-6 space-y-5">
+      <div className="mx-auto w-full max-w-[1120px] p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
@@ -271,13 +368,21 @@ export default function NewAuditPage() {
               <span>{t("Back to Audits", "返回审单列表")}</span>
             </button>
             <h1 className="text-xl font-bold text-[var(--fg)]">
-              {t("New Shipment Audit & Instant Security Gate", "新建审单与上传瞬检")}
+              {t("Check a New Shipment", "新建单据核对")}
             </h1>
           </div>
 
-          {/* Completeness Slots */}
-          <div className="flex items-center gap-1.5 text-xs font-mono-num">
-            {(["CI", "PL", "BL", "LC"] as const).map((dt) => (
+          {/* Document Completeness Indicators */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono-num">
+            {(
+              [
+                ["CI", t("Invoice", "发票")],
+                ["PL", t("Packing list", "箱单")],
+                ["BL", t("Draft B/L", "提单草稿")],
+                ["PO", t("PO", "订单")],
+                ["LC", t("L/C", "信用证")],
+              ] as const
+            ).map(([dt, label]) => (
               <span
                 key={dt}
                 className={`rounded-full px-2.5 py-0.5 font-semibold border ${
@@ -286,15 +391,19 @@ export default function NewAuditPage() {
                     : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]"
                 }`}
               >
-                {dt === "BL" ? "Draft B/L" : dt}
+                {docTypesPresent.has(dt) ? `✓ ${label}` : label}
               </span>
             ))}
           </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column (7 cols): Dropzone + Instant Gate Cards */}
+          {/* Step 1 (7 cols): Add documents */}
           <div className="lg:col-span-7 space-y-4">
+            <h2 className="text-sm font-bold text-[var(--fg)]">
+              {t("1. Add documents", "1. 上传本票单据")}
+            </h2>
+
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -306,10 +415,16 @@ export default function NewAuditPage() {
               <UploadCloud className="mx-auto h-8 w-8 text-[var(--accent)]" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold text-[var(--fg)]">
-                  {t("Drop CI, Packing List (.xlsx/.xls), Draft B/L, or L/C PDF here", "拖入商业发票（CI）、装箱单（.xlsx/.xls）、提单草稿（Draft B/L）或信用证 PDF")}
+                  {t(
+                    "Drop Invoice, Packing List (.xlsx/.xls), Draft Bill of Lading, Purchase Order (PO), or L/C PDF here",
+                    "拖入商业发票、装箱单（.xlsx/.xls）、提单草稿、采购订单（PO）或信用证 PDF"
+                  )}
                 </p>
                 <p className="mt-1 text-xs text-[var(--muted)]">
-                  {t("Max 4 documents · ≤20MB each · ≤30 effective pages · Blocked files consume 0 quota", "单票最多 4 份 · 单文件 ≤20MB · 有效总页 ≤30 页 · 瞬检拦截不扣票次")}
+                  {t(
+                    "Up to 4 files · ≤20MB each · ≤30 pages total · Rejected files use 0 quota",
+                    "单票最多 4 份 · 单文件 ≤20MB · 总页数 ≤30 页 · 拦截文件不扣额度"
+                  )}
                 </p>
               </div>
               <input
@@ -323,9 +438,29 @@ export default function NewAuditPage() {
                 id="audit-upload-input"
               />
               <label htmlFor="audit-upload-input" className="tdg-btn tdg-btn-primary inline-flex cursor-pointer">
-                {uploading ? t("Inspecting files...", "瞬检中...") : t("Select Files to Upload", "选择文件上传")}
+                {inFlightFiles.length > 0
+                  ? t("Uploading files...", "上传校验中...")
+                  : t("Select Files to Upload", "选择文件上传")}
               </label>
             </div>
+
+            {/* Per-file in-flight indicators */}
+            {inFlightFiles.length > 0 && (
+              <div className="space-y-1.5">
+                {inFlightFiles.map((fname, idx) => (
+                  <div
+                    key={`${fname}-${idx}`}
+                    className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--fg-2)]"
+                  >
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)] shrink-0" aria-hidden="true" />
+                    <span className="truncate">{fname}</span>
+                    <span className="ml-auto text-[11px] text-[var(--muted)]">
+                      {t("Checking file...", "正在校验...")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Blocked Files (Zero Quota Deducted) */}
             {blockedItems.map((b) => (
@@ -347,7 +482,7 @@ export default function NewAuditPage() {
                   onClick={() => setBlockedItems((prev) => prev.filter((x) => x.localId !== b.localId))}
                   className="tdg-btn py-1 px-2 text-[11px]"
                 >
-                  {t("Dismiss", "移除")}
+                  {t("Remove", "移除")}
                 </button>
               </div>
             ))}
@@ -355,8 +490,15 @@ export default function NewAuditPage() {
             {/* Accepted / Pending Scanned Document Cards */}
             <div className="space-y-3">
               {docs.map((doc) => {
-                const isXl = doc.original_filename.toLowerCase().endsWith(".xlsx") || doc.original_filename.toLowerCase().endsWith(".xls");
-                const isScannedPending = doc.gate_status === "SCANNED_PENDING" && doc.parse_tier === "PENDING";
+                const isXl =
+                  doc.original_filename.toLowerCase().endsWith(".xlsx") ||
+                  doc.original_filename.toLowerCase().endsWith(".xls");
+                const isScannedPending =
+                  doc.gate_status === "SCANNED_PENDING" && doc.parse_tier === "PENDING";
+                const pageRangeVal =
+                  rangeDrafts[doc.id] !== undefined
+                    ? rangeDrafts[doc.id]
+                    : doc.page_range || `1-${doc.page_count}`;
                 return (
                   <div
                     key={doc.id}
@@ -370,7 +512,9 @@ export default function NewAuditPage() {
                         ) : (
                           <FileText className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
                         )}
-                        <span className="font-semibold text-[var(--fg)] truncate">{doc.original_filename}</span>
+                        <span className="font-semibold text-[var(--fg)] truncate">
+                          {doc.original_filename}
+                        </span>
                         <span className="font-mono-num text-[var(--muted)]">{doc.page_count}p</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -380,12 +524,12 @@ export default function NewAuditPage() {
                           </span>
                         ) : isScannedPending ? (
                           <span className="rounded-full px-2 py-0.5 font-semibold tdg-badge-warn">
-                            {t("Scanned · Choice Required", "纯图扫描件 · 待选择")}
+                            {t("Scanned · Choice Required", "扫描件 · 需选择")}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold tdg-badge-success">
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                            <span>L1 OK</span>
+                            <span>{t("Ready", "已就绪")}</span>
                           </span>
                         )}
                         <button
@@ -402,8 +546,11 @@ export default function NewAuditPage() {
                     {/* Doc Type, Sheet Selector, Page Range Slicing */}
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label htmlFor={`dt-${doc.id}`} className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]">
-                          {t("Document Type", "单证类型")}
+                        <label
+                          htmlFor={`dt-${doc.id}`}
+                          className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]"
+                        >
+                          {t("Document Type", "单据类型")}
                         </label>
                         <select
                           id={`dt-${doc.id}`}
@@ -413,21 +560,26 @@ export default function NewAuditPage() {
                         >
                           <option value="CI">{t("Commercial Invoice (CI)", "商业发票（CI）")}</option>
                           <option value="PL">{t("Packing List (PL)", "装箱单（PL）")}</option>
-                          <option value="BL">{t("Draft B/L (Read-Only)", "提单草稿（Draft B/L）")}</option>
-                          <option value="LC">{t("Letter of Credit (MT700)", "信用证（L/C）")}</option>
+                          <option value="BL">{t("Draft Bill of Lading (Read-Only)", "提单草稿（只读）")}</option>
                           <option value="PO">{t("Purchase Order (PO)", "采购订单（PO）")}</option>
+                          <option value="LC">{t("Letter of Credit (L/C)", "信用证（L/C）")}</option>
                         </select>
                       </div>
 
                       {isXl && doc.sheet_names.length > 0 && (
                         <div>
-                          <label htmlFor={`sh-${doc.id}`} className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]">
-                            {t("Excel Sheet", "选择工作表")}
+                          <label
+                            htmlFor={`sh-${doc.id}`}
+                            className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]"
+                          >
+                            {t("Worksheet", "选择工作表")}
                           </label>
                           <select
                             id={`sh-${doc.id}`}
                             value={doc.sheet_selector || doc.sheet_names[0]}
-                            onChange={(e) => void handlePatchDoc(doc.id, { sheet_selector: e.target.value })}
+                            onChange={(e) =>
+                              void handlePatchDoc(doc.id, { sheet_selector: e.target.value })
+                            }
                             className="tdg-input py-1 text-xs"
                           >
                             {doc.sheet_names.map((sn) => (
@@ -441,18 +593,41 @@ export default function NewAuditPage() {
 
                       {!isXl && doc.page_count > 1 && (
                         <div>
-                          <label htmlFor={`pr-${doc.id}`} className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]">
-                            {t("Page Range (e.g. 1-2)", "页码切分（如 1-2）")}
+                          <label
+                            htmlFor={`pr-${doc.id}`}
+                            className="mb-0.5 block text-[11px] font-semibold text-[var(--muted)]"
+                          >
+                            {t("Pages to check (e.g. 1-2)", "核对页码范围（如 1-2）")}
                           </label>
                           <input
                             id={`pr-${doc.id}`}
                             type="text"
-                            defaultValue={doc.page_range || `1-${doc.page_count}`}
+                            value={pageRangeVal}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setRangeDrafts((prev) => ({ ...prev, [doc.id]: val }));
+                              const chk = parsePageRange(val, doc.page_count);
+                              if (!chk.valid) {
+                                setRangeErrors((prev) => ({
+                                  ...prev,
+                                  [doc.id]: chk.error || t("Invalid page range", "页码区间格式有误"),
+                                }));
+                              } else {
+                                setRangeErrors((prev) => {
+                                  const copy = { ...prev };
+                                  delete copy[doc.id];
+                                  return copy;
+                                });
+                              }
+                            }}
                             onBlur={(e) => {
                               const val = e.target.value.trim();
                               const chk = parsePageRange(val, doc.page_count);
                               if (!chk.valid) {
-                                setRangeErrors((prev) => ({ ...prev, [doc.id]: chk.error || "Invalid range" }));
+                                setRangeErrors((prev) => ({
+                                  ...prev,
+                                  [doc.id]: chk.error || t("Invalid page range", "页码区间格式有误"),
+                                }));
                               } else {
                                 void handlePatchDoc(doc.id, { page_range: val });
                               }
@@ -476,8 +651,8 @@ export default function NewAuditPage() {
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>
                             {t(
-                              "Zero text layer detected. Choose whether to skip or explicitly authorize L2 vision OCR.",
-                              "检测到纯图扫描件（零文本层）。严禁静默扣费，请选择跳过先审电子单或显式授权开启 L2 兜底。"
+                              "This file has no readable text layer. Choose how to continue:",
+                              "该文件为纯图扫描件（无电子文本层），请选择如何继续："
                             )}
                           </span>
                         </div>
@@ -487,17 +662,20 @@ export default function NewAuditPage() {
                             onClick={() => void handlePatchDoc(doc.id, { parse_tier: "SKIPPED" })}
                             className="tdg-btn py-1 px-2.5 text-xs"
                           >
-                            {t("Skip Scanned Doc (Audit Electronic Docs First)", "跳过扫描件，先审电子单（0 页耗）")}
+                            {t("Skip scanned file & check electronic docs", "跳过扫描件，先核对电子单据")}
                           </button>
                           <button
                             type="button"
-                            disabled={!quota?.l2_available || (quota.l2_pages_limit - quota.l2_pages_used) < doc.page_count}
+                            disabled={
+                              !quota?.l2_available ||
+                              quota.l2_pages_limit - quota.l2_pages_used < doc.page_count
+                            }
                             onClick={() => void handlePatchDoc(doc.id, { l2_authorized: true })}
                             className="tdg-btn tdg-btn-primary py-1 px-2.5 text-xs"
                           >
                             {quota?.l2_available
-                              ? t(`Authorize L2 OCR (${doc.page_count} pages)`, `显式授权开启 L2 兜底（耗 ${doc.page_count} 页）`)
-                              : t("L2 Unavailable in Current Environment", "当前环境未启用 L2 视觉兜底")}
+                              ? t(`Use OCR (${doc.page_count} pages)`, `授权扫描识别（耗 ${doc.page_count} 页）`)
+                              : t("Scanned OCR coming soon", "扫描件 OCR 即将上线")}
                           </button>
                         </div>
                       </div>
@@ -507,7 +685,7 @@ export default function NewAuditPage() {
               })}
             </div>
 
-            {/* Always-Visible Retention Privacy Promise synced to workspace.retention_days (C-UI-12) */}
+            {/* Always-Visible Retention Policy synced to actual workspace.retention_days (C-UI-12) */}
             <div
               data-testid="retention-promise-bar"
               className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-warm)] px-3.5 py-2.5 text-xs text-[var(--fg-2)]"
@@ -515,23 +693,27 @@ export default function NewAuditPage() {
               <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
               <span>
                 {t(
-                  `Privacy lock: Uploaded originals are automatically wiped after ${retentionDays === 1 ? "24 hours" : `${retentionDays} days`} (configurable in Settings), or wipe instantly on the workbench.`,
-                  `商业机密保护：上传原件将在 ${retentionDays === 1 ? "24 小时" : `${retentionDays} 天`} 后自动安全擦除并清空敏感明文（可于审单台一键秒删），仅留存 180 天脱敏 SHA-256 哈希。`
+                  `Retention policy: Original files are scheduled for deletion after ${
+                    retentionDays === 1 ? "24 hours" : `${retentionDays} days`
+                  } (changeable in Settings), or you can delete them immediately after review.`,
+                  `隐私保留策略：上传原件将在 ${
+                    retentionDays === 1 ? "24 小时" : `${retentionDays} 天`
+                  } 后按工作区策略自动删除（可在设置页调整），审单完成后也可随时手动秒删。`
                 )}
               </span>
             </div>
           </div>
 
-          {/* Right Column (5 cols): Audit Configuration & Start Action */}
+          {/* Step 2 (5 cols): Confirm settings & Check documents */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
-              <h2 className="text-base font-bold text-[var(--fg)]">
-                {t("Pre-Check Parameters", "审单口径配置")}
-              </h2>
+            <h2 className="text-sm font-bold text-[var(--fg)]">
+              {t("2. Confirm settings", "2. 确认核对设置")}
+            </h2>
 
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
               <div>
                 <label htmlFor="ref-no" className="mb-1 block text-xs font-semibold text-[var(--fg-2)]">
-                  {t("Shipment / Invoice Ref (Optional)", "票号 / 发票号（可选，留空自动提取）")}
+                  {t("Shipment / Invoice Ref (Optional)", "发票号 / 票号（可选，留空自动识别）")}
                 </label>
                 <input
                   id="ref-no"
@@ -545,7 +727,7 @@ export default function NewAuditPage() {
 
               <div>
                 <span className="mb-1 block text-xs font-semibold text-[var(--fg-2)]">
-                  {t("Settlement Mode", "贸易结算模式")}
+                  {t("Payment method", "结算方式")}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
                   {(["TT", "LC"] as const).map((m) => (
@@ -559,7 +741,7 @@ export default function NewAuditPage() {
                           : "border-[var(--border)] bg-[var(--bg)] text-[var(--fg-2)]"
                       }`}
                     >
-                      {m === "TT" ? t("T/T Wire Transfer", "T/T 电汇模式") : t("L/C Letter of Credit", "L/C 信用证严审")}
+                      {m === "TT" ? t("T/T Wire Transfer", "T/T 电汇") : t("L/C Letter of Credit", "L/C 信用证")}
                     </button>
                   ))}
                 </div>
@@ -568,7 +750,7 @@ export default function NewAuditPage() {
               {tradeMode === "LC" && (
                 <div>
                   <label htmlFor="lc-tol" className="mb-1 block text-xs font-semibold text-[var(--fg-2)]">
-                    {t("L/C Amount Tolerance (UCP 600 Art. 30)", "信用证溢短装容差（R08）")}
+                    {t("L/C Amount Tolerance", "信用证金额溢短装容差")}
                   </label>
                   <select
                     id="lc-tol"
@@ -586,10 +768,15 @@ export default function NewAuditPage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label htmlFor="master-bind" className="text-xs font-semibold text-[var(--fg-2)]">
-                    {t("Consignee Master Baseline (R24)", "绑定标准收货人主数据基线（可选）")}
+                    {t("Compare against saved buyer (optional)", "对照常用买家抬头（可选）")}
                   </label>
-                  <a href="/masters" target="_blank" rel="noreferrer" className="text-[11px] text-[var(--accent)] underline">
-                    {t("Manage Masters ↗", "去维护主数据 ↗")}
+                  <a
+                    href="/masters"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] text-[var(--accent)] underline"
+                  >
+                    {t("Manage saved list ↗", "管理常用资料 ↗")}
                   </a>
                 </div>
                 <select
@@ -598,7 +785,9 @@ export default function NewAuditPage() {
                   onChange={(e) => setBoundMasterId(e.target.value)}
                   className="tdg-input text-xs"
                 >
-                  <option value="">{t("None — compare uploaded docs pairwise", "不绑定 — 仅做本票单据两两比对")}</option>
+                  <option value="">
+                    {t("None — compare uploaded documents only", "不指定 — 仅核对本票上传的单据")}
+                  </option>
                   {masters.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.canonical_name}
@@ -609,16 +798,16 @@ export default function NewAuditPage() {
 
               <div className="rounded border border-[var(--border-soft)] bg-[var(--bg)] p-3 text-xs space-y-1 font-mono-num">
                 <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{t("Active Docs:", "参与单据：")}</span>
+                  <span className="text-[var(--muted)]">{t("Documents:", "上传单据：")}</span>
                   <span>{activeCount} / 4</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{t("Effective Pages:", "有效总页数：")}</span>
+                  <span className="text-[var(--muted)]">{t("Pages to check:", "核对页数：")}</span>
                   <span>{effectiveTotalPages} / 30</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--muted)]">{t("Quota Cost:", "本次消耗额度：")}</span>
-                  <span className="font-bold text-[var(--accent)]">1 {t("audit", "票")}</span>
+                  <span className="text-[var(--muted)]">{t("Quota used:", "消耗额度：")}</span>
+                  <span className="font-bold text-[var(--accent)]">1 {t("check", "票")}</span>
                 </div>
               </div>
 
@@ -626,12 +815,14 @@ export default function NewAuditPage() {
                 <p className="text-xs font-medium text-[var(--warn)]">{blockReason}</p>
               )}
               {runError && (
-                <p role="alert" className="text-xs font-semibold text-[var(--danger)]">{runError}</p>
+                <p role="alert" className="text-xs font-semibold text-[var(--danger)]">
+                  {runError}
+                </p>
               )}
 
               <button
                 type="button"
-                disabled={Boolean(blockReason) || running}
+                disabled={Boolean(blockReason) || pendingOps > 0 || running}
                 onClick={() => void handleRunAudit()}
                 data-testid="start-audit-run-btn"
                 className="tdg-btn tdg-btn-primary w-full py-2.5 text-sm"
@@ -639,8 +830,8 @@ export default function NewAuditPage() {
                 <Play className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {running
-                    ? t("Running 30 Deterministic Rules...", "L1 坐标抽取 → 30 项硬规则比对中...")
-                    : t("Start 30-Rule Deterministic Pre-Check", "开始 30 项确定性预检")}
+                    ? t("Comparing your documents...", "正在提取数据并核对单据...")
+                    : t("Check documents", "开始核对单据")}
                 </span>
               </button>
             </div>
@@ -650,16 +841,33 @@ export default function NewAuditPage() {
 
       {leaveConfirmOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div role="alertdialog" aria-modal="true" className="w-full max-w-sm rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl space-y-4">
-            <h2 className="text-base font-bold">{t("Leave unfinished upload?", "离开未提交的审单上传？")}</h2>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            className="w-full max-w-sm rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl space-y-4"
+          >
+            <h2 className="text-base font-bold">
+              {t("Leave unfinished upload?", "离开未开始的核对？")}
+            </h2>
             <p className="text-xs text-[var(--fg-2)]">
-              {t("Your uploaded files have not been audited yet (0 quota used).", "已上传文件尚未启动预检（未扣除任何额度）。")}
+              {t(
+                "Your uploaded files have not been checked yet (0 quota used).",
+                "已上传文件尚未启动核对（未扣除任何额度）。"
+              )}
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setLeaveConfirmOpen(false)} className="tdg-btn tdg-btn-primary text-xs">
+              <button
+                type="button"
+                onClick={() => setLeaveConfirmOpen(false)}
+                className="tdg-btn tdg-btn-primary text-xs"
+              >
                 {t("Stay on Page", "留在本页")}
               </button>
-              <button type="button" onClick={() => router.push("/audits")} className="tdg-btn text-xs">
+              <button
+                type="button"
+                onClick={() => router.push("/audits")}
+                className="tdg-btn text-xs"
+              >
                 {t("Leave", "确认离开")}
               </button>
             </div>

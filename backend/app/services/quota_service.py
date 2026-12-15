@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import utc_now
@@ -59,8 +60,13 @@ def effective_audit_cap(plan_tier: str, audits_limit: int) -> int:
     return audits_limit + (audits_limit * buf) // 100
 
 
-def get_or_create_quota(db: Session, workspace: Workspace) -> SubscriptionQuota:
-    ym = current_period_ym()
+def get_or_create_quota(
+    db: Session,
+    workspace: Workspace,
+    *,
+    period_ym: str | None = None,
+) -> SubscriptionQuota:
+    ym = period_ym or current_period_ym()
     q = db.execute(
         select(SubscriptionQuota).where(
             SubscriptionQuota.workspace_id == workspace.id,
@@ -69,23 +75,40 @@ def get_or_create_quota(db: Session, workspace: Workspace) -> SubscriptionQuota:
     ).scalars().first()
     if q is None:
         spec = PLAN_CATALOG.get(workspace.plan_tier.upper(), PLAN_CATALOG["FREE"])
-        q = SubscriptionQuota(
-            workspace_id=workspace.id,
-            period_ym=ym,
-            audits_used=0,
-            audits_limit=spec["audits_limit"],
-            l2_pages_used=0,
-            l2_pages_limit=spec["l2_pages_limit"],
-            seats_limit=spec["seats_limit"],
-        )
-        db.add(q)
-        db.flush()
+        try:
+            with db.begin_nested():
+                q = SubscriptionQuota(
+                    workspace_id=workspace.id,
+                    period_ym=ym,
+                    audits_used=0,
+                    audits_limit=spec["audits_limit"],
+                    l2_pages_used=0,
+                    l2_pages_limit=spec["l2_pages_limit"],
+                    seats_limit=spec["seats_limit"],
+                )
+                db.add(q)
+                db.flush()
+        except IntegrityError:
+            # Concurrent worker created this period's quota row first; fetch it cleanly.
+            q = db.execute(
+                select(SubscriptionQuota).where(
+                    SubscriptionQuota.workspace_id == workspace.id,
+                    SubscriptionQuota.period_ym == ym,
+                )
+            ).scalars().first()
+            if q is None:
+                raise
     return q
 
 
-def consume_audit_quota_atomic(db: Session, workspace: Workspace) -> bool:
+def consume_audit_quota_atomic(
+    db: Session,
+    workspace: Workspace,
+    *,
+    period_ym: str | None = None,
+) -> bool:
     """Atomically increment audits_used by 1 iff strictly below effective cap (prevents TOCTOU race)."""
-    q = get_or_create_quota(db, workspace)
+    q = get_or_create_quota(db, workspace, period_ym=period_ym)
     cap = effective_audit_cap(workspace.plan_tier, q.audits_limit)
     res = db.execute(
         update(SubscriptionQuota)
@@ -99,9 +122,15 @@ def consume_audit_quota_atomic(db: Session, workspace: Workspace) -> bool:
     return (res.rowcount or 0) == 1
 
 
-def refund_audit_quota_atomic(db: Session, workspace: Workspace) -> None:
-    ym = current_period_ym()
-    db.execute(
+def refund_audit_quota(
+    db: Session,
+    workspace: Workspace,
+    *,
+    period_ym: str | None = None,
+) -> bool:
+    """Atomically refund 1 audit credit to the EXACT period_ym originally charged."""
+    ym = (period_ym or "").strip() or current_period_ym()
+    res = db.execute(
         update(SubscriptionQuota)
         .where(
             SubscriptionQuota.workspace_id == workspace.id,
@@ -110,6 +139,16 @@ def refund_audit_quota_atomic(db: Session, workspace: Workspace) -> None:
         )
         .values(audits_used=SubscriptionQuota.audits_used - 1, updated_at=utc_now())
     )
+    return (res.rowcount or 0) == 1
+
+
+def refund_audit_quota_atomic(
+    db: Session,
+    workspace: Workspace,
+    *,
+    period_ym: str | None = None,
+) -> None:
+    refund_audit_quota(db, workspace, period_ym=period_ym)
 
 
 def apply_plan_upgrade(

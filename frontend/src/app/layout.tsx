@@ -4,9 +4,9 @@ import { I18nProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/authContext";
 
 export const metadata: Metadata = {
-  title: "TradeDocGuard — Deterministic Export Trade Document Cross-Check",
+  title: "TradeDocGuard — Check Export Shipping Documents Before You Send Them",
   description:
-    "Pre-check Commercial Invoices, Packing Lists, Draft B/Ls, and L/Cs against 30 deterministic Decimal rules before B/L release or bank presentation.",
+    "Compare commercial invoices, packing lists, and draft bills of lading side by side. Spot mismatched amounts, weights, cartons, and company details in the original files and prepare a ready-to-send correction request.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

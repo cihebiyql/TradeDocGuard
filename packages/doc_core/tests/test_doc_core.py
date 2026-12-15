@@ -816,3 +816,145 @@ def test_u_core_44_process_pool_byte_determinism() -> None:
             res = list(ex.map(_parse_golden_worker, paths))
             rounds.append(dict(zip(paths, res)))
     assert rounds[0] == rounds[1] == rounds[2]
+
+
+# ─── U-CORE-45..47 Round-1 Audit Hardening (Split Numeric Tokens, Safer Stitching, Excel Precision & Errors) ───
+
+
+def test_u_core_45_pdf_split_numeric_token_reconstruction_and_union_bbox() -> None:
+    from doc_core.ingestion_gate import inspect_file
+    from doc_core.pdf_parser import parse_pdf
+
+    # Golden case_02: "CBM: 6" + ".30" across cell border -> reconstructed "CBM: 6.30" + union bbox
+    raw2 = (GOLDEN_ROOT / "case_02_math_and_weight_trap" / "CI_2026_002.pdf").read_bytes()
+    doc2 = parse_pdf(raw2, inspect_file(raw2, "CI_2026_002.pdf"))
+    tot2 = doc2.tables[1].rows[-1]
+    assert "6.30" in tot2[2].raw_text
+    assert tot2[3].raw_text == ""
+    # Expanded bbox must cover the overflowing ".30" glyphs past original col-2 border (x=0.543)
+    assert tot2[2].anchor.x1 > 0.56
+
+    # Golden case_04: "CBM: 1" + "1.10" across cell border -> reconstructed "CBM: 11.10" + union bbox
+    raw4 = (GOLDEN_ROOT / "case_04_multipage_complex" / "CI_2026_004_MultiPage.pdf").read_bytes()
+    doc4 = parse_pdf(raw4, inspect_file(raw4, "CI_2026_004_MultiPage.pdf"))
+    tot4 = doc4.tables[1].rows[-1]
+    assert "11.10" in tot4[2].raw_text
+    assert tot4[3].raw_text == ""
+    assert tot4[2].anchor.page == 2 and tot4[2].anchor.x1 > 0.568
+
+
+def test_u_core_46_pdf_multipage_table_stitching_safety() -> None:
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.platypus import PageBreak, SimpleDocTemplate, Table, TableStyle
+
+    from doc_core.ingestion_gate import inspect_file
+    from doc_core.pdf_parser import parse_pdf
+
+    def _build_two_page_pdf(
+        t1_rows: list[list[str]],
+        t2_rows: list[list[str]],
+        *,
+        col_widths_1: list[float] | None = None,
+        col_widths_2: list[float] | None = None,
+        page2_landscape: bool = False,
+    ) -> bytes:
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=A4)
+        cw1 = col_widths_1 or [60, 140, 100, 100]
+        cw2 = col_widths_2 or cw1
+        style = TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black)])
+        if page2_landscape:
+            # Build two separate 1-page PDFs and combine so page 2 is landscape
+            b1 = io.BytesIO()
+            SimpleDocTemplate(b1, pagesize=A4).build([Table(t1_rows, colWidths=cw1, style=style)])
+            b2 = io.BytesIO()
+            SimpleDocTemplate(b2, pagesize=landscape(A4)).build([Table(t2_rows, colWidths=cw2, style=style)])
+            w = PdfWriter()
+            w.add_page(PdfReader(io.BytesIO(b1.getvalue())).pages[0])
+            w.add_page(PdfReader(io.BytesIO(b2.getvalue())).pages[0])
+            out = io.BytesIO()
+            w.write(out)
+            return out.getvalue()
+
+        doc.build([Table(t1_rows, colWidths=cw1, style=style), PageBreak(), Table(t2_rows, colWidths=cw2, style=style)])
+        return buf.getvalue()
+
+    # 1. Two unrelated 4-column tables with different headers (items table followed by signature table) -> MUST NOT stitch
+    unrelated_pdf = _build_two_page_pdf(
+        [["Line", "Code", "Description", "Qty"], ["1", "A1", "Item One", "10"], ["2", "A2", "Item Two", "20"]],
+        [["Prepared By", "Reviewed By", "Approved By", "Sign Date"], ["Alice", "Bob", "Carol", "2026-12-10"]],
+    )
+    d_unrel = parse_pdf(unrelated_pdf, inspect_file(unrelated_pdf, "unrelated.pdf"))
+    assert len(d_unrel.tables) == 2
+
+    # 2. Headerless continuation on page 2 with identical column geometry -> MUST stitch into 1 table
+    cont_pdf = _build_two_page_pdf(
+        [["Line", "Code", "Description", "Qty"], ["1", "A1", "Item One", "10"], ["2", "A2", "Item Two", "20"]],
+        [["3", "A3", "Item Three", "30"], ["4", "A4", "Item Four", "40"]],
+    )
+    d_cont = parse_pdf(cont_pdf, inspect_file(cont_pdf, "cont.pdf"))
+    assert len(d_cont.tables) == 1
+    assert d_cont.tables[0].page_span == [1, 2]
+    assert len(d_cont.tables[0].rows) == 4
+
+    # 3. Portrait page 1 followed by Landscape page 2 with same column count -> MUST NOT stitch
+    land_pdf = _build_two_page_pdf(
+        [["Line", "Code", "Description", "Qty"], ["1", "A1", "Item One", "10"]],
+        [["2", "A2", "Item Two", "20"], ["3", "A3", "Item Three", "30"]],
+        page2_landscape=True,
+    )
+    d_land = parse_pdf(land_pdf, inspect_file(land_pdf, "land.pdf"))
+    assert len(d_land.tables) == 2
+
+    # 4. Page 1 ends with TOTAL footer -> Page 2 unrelated 4-col table MUST NOT stitch
+    after_total_pdf = _build_two_page_pdf(
+        [["Line", "Code", "Description", "Qty"], ["1", "A1", "Item One", "10"], ["TOTAL", "", "", "10"]],
+        [["1", "B1", "Other Table", "5"], ["2", "B2", "Other Row", "8"]],
+    )
+    d_tot = parse_pdf(after_total_pdf, inspect_file(after_total_pdf, "after_total.pdf"))
+    assert len(d_tot.tables) == 2
+
+    # 5. P1-12: Headerless unrelated attendance table on page 2 MUST NOT merge into page-1 invoice table
+    attendance_pdf = _build_two_page_pdf(
+        [["Line", "Code", "Description", "Qty"], ["1", "A1", "Item One", "10"], ["2", "A2", "Item Two", "20"]],
+        [["Alice", "2026-12-10", "Present", "8h"], ["Bob", "2026-12-10", "Absent", "0h"]],
+    )
+    d_att = parse_pdf(attendance_pdf, inspect_file(attendance_pdf, "attendance.pdf"))
+    assert len(d_att.tables) == 2
+
+
+def test_u_core_47_excel_precision_and_formula_error_cells() -> None:
+    from decimal import Decimal
+
+    from doc_core.excel_parser import parse_excel
+    from doc_core.ingestion_gate import inspect_file
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Precision"
+    ws["A1"] = 123456789012.34
+    ws["B1"] = 0.1 + 0.2
+    ws["C1"] = "#DIV/0!"
+    ws["D1"] = "#REF!"
+    ws["E1"] = "#VALUE!"
+    ws["F1"] = "#N/A"
+    ws["G1"] = "#NAME?"
+    ws["H1"] = "#NUM!"
+    buf = io.BytesIO()
+    wb.save(buf)
+    raw = buf.getvalue()
+
+    doc = parse_excel(raw, inspect_file(raw, "precision.xlsx"))
+    row = doc.tables[0].rows[0]
+    # No arbitrary 12-significant-digit truncation
+    assert row[0].raw_text == "123456789012.34"
+    assert row[0].value == Decimal("123456789012.34")
+    # IEEE-754 noise still cleaned
+    assert row[1].raw_text == "0.3"
+    # Formula error tokens explicitly flagged with value=None (NEVER converted to 0)
+    expected_errs = ["#DIV/0!", "#REF!", "#VALUE!", "#N/A", "#NAME?", "#NUM!"]
+    for idx, err_tok in enumerate(expected_errs, start=2):
+        assert row[idx].cell_error == err_tok
+        assert row[idx].value is None
+    assert len(doc.metadata.get("cell_errors", [])) == 6

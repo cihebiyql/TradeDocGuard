@@ -103,11 +103,12 @@ async def run_parse_and_evaluate_async(
     reference_date_iso: str,
     master_parties_raw: list[dict[str, Any]],
     max_workers: int = 2,
+    timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
-    """Offload CPU-bound parsing & 30-rule evaluation to ProcessPoolExecutor."""
+    """Offload CPU-bound parsing & 30-rule evaluation to ProcessPoolExecutor with enforced timeout."""
     loop = asyncio.get_running_loop()
     pool = _get_pool(max_workers=max_workers)
-    return await loop.run_in_executor(
+    fut = loop.run_in_executor(
         pool,
         run_batch_parse_and_evaluate_worker,
         doc_specs,
@@ -116,6 +117,9 @@ async def run_parse_and_evaluate_async(
         reference_date_iso,
         master_parties_raw,
     )
+    if timeout_seconds is not None and timeout_seconds > 0:
+        return await asyncio.wait_for(fut, timeout=timeout_seconds)
+    return await fut
 
 
 def build_excel_sheet_preview(raw_bytes: bytes, filename: str, sheet_selector: str | None = None) -> dict[str, Any]:

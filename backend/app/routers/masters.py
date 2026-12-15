@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import utc_now
 from app.deps import AuthContext, get_auth_context, get_raw_db
 from app.models import MasterHsCode, MasterParty
 from app.security import reject_dangerous_html, sanitize_search_query
@@ -35,6 +36,7 @@ class PartyUpdate(BaseModel):
     party_role: Literal["SHIPPER", "CONSIGNEE", "NOTIFY"] | None = None
     canonical_name: str | None = Field(default=None, min_length=2, max_length=240)
     canonical_address: str | None = Field(default=None, max_length=1000)
+    verified: bool | None = None
 
     @field_validator("canonical_name", "canonical_address")
     @classmethod
@@ -65,6 +67,7 @@ class HsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     hs_code: str | None = Field(default=None, min_length=6, max_length=20)
     description: str | None = Field(default=None, max_length=480)
+    verified: bool | None = None
 
     @field_validator("hs_code")
     @classmethod
@@ -90,6 +93,9 @@ def _party_dto(p: MasterParty) -> dict:
         "canonical_address": p.canonical_address,
         "source": p.source,
         "source_audit_id": p.source_audit_id,
+        "source_audit_ref": p.source_audit_ref,
+        "verified": bool(p.verified),
+        "reviewed_at": p.reviewed_at.isoformat() if p.reviewed_at else None,
         "created_at": p.created_at.isoformat(),
     }
 
@@ -101,6 +107,9 @@ def _hs_dto(h: MasterHsCode) -> dict:
         "description": h.description,
         "source": h.source,
         "source_audit_id": h.source_audit_id,
+        "source_audit_ref": h.source_audit_ref,
+        "verified": bool(h.verified),
+        "reviewed_at": h.reviewed_at.isoformat() if h.reviewed_at else None,
         "created_at": h.created_at.isoformat(),
     }
 
@@ -138,6 +147,7 @@ def create_party(
 ) -> dict:
     db.info["workspace_id"] = ctx.workspace.id
     norm = " ".join(body.canonical_name.upper().split())
+    now = utc_now()
     p = MasterParty(
         workspace_id=ctx.workspace.id,
         party_role=body.party_role,
@@ -145,6 +155,8 @@ def create_party(
         normalized_name=norm,
         canonical_address=body.canonical_address,
         source="MANUAL",
+        verified=True,
+        reviewed_at=now,
     )
     db.add(p)
     try:
@@ -178,6 +190,9 @@ def update_party(
         p.normalized_name = " ".join(body.canonical_name.upper().split())
     if body.canonical_address is not None:
         p.canonical_address = body.canonical_address
+    if body.verified is not None:
+        p.verified = body.verified
+        p.reviewed_at = utc_now() if body.verified else p.reviewed_at
     try:
         db.commit()
     except IntegrityError:
@@ -231,11 +246,14 @@ def create_hs_code(
     db: Session = Depends(get_raw_db),
 ) -> dict:
     db.info["workspace_id"] = ctx.workspace.id
+    now = utc_now()
     h = MasterHsCode(
         workspace_id=ctx.workspace.id,
         hs_code=body.hs_code,
         description=body.description,
         source="MANUAL",
+        verified=True,
+        reviewed_at=now,
     )
     db.add(h)
     try:
@@ -266,6 +284,9 @@ def update_hs_code(
         h.hs_code = body.hs_code
     if body.description is not None:
         h.description = body.description
+    if body.verified is not None:
+        h.verified = body.verified
+        h.reviewed_at = utc_now() if body.verified else h.reviewed_at
     try:
         db.commit()
     except IntegrityError:

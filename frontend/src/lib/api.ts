@@ -35,7 +35,7 @@ export interface ApiFetchOptions extends RequestInit {
   skipReauth?: boolean;
 }
 
-export async function apiFetch<T>(url: string, options: ApiFetchOptions = {}): Promise<T> {
+async function fetchWithReauth(url: string, options: ApiFetchOptions = {}): Promise<Response> {
   const { skipReauth = false, ...init } = options;
 
   const doOnce = async (): Promise<Response> => {
@@ -60,17 +60,29 @@ export async function apiFetch<T>(url: string, options: ApiFetchOptions = {}): P
   let resp = await doOnce();
 
   // Global 401 in-page re-auth keep-alive (preserves unsaved form drafts & replays request)
-  if (resp.status === 401 && !skipReauth && _reauthHandler && !url.includes("/auth/login") && !url.includes("/auth/register")) {
+  if (
+    resp.status === 401 &&
+    !skipReauth &&
+    _reauthHandler &&
+    !url.includes("/auth/login") &&
+    !url.includes("/auth/register")
+  ) {
     if (!_pendingReauthPromise) {
       _pendingReauthPromise = _reauthHandler().finally(() => {
         _pendingReauthPromise = null;
       });
     }
     const ok = await _pendingReauthPromise;
-    if (ok) {
+    if (ok && !init.signal?.aborted) {
       resp = await doOnce();
     }
   }
+
+  return resp;
+}
+
+export async function apiFetch<T>(url: string, options: ApiFetchOptions = {}): Promise<T> {
+  const resp = await fetchWithReauth(url, options);
 
   if (resp.status === 204) {
     return undefined as T;
@@ -104,34 +116,105 @@ export async function apiFetch<T>(url: string, options: ApiFetchOptions = {}): P
   return (await resp.json()) as T;
 }
 
-// ─── SessionStorage Draft Persistence (Workspace + Audit Scoped, Cleared on Logout/Account Switch) ───
+/**
+ * Binary fetch (used by PdfEvidenceViewer) sharing the global 401 ReauthModal recovery
+ * and supporting AbortSignal cancellation so rapid tab switches never render stale documents.
+ */
+export async function apiFetchBinary(url: string, options: ApiFetchOptions = {}): Promise<Uint8Array> {
+  const resp = await fetchWithReauth(url, options);
+  if (!resp.ok) {
+    const detail = await resp.text().catch(() => "");
+    throw new ApiError(resp.status, detail, `Stream returned HTTP ${resp.status}`);
+  }
+  const buf = await resp.arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+// ─── LocalStorage Draft Persistence (Workspace + Audit Scoped, TTL-bounded, Cleared on Wipe/Logout) ───
 
 const DRAFT_PREFIX = "tdg_draft::";
+const CHECKED_PREFIX = "tdg_checked_";
+const WIPE_BROADCAST_KEY = "tdg_wiped_audit_event";
+const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface StoredDraftEnvelope<T> {
+  value: T;
+  expiresAt: number;
+}
 
 export function draftKey(workspaceId: string, scopeId: string): string {
   return `${DRAFT_PREFIX}${workspaceId}::${scopeId}`;
 }
 
 export function saveDraft(workspaceId: string, scopeId: string, value: unknown): void {
+  const k = draftKey(workspaceId, scopeId);
+  const envelope: StoredDraftEnvelope<unknown> = {
+    value,
+    expiresAt: Date.now() + DRAFT_TTL_MS,
+  };
   try {
-    window.sessionStorage.setItem(draftKey(workspaceId, scopeId), JSON.stringify(value));
+    window.localStorage.setItem(k, JSON.stringify(envelope));
   } catch {
-    // ignore
+    // ignore storage quota errors
   }
 }
 
 export function loadDraft<T>(workspaceId: string, scopeId: string): T | null {
+  const k = draftKey(workspaceId, scopeId);
   try {
-    const raw = window.sessionStorage.getItem(draftKey(workspaceId, scopeId));
-    return raw ? (JSON.parse(raw) as T) : null;
+    const raw = window.localStorage.getItem(k);
+    if (raw) {
+      const parsed = JSON.parse(raw) as StoredDraftEnvelope<T> | T;
+      if (parsed && typeof parsed === "object" && "expiresAt" in parsed && "value" in parsed) {
+        const env = parsed as StoredDraftEnvelope<T>;
+        if (typeof env.expiresAt === "number" && Date.now() > env.expiresAt) {
+          window.localStorage.removeItem(k);
+          return null;
+        }
+        return env.value;
+      }
+      return parsed as T;
+    }
+    // Migrate legacy sessionStorage draft if present
+    const legacy = window.sessionStorage.getItem(k);
+    if (legacy) {
+      window.sessionStorage.removeItem(k);
+      return JSON.parse(legacy) as T;
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 export function removeDraft(workspaceId: string, scopeId: string): void {
+  const k = draftKey(workspaceId, scopeId);
   try {
-    window.sessionStorage.removeItem(draftKey(workspaceId, scopeId));
+    window.localStorage.removeItem(k);
+    window.sessionStorage.removeItem(k);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearAuditLocalState(workspaceId: string | undefined, auditId: string): void {
+  try {
+    if (workspaceId) {
+      removeDraft(workspaceId, `resolve_${auditId}`);
+    }
+    // Also remove any draft keys targeting this auditId across storages
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      const toRemove: string[] = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && (k.includes(`resolve_${auditId}`) || k === `${CHECKED_PREFIX}${auditId}`)) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => store.removeItem(k));
+    }
+    // Broadcast cross-tab cleanup so other open workbench tabs clear drafts immediately
+    window.localStorage.setItem(WIPE_BROADCAST_KEY, JSON.stringify({ auditId, at: Date.now() }));
   } catch {
     // ignore
   }
@@ -139,13 +222,19 @@ export function removeDraft(workspaceId: string, scopeId: string): void {
 
 export function clearAllDrafts(): void {
   try {
-    const toRemove: string[] = [];
-    for (let i = 0; i < window.sessionStorage.length; i++) {
-      const k = window.sessionStorage.key(i);
-      if (k && k.startsWith(DRAFT_PREFIX)) toRemove.push(k);
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      const toRemove: string[] = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && (k.startsWith(DRAFT_PREFIX) || k.startsWith(CHECKED_PREFIX))) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.forEach((k) => store.removeItem(k));
     }
-    toRemove.forEach((k) => window.sessionStorage.removeItem(k));
   } catch {
     // ignore
   }
 }
+
+export const WIPE_EVENT_STORAGE_KEY = WIPE_BROADCAST_KEY;

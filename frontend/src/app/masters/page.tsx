@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -15,9 +24,14 @@ export default function MastersPage() {
 
   const [tab, setTab] = useState<"parties" | "hs">("parties");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [parties, setParties] = useState<MasterPartyDTO[]>([]);
   const [hsCodes, setHsCodes] = useState<MasterHsCodeDTO[]>([]);
+  const [partiesLoaded, setPartiesLoaded] = useState(false);
+  const [hsLoaded, setHsLoaded] = useState(false);
+  const [expandedAddrIds, setExpandedAddrIds] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Slide-over Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -33,32 +47,62 @@ export default function MastersPage() {
   const [saving, setSaving] = useState(false);
 
   // Delete confirmation modal
-  const [deleteTarget, setDeleteTarget] = useState<{ kind: "parties" | "hs"; id: string; label: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: "parties" | "hs";
+    id: string;
+    label: string;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadAll = useCallback(async () => {
+  const reqSeqRef = useRef(0);
+
+  // Debounce search query 200ms
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedSearch(search.trim()), 200);
+    return () => window.clearTimeout(id);
+  }, [search]);
+
+  // Fetch ONLY the active tab (never firing two redundant requests per keystroke!)
+  const loadActiveTab = useCallback(async () => {
+    const mySeq = ++reqSeqRef.current;
     setLoading(true);
+    setLoadError(null);
     try {
-      const q = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : "";
-      const [pRes, hRes] = await Promise.all([
-        apiFetch<{ items: MasterPartyDTO[] }>(`/api/v1/masters/parties${q}`),
-        apiFetch<{ items: MasterHsCodeDTO[] }>(`/api/v1/masters/hs-codes${q}`),
-      ]);
-      setParties(pRes.items);
-      setHsCodes(hRes.items);
+      const q = debouncedSearch ? `?q=${encodeURIComponent(debouncedSearch)}` : "";
+      if (tab === "parties") {
+        const pRes = await apiFetch<{ items: MasterPartyDTO[] }>(`/api/v1/masters/parties${q}`);
+        if (mySeq === reqSeqRef.current) {
+          setParties(pRes.items || []);
+          setPartiesLoaded(true);
+        }
+      } else {
+        const hRes = await apiFetch<{ items: MasterHsCodeDTO[] }>(`/api/v1/masters/hs-codes${q}`);
+        if (mySeq === reqSeqRef.current) {
+          setHsCodes(hRes.items || []);
+          setHsLoaded(true);
+        }
+      }
     } catch (err) {
+      if (mySeq !== reqSeqRef.current) return;
       if (err instanceof ApiError && err.status === 401) {
         router.push("/login?redirect=/masters");
+        return;
       }
+      setLoadError(
+        err instanceof Error
+          ? err.message
+          : t("Could not load saved entries. Please retry.", "加载常用资料失败，请重试。")
+      );
     } finally {
-      setLoading(false);
+      if (mySeq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [search, router]);
+  }, [tab, debouncedSearch, router, t]);
 
   useEffect(() => {
-    const id = window.setTimeout(() => void loadAll(), 200);
-    return () => window.clearTimeout(id);
-  }, [loadAll]);
+    void loadActiveTab();
+  }, [loadActiveTab]);
 
   // Esc with dirty-form discard guard (C-UI-08 / A-A11Y-05)
   useEffect(() => {
@@ -116,15 +160,15 @@ export default function MastersPage() {
 
     if (tab === "parties") {
       if (partyName.trim().length < 2) {
-        setFormErr(t("Canonical name must be at least 2 characters", "抬头全称至少 2 个字符"));
+        setFormErr(t("Canonical name must be at least 2 characters", "公司全称至少 2 个字符"));
         return;
       }
       if (partyName.length > 200) {
-        setFormErr(t("Canonical name cannot exceed 200 characters", "抬头全称不超过 200 字符"));
+        setFormErr(t("Canonical name cannot exceed 200 characters", "公司全称不超过 200 字符"));
         return;
       }
       if (hasDangerousHtml(partyName) || hasDangerousHtml(partyAddr)) {
-        setFormErr(t("HTML tags (< or >) are not permitted", "禁止包含 < 或 > 危险 HTML 标签"));
+        setFormErr(t("HTML tags (< or >) are not permitted", "禁止包含 < 或 > HTML 标签"));
         return;
       }
       setSaving(true);
@@ -150,7 +194,7 @@ export default function MastersPage() {
         }
         setDrawerOpen(false);
         setDirty(false);
-        void loadAll();
+        void loadActiveTab();
       } catch (err) {
         setFormErr(err instanceof ApiError ? err.message : t("Save failed", "保存失败"));
       } finally {
@@ -163,7 +207,7 @@ export default function MastersPage() {
         return;
       }
       if (hasDangerousHtml(hsDesc)) {
-        setFormErr(t("HTML tags (< or >) are not permitted", "描述禁止包含 < 或 > 标签"));
+        setFormErr(t("HTML tags (< or >) are not permitted", "品名描述禁止包含 < 或 > 标签"));
         return;
       }
       setSaving(true);
@@ -181,7 +225,7 @@ export default function MastersPage() {
         }
         setDrawerOpen(false);
         setDirty(false);
-        void loadAll();
+        void loadActiveTab();
       } catch (err) {
         setFormErr(err instanceof ApiError ? err.message : t("Save failed", "保存失败"));
       } finally {
@@ -200,35 +244,45 @@ export default function MastersPage() {
           : `/api/v1/masters/hs-codes/${deleteTarget.id}`;
       await apiFetch(ep, { method: "DELETE" });
       setDeleteTarget(null);
-      void loadAll();
+      void loadActiveTab();
     } finally {
       setDeleting(false);
     }
   };
 
+  const isSearching = Boolean(debouncedSearch);
+
   return (
     <AppShell>
-      <div className="mx-auto max-w-[1120px] p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <div className="mx-auto w-full max-w-[1120px] p-4 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
             <h1 className="text-2xl font-bold tracking-tight text-[var(--fg)]">
-              {t("Master Parties & HS Code Library", "客户抬头与高频 HS 编码库")}
+              {t("Saved Companies & HS Codes", "常用企业抬头与 HS 编码")}
             </h1>
-            <p className="text-xs text-[var(--muted)]">
+            <p className="mt-1 text-xs text-[var(--muted)]">
               {t(
-                "Golden Shipper/Consignee/Notify baselines used by R24 to catch shared drift across CI and B/L. Protected from audit wipes.",
-                "供 R24 审单基线对照的标准收发货人抬头与高频 HS 库；擦除历史单证原件时主数据永不被误删。"
+                "Saved Consignee baselines are checked automatically against your documents; Shipper and Notify details are stored for reference. Never removed when shipment originals are deleted.",
+                "保存的收货人资料可在审单时自动对照核验，发货人与通知人资料供日常参考；删除历史单据原件时不会影响此处资料。"
               )}
             </p>
           </div>
-          <button type="button" onClick={openCreateDrawer} data-testid="add-master-btn" className="tdg-btn tdg-btn-primary">
+          <button
+            type="button"
+            onClick={openCreateDrawer}
+            data-testid="add-master-btn"
+            className="tdg-btn tdg-btn-primary shrink-0"
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{tab === "parties" ? t("Add Master Party", "新增标准抬头") : t("Add HS Code", "新增 HS 编码")}</span>
+            <span>{tab === "parties" ? t("Add Company", "新增常用抬头") : t("Add HS Code", "新增 HS 编码")}</span>
           </button>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5" role="tablist">
+          <div
+            className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5"
+            role="tablist"
+          >
             <button
               type="button"
               role="tab"
@@ -239,7 +293,9 @@ export default function MastersPage() {
                 tab === "parties" ? "bg-[var(--accent)] text-white" : "text-[var(--fg-2)]"
               }`}
             >
-              {t(`Master Parties (${parties.length})`, `标准抬头库（${parties.length}）`)}
+              {partiesLoaded
+                ? t(`Saved Companies (${parties.length})`, `常用企业抬头（${parties.length}）`)
+                : t("Saved Companies", "常用企业抬头")}
             </button>
             <button
               type="button"
@@ -251,127 +307,272 @@ export default function MastersPage() {
                 tab === "hs" ? "bg-[var(--accent)] text-white" : "text-[var(--fg-2)]"
               }`}
             >
-              {t(`HS Codes (${hsCodes.length})`, `高频 HS 编码库（${hsCodes.length}）`)}
+              {hsLoaded
+                ? t(`HS Codes (${hsCodes.length})`, `常用 HS 编码（${hsCodes.length}）`)
+                : t("HS Codes", "常用 HS 编码")}
             </button>
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true" />
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--muted)]"
+              aria-hidden="true"
+            />
             <label htmlFor="masters-search" className="sr-only">
-              {t("Search masters", "搜索主数据")}
+              {t("Search saved companies or HS codes", "搜索企业抬头或 HS 编码")}
             </label>
             <input
               id="masters-search"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t("Filter by company, address, or HS...", "搜索抬头、地址或 HS 编码...")}
+              placeholder={t("Search name, address, or HS...", "搜索公司名、地址或 HS 编码...")}
               className="tdg-input pl-8 py-1.5 text-xs"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-          {tab === "parties" ? (
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--surface-warm)] text-[var(--fg-2)]">
-                  <th className="px-4 py-2.5 font-semibold">{t("Role", "角色")}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t("Canonical Name", "标准抬头全称")}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t("Address", "地址")}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t("Source", "来源")}</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">{t("Actions", "操作")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--muted)]">{t("Loading...", "加载中...")}</td>
+        {loadError ? (
+          <div className="rounded-lg border border-[var(--danger)] bg-[var(--surface)] p-8 text-center space-y-3">
+            <AlertTriangle className="mx-auto h-6 w-6 text-[var(--danger)]" aria-hidden="true" />
+            <p className="text-sm font-semibold text-[var(--fg)]">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadActiveTab()}
+              className="tdg-btn tdg-btn-primary text-xs"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t("Retry", "重试加载")}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+            {tab === "parties" ? (
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-warm)] text-[var(--fg-2)]">
+                    <th className="px-4 py-2.5 font-semibold">{t("Role", "角色")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("Company Name", "公司全称")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("Address", "地址")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("Status & Source", "状态与来源")}</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">{t("Actions", "操作")}</th>
                   </tr>
-                ) : parties.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[var(--muted)]">
-                      {t("No master parties yet. Promote from an audit or click Add Master Party.", "暂无抬头主数据，可从审单台一键沉淀或点击右上角手工录入。")}
-                    </td>
-                  </tr>
-                ) : (
-                  parties.map((p) => (
-                    <tr key={p.id} className="border-b border-[var(--border-soft)]">
-                      <td className="px-4 py-3 font-mono-num font-semibold text-[var(--accent)]">{p.party_role}</td>
-                      <td className="px-4 py-3 font-semibold text-[var(--fg)]">{p.canonical_name}</td>
-                      <td className="px-4 py-3 text-[var(--fg-2)] max-w-[320px] truncate">{p.canonical_address || "—"}</td>
-                      <td className="px-4 py-3">
-                        <span className="rounded px-2 py-0.5 text-[11px] bg-[var(--surface-warm)] text-[var(--fg-2)]">
-                          {p.source === "AUTO_PROMOTED" ? t("Audit Promoted", "审单自动沉淀") : t("Manual", "手工录入")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                        <button type="button" onClick={() => openEditParty(p)} className="tdg-btn py-1 px-2 text-[11px]">
-                          <Pencil className="h-3 w-3" aria-hidden="true" />
-                          <span>{t("Edit", "编辑")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget({ kind: "parties", id: p.id, label: p.canonical_name })}
-                          className="tdg-btn tdg-btn-danger-outline py-1 px-2 text-[11px]"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          <span>{t("Delete", "删除")}</span>
-                        </button>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-[var(--muted)]">
+                        {t("Loading saved companies...", "正在加载常用企业抬头...")}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          ) : (
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--surface-warm)] text-[var(--fg-2)]">
-                  <th className="px-4 py-2.5 font-semibold">{t("Normalized HS Code", "标准 HS 编码")}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t("Goods Description", "品名描述")}</th>
-                  <th className="px-4 py-2.5 font-semibold">{t("Source", "来源")}</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">{t("Actions", "操作")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hsCodes.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-[var(--muted)]">
-                      {t("No HS codes saved yet.", "暂无 HS 编码记录。")}
-                    </td>
-                  </tr>
-                ) : (
-                  hsCodes.map((h) => (
-                    <tr key={h.id} className="border-b border-[var(--border-soft)]">
-                      <td className="px-4 py-3 font-mono-num font-bold text-[var(--accent)]">{h.hs_code}</td>
-                      <td className="px-4 py-3 text-[var(--fg-2)]">{h.description || "—"}</td>
-                      <td className="px-4 py-3">
-                        <span className="rounded px-2 py-0.5 text-[11px] bg-[var(--surface-warm)] text-[var(--fg-2)]">
-                          {h.source === "AUTO_PROMOTED" ? t("Audit Promoted", "审单自动沉淀") : t("Manual", "手工录入")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                        <button type="button" onClick={() => openEditHs(h)} className="tdg-btn py-1 px-2 text-[11px]">
-                          <Pencil className="h-3 w-3" aria-hidden="true" />
-                          <span>{t("Edit", "编辑")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget({ kind: "hs", id: h.id, label: h.hs_code })}
-                          className="tdg-btn tdg-btn-danger-outline py-1 px-2 text-[11px]"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          <span>{t("Delete", "删除")}</span>
-                        </button>
+                  ) : parties.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center space-y-2">
+                        <p className="text-sm font-medium text-[var(--fg-2)]">
+                          {isSearching
+                            ? t(
+                                `No matching companies for "${debouncedSearch}".`,
+                                `未找到包含「${debouncedSearch}」的企业抬头。`
+                              )
+                            : t(
+                                "No saved companies yet. Save details from a shipment review or click Add Company.",
+                                "暂无常用企业抬头，可从审单工作台一键保存，或点击右上角手动添加。"
+                              )}
+                        </p>
+                        {isSearching && (
+                          <button
+                            type="button"
+                            onClick={() => setSearch("")}
+                            className="tdg-btn text-xs"
+                          >
+                            {t("Clear search", "清空搜索")}
+                          </button>
+                        )}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          )}
-        </div>
+                  ) : (
+                    parties.map((p) => {
+                      const isVerified = p.verified ?? p.source === "MANUAL";
+                      const sourceRef =
+                        p.source_audit_ref || (p.source_audit_id ? p.source_audit_id.slice(0, 8) : null);
+                      const isLongAddr = (p.canonical_address || "").length > 56;
+                      const isExpanded = Boolean(expandedAddrIds[p.id]);
+                      return (
+                        <tr key={p.id} className="border-b border-[var(--border-soft)] align-top">
+                          <td className="px-4 py-3 font-mono-num font-semibold text-[var(--accent)] whitespace-nowrap">
+                            {p.party_role}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-[var(--fg)]">
+                            {p.canonical_name}
+                          </td>
+                          <td className="px-4 py-3 text-[var(--fg-2)] max-w-[340px]">
+                            {p.canonical_address ? (
+                              <div className="space-y-0.5">
+                                <p
+                                  title={p.canonical_address}
+                                  className={isExpanded ? "whitespace-normal break-words" : "truncate"}
+                                >
+                                  {p.canonical_address}
+                                </p>
+                                {isLongAddr && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedAddrIds((prev) => ({ ...prev, [p.id]: !prev[p.id] }))
+                                    }
+                                    className="text-[11px] font-medium text-[var(--accent)] hover:underline"
+                                  >
+                                    {isExpanded ? t("Collapse", "收起") : t("Show full address", "展开完整地址")}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="px-4 py-3 space-y-1 whitespace-nowrap">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {isVerified ? (
+                                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tdg-badge-success">
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                  <span>{t("Verified", "已核验")}</span>
+                                </span>
+                              ) : (
+                                <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold tdg-badge-muted">
+                                  {t("Saved from shipment", "审单沉淀")}
+                                </span>
+                              )}
+                            </div>
+                            {sourceRef && (
+                              <div className="text-[11px] font-mono-num text-[var(--muted)]">
+                                {t("Ref:", "来源：")} {sourceRef}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openEditParty(p)}
+                              className="tdg-btn py-1 px-2 text-[11px]"
+                            >
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("Edit", "编辑")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteTarget({ kind: "parties", id: p.id, label: p.canonical_name })
+                              }
+                              className="tdg-btn tdg-btn-danger-outline py-1 px-2 text-[11px]"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("Delete", "删除")}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            ) : (
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-[var(--surface-warm)] text-[var(--fg-2)]">
+                    <th className="px-4 py-2.5 font-semibold">{t("HS Code", "HS 编码")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("Goods Description", "品名描述")}</th>
+                    <th className="px-4 py-2.5 font-semibold">{t("Status & Source", "状态与来源")}</th>
+                    <th className="px-4 py-2.5 font-semibold text-right">{t("Actions", "操作")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-[var(--muted)]">
+                        {t("Loading HS codes...", "正在加载常用 HS 编码...")}
+                      </td>
+                    </tr>
+                  ) : hsCodes.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center space-y-2">
+                        <p className="text-sm font-medium text-[var(--fg-2)]">
+                          {isSearching
+                            ? t(
+                                `No matching HS codes for "${debouncedSearch}".`,
+                                `未找到包含「${debouncedSearch}」的 HS 编码。`
+                              )
+                            : t("No HS codes saved yet.", "暂无常用 HS 编码记录。")}
+                        </p>
+                        {isSearching && (
+                          <button
+                            type="button"
+                            onClick={() => setSearch("")}
+                            className="tdg-btn text-xs"
+                          >
+                            {t("Clear search", "清空搜索")}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    hsCodes.map((h) => {
+                      const isVerified = h.verified ?? h.source === "MANUAL";
+                      const sourceRef =
+                        h.source_audit_ref || (h.source_audit_id ? h.source_audit_id.slice(0, 8) : null);
+                      return (
+                        <tr key={h.id} className="border-b border-[var(--border-soft)]">
+                          <td className="px-4 py-3 font-mono-num font-bold text-[var(--accent)]">
+                            {h.hs_code}
+                          </td>
+                          <td className="px-4 py-3 text-[var(--fg-2)]">{h.description || "—"}</td>
+                          <td className="px-4 py-3 space-y-1 whitespace-nowrap">
+                            <div>
+                              {isVerified ? (
+                                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tdg-badge-success">
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                  <span>{t("Verified", "已核验")}</span>
+                                </span>
+                              ) : (
+                                <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold tdg-badge-muted">
+                                  {t("Saved from shipment", "审单沉淀")}
+                                </span>
+                              )}
+                            </div>
+                            {sourceRef && (
+                              <div className="text-[11px] font-mono-num text-[var(--muted)]">
+                                {t("Ref:", "来源：")} {sourceRef}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openEditHs(h)}
+                              className="tdg-btn py-1 px-2 text-[11px]"
+                            >
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("Edit", "编辑")}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteTarget({ kind: "hs", id: h.id, label: h.hs_code })
+                              }
+                              className="tdg-btn tdg-btn-danger-outline py-1 px-2 text-[11px]"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <span>{t("Delete", "删除")}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Right Slide-Over Drawer */}
@@ -392,11 +593,11 @@ export default function MastersPage() {
                 <h2 id="drawer-title" className="text-base font-bold text-[var(--fg)]">
                   {tab === "parties"
                     ? editingId
-                      ? t("Edit Master Party", "编辑标准抬头")
-                      : t("Add Master Party", "新增标准抬头")
+                      ? t("Edit Saved Company", "编辑常用企业抬头")
+                      : t("Add Saved Company", "新增常用企业抬头")
                     : editingId
                       ? t("Edit HS Code", "编辑 HS 编码")
-                      : t("Add HS Code", "新增高频 HS 编码")}
+                      : t("Add HS Code", "新增常用 HS 编码")}
                 </h2>
                 <button
                   type="button"
@@ -431,7 +632,7 @@ export default function MastersPage() {
                     </div>
                     <div>
                       <label htmlFor="mp-name" className="mb-1 block font-semibold text-[var(--fg-2)]">
-                        {t("Canonical Legal Name", "标准法定全称")}
+                        {t("Canonical Legal Name", "企业法定全称")}
                       </label>
                       <input
                         id="mp-name"
@@ -447,7 +648,7 @@ export default function MastersPage() {
                     </div>
                     <div>
                       <label htmlFor="mp-addr" className="mb-1 block font-semibold text-[var(--fg-2)]">
-                        {t("Canonical Address", "标准详细地址")}
+                        {t("Address", "企业详细地址")}
                       </label>
                       <textarea
                         id="mp-addr"
@@ -465,7 +666,7 @@ export default function MastersPage() {
                   <>
                     <div>
                       <label htmlFor="hs-code" className="mb-1 block font-semibold text-[var(--fg-2)]">
-                        {t("HS Code (6-10 digits; dots auto-normalized)", "HS 编码（去点后 6–10 位纯数字）")}
+                        {t("HS Code (6–10 digits; dots auto-removed)", "HS 编码（去点后 6–10 位纯数字）")}
                       </label>
                       <input
                         id="hs-code"
@@ -521,7 +722,7 @@ export default function MastersPage() {
                 data-testid="save-master-btn"
                 className="tdg-btn tdg-btn-primary text-xs"
               >
-                {saving ? t("Saving...", "保存中...") : t("Save Record", "保存入库")}
+                {saving ? t("Saving...", "保存中...") : t("Save Record", "保存资料")}
               </button>
             </div>
           </div>
@@ -530,10 +731,18 @@ export default function MastersPage() {
 
       {discardConfirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-          <div role="alertdialog" aria-modal="true" className="w-full max-w-sm rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl space-y-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            className="w-full max-w-sm rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl space-y-4"
+          >
             <h2 className="text-base font-bold">{t("Discard unsaved changes?", "放弃未保存的修改？")}</h2>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDiscardConfirm(false)} className="tdg-btn tdg-btn-primary text-xs">
+              <button
+                type="button"
+                onClick={() => setDiscardConfirm(false)}
+                className="tdg-btn tdg-btn-primary text-xs"
+              >
                 {t("Keep Editing", "继续编辑")}
               </button>
               <button
@@ -553,22 +762,40 @@ export default function MastersPage() {
       )}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => !deleting && setDeleteTarget(null)}>
-          <div role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-lg border border-[var(--danger)] bg-[var(--surface)] p-5 shadow-xl space-y-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-lg border border-[var(--danger)] bg-[var(--surface)] p-5 shadow-xl space-y-4"
+          >
             <h2 className="text-base font-bold text-[var(--danger)]">
               {t(`Delete "${deleteTarget.label}"?`, `确认删除「${deleteTarget.label}」？`)}
             </h2>
             <p className="text-xs text-[var(--fg-2)]">
               {t(
-                "Deleting this master record does NOT break historical audits (their snapshots remain intact).",
-                "删除此主数据不会影响历史已完成票次的只读快照展示。"
+                "Deleting this saved entry does not alter completed historical shipment checks.",
+                "删除此常用资料不会影响已完成的历史审单快照。"
               )}
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" disabled={deleting} onClick={() => setDeleteTarget(null)} className="tdg-btn text-xs">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="tdg-btn text-xs"
+              >
                 {t("Cancel", "取消")}
               </button>
-              <button type="button" disabled={deleting} onClick={() => void handleConfirmDelete()} className="tdg-btn tdg-btn-danger text-xs">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+                className="tdg-btn tdg-btn-danger text-xs"
+              >
                 {deleting ? t("Deleting...", "删除中...") : t("Confirm Delete", "确认删除")}
               </button>
             </div>

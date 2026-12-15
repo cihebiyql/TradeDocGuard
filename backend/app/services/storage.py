@@ -65,15 +65,17 @@ def write_isolated_blob(data: bytes) -> str:
 
 
 def delete_isolated_blob(storage_key: str | None) -> bool:
-    """Physically unlink a stored document blob; idempotent if already deleted."""
+    """Physically unlink a stored document blob; returns True iff the file is confirmed absent."""
     if not storage_key:
-        return False
+        return True
     try:
         target = resolve_storage_file(storage_key)
     except HTTPException:
         return False
     try:
         os.unlink(target)
-        return True
+        return not target.exists()
     except FileNotFoundError:
-        return False
+        return True
+    except OSError:
+        return not target.exists()

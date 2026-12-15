@@ -1,5 +1,7 @@
 import type { PdfNormRect } from "./types";
 
+const MAX_EFFECTIVE_PAGES = 30;
+
 export function sanitizeRedirectPath(raw: string | null | undefined): string {
   if (!raw) return "/audits";
   const s = raw.trim();
@@ -40,27 +42,93 @@ export function validatePassword(pw: string): string | null {
   return null;
 }
 
+/**
+ * Strictly aligned with backend `packages/doc_core/src/doc_core/slicing.py`:
+ * - Rejects totalPages < 1
+ * - Matches `^\s*(\d+)(?:\s*-\s*(\d+))?\s*$` per comma-separated token
+ * - Rejects empty segments, invalid tokens, reversed ranges (start > end), out-of-bounds pages
+ * - Rejects duplicate / overlapping pages within the range specification
+ * - Rejects ranges exceeding the 30-page effective limit
+ */
 export function parsePageRange(
   rangeStr: string,
-  totalPages: number
-): { valid: boolean; pages: number[]; error?: string } {
-  const s = rangeStr.trim();
-  if (!s) return { valid: true, pages: Array.from({ length: Math.max(totalPages, 1) }, (_, i) => i + 1) };
-  const pages = new Set<number>();
-  for (const token of s.split(",")) {
-    const part = token.trim();
-    if (!part) return { valid: false, pages: [], error: "Empty segment in page range" };
-    const m = /^(\d+)(?:-(\d+))?$/.exec(part);
-    if (!m) return { valid: false, pages: [], error: `Invalid page range '${part}'` };
-    const start = Number(m[1]);
-    const end = m[2] ? Number(m[2]) : start;
-    if (start < 1 || end < start || end > totalPages) {
-      return { valid: false, pages: [], error: `Range ${part} out of bounds (1-${totalPages})` };
-    }
-    for (let p = start; p <= end; p++) pages.add(p);
+  totalPages: number,
+  maxPages: number = MAX_EFFECTIVE_PAGES
+): { valid: boolean; pages: number[]; error?: string; errorCode?: string } {
+  if (!Number.isInteger(totalPages) || totalPages < 1) {
+    return { valid: false, pages: [], error: "Document has no valid pages", errorCode: "OUT_OF_BOUNDS" };
   }
-  return { valid: true, pages: Array.from(pages).sort((a, b) => a - b) };
+  const s = rangeStr.trim();
+  if (!s) {
+    const allPages = Array.from({ length: totalPages }, (_, i) => i + 1);
+    if (allPages.length > maxPages) {
+      return {
+        valid: false,
+        pages: [],
+        error: `Selected ${allPages.length} pages exceeds the ${maxPages}-page limit`,
+        errorCode: "PAGE_LIMIT_EXCEEDED",
+      };
+    }
+    return { valid: true, pages: allPages };
+  }
+
+  const seen = new Set<number>();
+  const ordered: number[] = [];
+
+  for (const rawToken of s.split(",")) {
+    const part = rawToken.trim();
+    if (!part) {
+      return { valid: false, pages: [], error: "Empty segment in page range", errorCode: "INVALID_FORMAT" };
+    }
+    const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
+    if (!m) {
+      return { valid: false, pages: [], error: `Invalid page range '${part}'`, errorCode: "INVALID_FORMAT" };
+    }
+    const start = Number(m[1]);
+    const end = m[2] !== undefined ? Number(m[2]) : start;
+    if (start < 1 || end < 1 || start > totalPages || end > totalPages) {
+      return {
+        valid: false,
+        pages: [],
+        error: `Range ${part} out of bounds (1-${totalPages})`,
+        errorCode: "OUT_OF_BOUNDS",
+      };
+    }
+    if (start > end) {
+      return {
+        valid: false,
+        pages: [],
+        error: `Range ${part} is reversed (start > end)`,
+        errorCode: "REVERSED_RANGE",
+      };
+    }
+    for (let p = start; p <= end; p++) {
+      if (seen.has(p)) {
+        return {
+          valid: false,
+          pages: [],
+          error: `Page ${p} appears more than once in range`,
+          errorCode: "OVERLAPPING_RANGES",
+        };
+      }
+      seen.add(p);
+      ordered.push(p);
+    }
+  }
+
+  if (ordered.length > maxPages) {
+    return {
+      valid: false,
+      pages: [],
+      error: `Selected ${ordered.length} pages exceeds the ${maxPages}-page limit`,
+      errorCode: "PAGE_LIMIT_EXCEEDED",
+    };
+  }
+
+  return { valid: true, pages: ordered };
 }
+
+export const validatePageRange = parsePageRange;
 
 export function checkRangesOverlap(ranges: number[][]): boolean {
   const seen = new Set<number>();

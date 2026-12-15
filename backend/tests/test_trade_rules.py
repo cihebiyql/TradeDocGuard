@@ -1079,31 +1079,62 @@ def test_golden_fixtures_mapper_and_30_rules_end_to_end() -> None:
             payloads.append(map_parsed_document(parsed, doc_type=dtype))
         return evaluate_rules(payloads, RuleEngineConfig(trade_mode=trade_mode, reference_date=datetime.date(2026, 12, 14)))  # type: ignore[arg-type]
 
-    # Case 01: Clean T/T -> 0 errors
+    # Case 01: Clean T/T -> 0 errors, complete coverage, R17 PASS
     r1 = _run_case("case_01_clean_tt", [("CI_2026_001.pdf", "CI"), ("PL_2026_001.xlsx", "PL"), ("Draft_BL_2026_001.pdf", "BL")])
-    assert r1.overall_status == "PASS" and r1.p0_count == 0 and r1.p1_count == 0
+    assert r1.overall_status == "PASS" and r1.coverage_status == "COMPLETE"
+    assert r1.p0_count == 0 and r1.p1_count == 0
+    assert _by_rule(r1, "R17")[0].severity == "PASS"
 
-    # Case 02: R01 ($50) + R09 (420.5 > 410) + R14 (120 vs 122)
+    # Case 02: P0-01 strict exact-set check! CI CBM == 6.30, P0 == {R01, R09, R14}, P1 == {R22}, R17 PASS!
+    ci2_parsed = parse_document((GOLDEN_ROOT / "case_02_math_and_weight_trap" / "CI_2026_002.pdf").read_bytes(), "CI_2026_002.pdf")
+    ci2_payload = map_parsed_document(ci2_parsed, doc_type="CI")
+    assert Decimal(str(ci2_payload.stated_total_cbm)) == Decimal("6.30")
+
     r2 = _run_case("case_02_math_and_weight_trap", [("CI_2026_002.pdf", "CI"), ("PL_2026_002.xlsx", "PL"), ("Draft_BL_2026_002.pdf", "BL")])
-    hit2 = {f.rule_id for f in r2.findings if f.severity in ("P0", "P1")}
-    assert {"R01", "R09", "R14"}.issubset(hit2)
+    p0_set_2 = {f.rule_id for f in r2.findings if f.severity == "P0"}
+    p1_set_2 = {f.rule_id for f in r2.findings if f.severity == "P1"}
+    assert p0_set_2 == {"R01", "R09", "R14"}
+    assert p1_set_2 == {"R22"}
+    assert _by_rule(r2, "R17")[0].severity == "PASS"
+    # Verify bilingual summaries and structured correction_targets on R01 & R09
+    for f in r2.findings:
+        assert f.summary_en and f.summary_zh
+        assert "[{'op'" not in f.summary_en and "[{'op'" not in f.summary_zh
+    r09_f = next(f for f in r2.findings if f.rule_id == "R09" and f.severity == "P0")
+    r09_fields = {t["field"] for t in r09_f.detail_json.get("correction_targets", [])}
+    assert {"net_weight", "gross_weight"}.issubset(r09_fields)
 
-    # Case 03: R20 + R24 + R27 (P1) + R28 (P0)
+    # Case 03: Exact P0 == {R20, R24, R25, R28}, P1 == {R27}, zero raw Python dict repr in summaries
     r3 = _run_case(
         "case_03_lc_entity_date_drift",
         [("CI_2026_003.pdf", "CI"), ("PL_2026_003.xlsx", "PL"), ("Draft_BL_2026_003.pdf", "BL"), ("LC_MT700_2026_003.pdf", "LC")],
         trade_mode="LC",
     )
-    hit3 = {f.rule_id: f.severity for f in r3.findings if f.severity in ("P0", "P1")}
-    assert hit3.get("R20") == "P0"
-    assert hit3.get("R24") == "P0"
-    assert hit3.get("R27") == "P1"
-    assert hit3.get("R28") == "P0"
+    assert {f.rule_id for f in r3.findings if f.severity == "P0"} == {"R20", "R24", "R25", "R28"}
+    assert {f.rule_id for f in r3.findings if f.severity == "P1"} == {"R27"}
+    r24_f = next(f for f in r3.findings if f.rule_id == "R24" and f.severity == "P0")
+    assert "[{'op'" not in r24_f.summary_en and "[{'op'" not in r24_f.summary_zh
+    assert "PVT LTD" in r24_f.summary_en and "PRIVATE LIMITED" in r24_f.summary_en
 
-    # Case 04: 35-SKU multi-page subtle $0.10 trap on line 22
+    # Case 04: 35-SKU multi-page — CI CBM == 11.10, ONLY R01 (line 22, diff 0.10), ZERO P1, R17 PASS!
+    ci4_parsed = parse_document((GOLDEN_ROOT / "case_04_multipage_complex" / "CI_2026_004_MultiPage.pdf").read_bytes(), "CI_2026_004_MultiPage.pdf")
+    ci4_payload = map_parsed_document(ci4_parsed, doc_type="CI")
+    assert Decimal(str(ci4_payload.stated_total_cbm)) == Decimal("11.10")
+
     r4 = _run_case("case_04_multipage_complex", [("CI_2026_004_MultiPage.pdf", "CI"), ("PL_2026_004_MultiPage.xlsx", "PL"), ("Draft_BL_2026_004.pdf", "BL")])
-    r4_p0 = [f for f in r4.findings if f.severity == "P0"]
-    assert any(f.rule_id == "R01" and Decimal(f.detail_json["diff"]) == Decimal("0.10") for f in r4_p0)
+    r4_actionable = [f for f in r4.findings if f.severity in ("P0", "P1")]
+    assert len(r4_actionable) == 1
+    assert r4_actionable[0].rule_id == "R01" and r4_actionable[0].severity == "P0"
+    assert r4_actionable[0].detail_json["line_no"] == 22 and Decimal(r4_actionable[0].detail_json["diff"]) == Decimal("0.10")
+    assert _by_rule(r4, "R17")[0].severity == "PASS"
+
+    # Case 05: Encrypted/corrupt blocked and scanned pending gate check
+    from doc_core.ingestion_gate import inspect_file
+
+    c5 = GOLDEN_ROOT / "case_05_corrupt_and_scanned"
+    assert inspect_file((c5 / "CI_encrypted.pdf").read_bytes(), "CI_encrypted.pdf").gate_status == "BLOCKED"
+    assert inspect_file((c5 / "PL_corrupt.pdf").read_bytes(), "PL_corrupt.pdf").gate_status == "BLOCKED"
+    assert inspect_file((c5 / "Draft_BL_scanned_no_text.pdf").read_bytes(), "Draft_BL_scanned_no_text.pdf").gate_status == "SCANNED_PENDING"
 
 
 def test_amendment_three_modes_and_whitelabel() -> None:
@@ -1167,4 +1198,472 @@ def test_draft_pdf_export_watermark_human_gate_and_ssrf_firewall() -> None:
 
     pl_bytes = render_draft_pdf(doc_type="PL", shipment_ref="PL-2026-001", payload={"line_items": []}, human_verified=True, white_label=True)
     assert pl_bytes.startswith(b"%PDF-")
+
+
+# ─── Round-1 Audit Remediation Regression Tests (P0-01, P0-02, P0-04, P0-05, P0-12, P0-13, P1-09..P1-13) ───
+
+
+def _make_plain_text_pdf(lines: list[str]) -> bytes:
+    import io
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    y = 780
+    for ln in lines:
+        c.drawString(60, y, ln)
+        y -= 18
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def test_p0_02_borderless_invoice_fallback_and_unreadable_doc_never_passes() -> None:
+    from trade_domain.mapper import map_parsed_document
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import RuleEngineConfig
+
+    # 1. Codex borderless invoice reproduction: must extract via fallback and catch $500 math error (NEVER PASS!)
+    borderless_pdf = _make_plain_text_pdf(
+        [
+            "COMMERCIAL INVOICE",
+            "",
+            "Wooden table",
+            "Quantity       100",
+            "Unit price     USD 10.00",
+            "Amount         USD 1,500.00",
+        ]
+    )
+    parsed_b = parse_document(borderless_pdf, "borderless_ci.pdf")
+    mapped_b = map_parsed_document(parsed_b, doc_type="CI")
+    assert len(mapped_b.line_items) == 1
+    assert mapped_b.line_items[0].qty == "100"
+    assert mapped_b.line_items[0].unit_price == "10.00"
+    assert mapped_b.line_items[0].line_total == "1500.00"
+    out_b = evaluate_rules([mapped_b], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+    assert out_b.overall_status == "FAIL"
+    r01_p0 = [f for f in _by_rule(out_b, "R01") if f.severity == "P0"]
+    assert len(r01_p0) == 1 and Decimal(r01_p0[0].detail_json["diff"]) == Decimal("500.00")
+
+    # 2. Completely unrecognized text layout with 0 rows & 0 totals: MUST NEVER return PASS!
+    unreadable_pdf = _make_plain_text_pdf(
+        [
+            "SHIPMENT MEMORANDUM",
+            "Thank you for your business. Please remit funds per contract.",
+            "Regards, Sales Team",
+        ]
+    )
+    parsed_u = parse_document(unreadable_pdf, "memo_ci.pdf")
+    mapped_u = map_parsed_document(parsed_u, doc_type="CI")
+    assert mapped_u.coverage is not None
+    assert mapped_u.coverage.coverage_status == "UNREADABLE"
+    assert mapped_u.coverage.unrecognized_layout is True
+    assert mapped_u.coverage.extracted_rows == 0
+
+    out_u = evaluate_rules([mapped_u], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+    assert out_u.overall_status == "REVIEW_REQUIRED"
+    assert out_u.coverage_status == "UNREADABLE"
+    r00 = [f for f in out_u.findings if f.rule_id == "R00"]
+    assert len(r00) == 1 and r00[0].requires_human_review is True
+    assert r00[0].summary_en and r00[0].summary_zh
+
+    # 3. Clean T/T shipment without optional L/C still returns PASS with COMPLETE coverage
+    clean_out = evaluate_rules(_clean_tt_docs(), RuleEngineConfig(trade_mode="TT", reference_date=datetime.date(2026, 12, 14)))
+    assert clean_out.overall_status == "PASS" and clean_out.coverage_status == "COMPLETE"
+
+
+def test_p0_12_chinese_entity_diff_r11_focus_lens_r07_qty_anchors_and_r17_targets() -> None:
+    from trade_domain.normalizers import dual_layer_entity_diff
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import LineItem, RuleEngineConfig, TradeDocumentPayload
+
+    # P0-12: Unicode-aware CJK entity comparison — 上海甲公司 vs 上海乙公司 MUST be P0 SUBSTANTIVE_DRIFT!
+    diff_cn = dual_layer_entity_diff("上海甲公司", "上海乙公司")
+    assert diff_cn["diff_kind"] == "SUBSTANTIVE_DRIFT"
+    assert diff_cn["diff_segments"] == [{"op": "replace", "a": "甲", "b": "乙"}]
+
+    ci_cn = TradeDocumentPayload(doc_type="CI", consignee="上海甲公司", anchors={"consignee": _pdf_anchor(1, 0.2)})
+    bl_cn = TradeDocumentPayload(doc_type="BL", consignee="上海乙公司", anchors={"consignee": _pdf_anchor(1, 0.25)})
+    res_cn = evaluate_rules([ci_cn, bl_cn], RuleEngineConfig())
+    r24_cn = _by_rule(res_cn, "R24")[0]
+    assert r24_cn.severity == "P0"
+    assert "甲" in r24_cn.summary_zh and "乙" in r24_cn.summary_zh
+    assert "[{'op'" not in r24_cn.summary_en and "[{'op'" not in r24_cn.summary_zh
+
+    # CJK line-wrap-only stays INFO
+    wrap_cn = dual_layer_entity_diff("上海甲公司\n上海市浦东新区88号", "上海甲公司 上海市浦东新区88号")
+    assert wrap_cn["diff_kind"] == "LINE_WRAP_ONLY"
+
+    # R11: "FOCUS LENS" MUST NOT be falsely exempted as FOC; "FOC Lens" & "FREE OF CHARGE" ARE exempted
+    ci_r11 = TradeDocumentPayload(
+        doc_type="CI",
+        line_items=[
+            LineItem(line_no=1, description="FOCUS LENS 50MM", qty="10", unit_price="0"),
+            LineItem(line_no=2, description="FOC Optical Cap", qty="10", unit_price="0"),
+            LineItem(line_no=3, description="Mount Ring FREE OF CHARGE", qty="5", unit_price="0"),
+        ],
+    )
+    r11_hits = [f for f in _by_rule(evaluate_rules([ci_r11], RuleEngineConfig()), "R11") if f.severity == "P0"]
+    assert {f.detail_json["line_no"] for f in r11_hits} == {1}
+
+    # R07: Quantity mismatch anchors strictly point to qty fields (NEVER grand total / cartons total)
+    ci_q_anc = _pdf_anchor(1, 0.42)
+    pl_q_anc = _xl_anchor(9, 4)
+    ci_r07 = TradeDocumentPayload(
+        doc_type="CI",
+        stated_grand_total="1000.00",
+        anchors={"stated_grand_total": _pdf_anchor(1, 0.88)},
+        line_items=[LineItem(line_no=1, description="Lock Nut M8", qty="500", qty_unit="PCS", anchors={"qty": ci_q_anc})],
+    )
+    pl_r07 = TradeDocumentPayload(
+        doc_type="PL",
+        stated_total_cartons="10",
+        anchors={"stated_total_cartons": _xl_anchor(11, 5)},
+        line_items=[LineItem(line_no=1, description="Lock Nut M10", qty="480", qty_unit="PCS", anchors={"qty": pl_q_anc})],
+    )
+    res_r07 = evaluate_rules([ci_r07, pl_r07], RuleEngineConfig())
+    r07_f = _by_rule(res_r07, "R07")[0]
+    assert r07_f.severity == "P0"
+    assert r07_f.anchors_json == [ci_q_anc.model_dump(), pl_q_anc.model_dump()]
+    # R19 also flags distinct model codes M8 vs M10
+    assert _by_rule(res_r07, "R19")[0].severity == "P1"
+
+    # R17: correction_targets MUST target stated_total_cbm (field="total_cbm"), NEVER stated_grand_total
+    res_r17 = evaluate_rules(
+        [
+            TradeDocumentPayload(doc_type="CI", stated_total_cbm="6.30", anchors={"stated_total_cbm": _pdf_anchor(1, 0.7)}),
+            TradeDocumentPayload(doc_type="PL", stated_total_cbm="6.80", anchors={"stated_total_cbm": _xl_anchor(11, 8)}),
+        ],
+        RuleEngineConfig(),
+    )
+    r17_f = _by_rule(res_r17, "R17")[0]
+    assert r17_f.severity == "P1"
+    r17_targets = r17_f.detail_json.get("correction_targets", [])
+    assert len(r17_targets) == 2
+    assert all(t["field_path"] == "stated_total_cbm" and t["field"] == "total_cbm" and t["unit"] == "CBM" for t in r17_targets)
+
+
+def test_p1_10_numeric_parsing_european_accounting_and_spreadsheet_errors() -> None:
+    import io
+    import openpyxl
+    from trade_domain.mapper import _parse_num_and_unit, map_parsed_document
+    from trade_domain.normalizers import safe_decimal
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import RuleEngineConfig
+
+    # Accounting parentheses negatives
+    assert safe_decimal("(50)").value == Decimal("-50")
+    assert safe_decimal("($1,234.56)").value == Decimal("-1234.56")
+    assert _parse_num_and_unit("(50)") == ("-50", None)
+    assert _parse_num_and_unit("USD (50.00)") == ("-50.00", "USD")
+
+    # European decimal commas
+    assert safe_decimal("1.234,56").value == Decimal("1234.56")
+    assert safe_decimal("1.234.567,89").value == Decimal("1234567.89")
+    assert safe_decimal("12,50").value == Decimal("12.50")
+    assert _parse_num_and_unit("1.234,56") == ("1234.56", None)
+    assert _parse_num_and_unit("EUR 1.234,56") == ("1234.56", "EUR")
+
+    # Spreadsheet error tokens strictly rejected (NEVER 0)
+    for err in ("#DIV/0!", "#REF!", "#VALUE!", "#N/A", "#NAME?", "#NUM!"):
+        r = safe_decimal(err)
+        assert r.invalid is True and r.value is None
+        assert _parse_num_and_unit(err) == (None, None)
+
+    # Real Excel workbook containing #DIV/0! error cell must NEVER PASS
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Packing List"
+    ws.append(["Line", "HS Code", "Description", "Qty (PCS)", "Cartons", "Net Weight (kg)", "Gross Weight (kg)", "CBM"])
+    ws.append([1, "8504.40.99", "Motor Unit", 100, 10, "#DIV/0!", 120.0, 1.5])
+    ws.append(["TOTAL", "", "", 100, 10, 100.0, 120.0, 1.5])
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    parsed_err = parse_document(buf.getvalue(), "pl_err.xlsx")
+    mapped_err = map_parsed_document(parsed_err, doc_type="PL")
+    assert mapped_err.line_items[0].nw is None
+    assert mapped_err.coverage is not None and len(mapped_err.coverage.cell_errors) == 1
+    out_err = evaluate_rules([mapped_err], RuleEngineConfig())
+    assert out_err.overall_status == "FAIL"
+    assert any(f.rule_id == "R00" and f.severity == "P0" for f in out_err.findings)
+
+
+def test_p1_11_cross_format_excel_ci_pdf_pl_and_po_mapping() -> None:
+    import io
+    import openpyxl
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+
+    from trade_domain.mapper import map_parsed_document
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import RuleEngineConfig
+
+    # 1. Excel Commercial Invoice (.xlsx with doc_type="CI") preserves unit_price, line_total, currency, grand_total
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Invoice"
+    ws.append(["Invoice No", "INV-XL-01", "Invoice Date", "2026-12-09"])
+    ws.append(["Currency", "USD", "Incoterms", "FOB SHANGHAI"])
+    ws.append(["Line", "HS Code", "Description", "Qty (PCS)", "Unit Price", "Amount (USD)", "Cartons"])
+    ws.append([1, "8504.40.99", "DC Converter", 100, 15.00, 1600.00, 10])
+    ws.append(["TOTAL", "", "", 100, "", 1600.00, 10])
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    ci_xl = map_parsed_document(parse_document(buf.getvalue(), "ci_excel.xlsx"), doc_type="CI")
+    assert ci_xl.doc_type == "CI" and ci_xl.currency == "USD" and ci_xl.stated_grand_total == "1600"
+    assert len(ci_xl.line_items) == 1 and ci_xl.line_items[0].unit_price == "15" and ci_xl.line_items[0].line_total == "1600"
+    out_xl = evaluate_rules([ci_xl], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+    assert any(f.rule_id == "R01" and f.severity == "P0" for f in out_xl.findings)
+
+    # 2. PDF Packing List (.pdf with doc_type="PL") preserves per-row NW/GW/CBM/Cartons and catches R09 inversion
+    pbuf = io.BytesIO()
+    doc = SimpleDocTemplate(pbuf, pagesize=A4)
+    tbl = Table(
+        [
+            ["Line", "HS Code", "Description", "Qty (PCS)", "Cartons", "Net Weight (kg)", "Gross Weight (kg)", "CBM"],
+            ["1", "8504.40.99", "DC Converter", "100", "10", "220.0", "200.0", "1.50"],
+            ["TOTAL", "", "", "100", "10", "220.0", "200.0", "1.50"],
+        ],
+        style=TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black)]),
+    )
+    doc.build([tbl])
+    pl_pdf = map_parsed_document(parse_document(pbuf.getvalue(), "pl_native.pdf"), doc_type="PL")
+    assert pl_pdf.doc_type == "PL" and len(pl_pdf.line_items) == 1
+    assert pl_pdf.line_items[0].nw == "220.0" and pl_pdf.line_items[0].gw == "200.0" and pl_pdf.line_items[0].cbm == "1.50"
+    out_pl = evaluate_rules([pl_pdf], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+    assert any(f.rule_id == "R09" and f.severity == "P0" for f in out_pl.findings)
+
+    # 3. PO Excel sets max_amount and triggers R08 cap check against CI
+    po_xl = map_parsed_document(parse_document(buf.getvalue(), "po_excel.xlsx"), doc_type="PO")
+    assert po_xl.doc_type == "PO" and po_xl.max_amount == "1600" and po_xl.currency == "USD"
+
+
+def test_p1_13_ambiguous_date_preserved_and_prevents_pass() -> None:
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import RuleEngineConfig, TradeDocumentPayload
+
+    ci = TradeDocumentPayload(
+        doc_type="CI",
+        invoice_date="04/05/2026",
+        currency="USD",
+        anchors={"invoice_date": _pdf_anchor(1, 0.15)},
+    )
+    bl = TradeDocumentPayload(doc_type="BL", on_board_date="2026-12-10")
+    out = evaluate_rules([ci, bl], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+    assert len(out.ambiguous_dates) == 1
+    amb = out.ambiguous_dates[0]
+    assert amb["doc_type"] == "CI" and amb["field"] == "invoice_date" and amb["raw"] == "04/05/2026"
+    assert set(amb["candidates"]) == {"2026-05-04", "2026-04-05"}
+    # Must NOT return reassuring PASS when an ambiguous date blocked date verification
+    assert out.overall_status == "REVIEW_REQUIRED"
+
+
+def test_p0_04_effective_document_computation_and_decimal_recalculation() -> None:
+    from trade_domain.effective import compute_effective_document
+
+    original = {
+        "doc_type": "CI",
+        "currency": "USD",
+        "charges": "0",
+        "discounts": "0",
+        "stated_grand_total": "23750.00",
+        "stated_total_cartons": "120",
+        "stated_total_cbm": "6.00",
+        "consignee": "OLD BUYER LLC",
+        "line_items": [
+            {"line_no": 1, "qty": "1250", "unit_price": "14.80", "line_total": "18550.00", "cartons": "80", "nw": "960.0", "gw": "1020.0", "cbm": "4.00"},
+            {"line_no": 2, "qty": "500", "unit_price": "10.40", "line_total": "5200.00", "cartons": "40", "nw": "420.5", "gw": "410.0", "cbm": "2.30"},
+        ],
+    }
+
+    eff = compute_effective_document(
+        original,
+        parser_overrides={
+            "items[0].amount": "18500.00",
+            "items[1].net_weight": "390.0",
+            "items[1].gross_weight": "415.0",
+            "total_cbm": "6.30",
+        },
+        approved_doc_patches={
+            "consignee": {"suggested_value": "上海甲公司", "amendment_note": "Confirmed legal entity", "apply_to_draft_pdf": True},
+            "shipping_marks": {"suggested_value": "DO-NOT-APPLY", "apply_to_draft_pdf": False},
+        },
+        recalculate_totals=True,
+    )
+    # Original immutable extraction untouched
+    assert original["line_items"][0]["line_total"] == "18550.00"
+    assert original["stated_grand_total"] == "23750.00"
+    # Effective values & recalculated totals accurate in Decimal
+    assert eff["line_items"][0]["line_total"] == "18500.00"
+    assert eff["stated_grand_total"] == "23700.00"
+    assert eff["line_items"][1]["nw"] == "390.0"
+    assert eff["line_items"][1]["gw"] == "415.0"
+    assert eff["stated_total_nw"] == "1350.00"
+    assert eff["stated_total_gw"] == "1435.00"
+    assert eff["stated_total_cbm"] == "6.30"
+    assert eff["consignee"] == "上海甲公司"
+    assert eff.get("shipping_marks") is None
+    assert "Confirmed legal entity" in eff.get("amendment_note", "")
+
+
+def test_p0_05_amendment_notice_sections_suggested_values_notes_and_zh_purity() -> None:
+    from trade_domain.amendment import generate_amendment_notice
+
+    findings = [
+        {
+            "rule_id": "R01",
+            "severity": "P0",
+            "resolution_status": "CONFIRMED_DOC_DEFECT",
+            "target_doc_type": "CI",
+            "source_doc_types": ["CI"],
+            "anchors_json": [{"kind": "pdf_rect", "page": 1, "x0": 0.1, "y0": 0.2, "x1": 0.5, "y1": 0.25}],
+            "summary_en": "Invoice line 1 shows USD 18,550.00 instead of USD 18,500.00.",
+            "summary_zh": "发票第 1 行金额列明 18,550.00 美元，应为 18,500.00 美元。",
+            "detail_json": {
+                "line_no": 1,
+                "suggested_value": "USD 18,500.00",
+                "amendment_note": "Please reissue invoice with corrected line 1 and grand total USD 23,700.00",
+            },
+        },
+        {
+            "rule_id": "R09",
+            "severity": "P0",
+            "status": "OPEN",
+            "source_doc_types": ["PL"],
+            "anchors_json": [{"kind": "excel_cell", "sheet": "Packing List", "row": 10, "col": 7}],
+            # Deliberately omit summary_zh to test ZH purity guard against English detail["summary"] leakage!
+            "detail_json": {
+                "line_no": 2,
+                "nw": "420.5",
+                "gw": "410",
+                "summary": "PL Line 2: NW 420.5 kg > GW 410 kg or non-positive",
+            },
+        },
+        {
+            "rule_id": "R14",
+            "severity": "P0",
+            "status": "RESOLVED_PARSER",
+            "detail_json": {"summary": "Should be excluded"},
+        },
+        {
+            "rule_id": "R27",
+            "severity": "P1",
+            "status": "WAIVED",
+            "detail_json": {"summary": "Waived should be excluded"},
+        },
+    ]
+
+    for lang in ("en", "zh", "bilingual"):
+        res = generate_amendment_notice(shipment_ref="INV-2026-002", findings=findings, lang=lang, plan_tier="FREE")  # type: ignore[arg-type]
+        assert res["item_count"] == 2
+        assert res["confirmed_count"] == 1
+        assert res["verify_count"] == 1
+        txt = res["text"]
+        assert "USD 18,500.00" in txt
+        assert "Please reissue invoice with corrected line 1" in txt
+        assert "CI · P1" in txt
+        assert "PL · Packing List!G10" in txt
+        assert "R14" not in txt and "R27" not in txt
+
+    zh_text = generate_amendment_notice(shipment_ref="INV-2026-002", findings=findings, lang="zh", plan_tier="FREE")["text"]
+    assert "已确认，请修改" in zh_text
+    assert "待核实，请确认" in zh_text
+    # Zero English summary prose leakage in ZH mode!
+    assert "PL Line 2:" not in zh_text
+    assert "or non-positive" not in zh_text
+    assert "Generated by" not in zh_text
+
+
+def test_p0_13_cjk_draft_pdf_export_pdfplumber_readback_and_effective_values() -> None:
+    import io
+    import pdfplumber
+    from trade_domain.effective import compute_effective_document
+    from trade_domain.pdf_export import DRAFT_WATERMARK_TEXT, pdf_font_readiness, render_draft_pdf
+
+    readiness = pdf_font_readiness()
+    assert readiness["cjk_ready"] is True and readiness["font_name"]
+
+    base_ci = {
+        "doc_type": "CI",
+        "filename": "CI_2026_002.pdf",
+        "invoice_no": "INV-2026-002",
+        "invoice_date": "2026-12-09",
+        "shipper": "上海精密机械有限公司",
+        "consignee": "上海甲公司",
+        "pol": "SHANGHAI, CHINA",
+        "pod": "LOS ANGELES, USA",
+        "incoterms": "FOB SHANGHAI",
+        "currency": "USD",
+        "gw_unit": "lbs",
+        "nw_unit": "lbs",
+        "stated_grand_total": "23750.00",
+        "stated_total_cartons": "120",
+        "stated_total_gw": "3152.61",
+        "stated_total_nw": "3043.48",
+        "stated_total_cbm": "6.30",
+        "line_items": [
+            {
+                "line_no": 1,
+                "hs_code": "7318.15.90",
+                "description": "精密紧固件 1,250 × $14.80 | ￥123,456.78 | ≤ ≥ ≠",
+                "qty": "1250",
+                "unit_price": "14.80",
+                "line_total": "18550.00",
+                "cartons": "80",
+            },
+            {
+                "line_no": 2,
+                "hs_code": "7318.16.00",
+                "description": "Stainless Lock Nut M8",
+                "qty": "500",
+                "unit_price": "10.40",
+                "line_total": "5200.00",
+                "cartons": "40",
+            },
+        ],
+    }
+
+    eff_ci = compute_effective_document(
+        base_ci,
+        parser_overrides={"items[0].amount": "18500.00"},
+        recalculate_totals=True,
+    )
+
+    pdf_bytes = render_draft_pdf(
+        doc_type="CI",
+        shipment_ref="INV-2026-002",
+        payload=eff_ci,
+        human_verified=True,
+        revision=2,
+        human_verified_at="2026-12-15 10:00 UTC",
+    )
+    assert pdf_bytes.startswith(b"%PDF-")
+
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+        assert len(pdf.pages) >= 1
+        all_text = "\n".join(pg.extract_text() or "" for pg in pdf.pages)
+        for pg in pdf.pages:
+            assert DRAFT_WATERMARK_TEXT in (pg.extract_text() or "")
+
+    # Verify real CJK + Unicode symbols extracted cleanly (NEVER missing-glyph tofu 'nnnnn')
+    assert "上海甲公司" in all_text
+    assert "上海精密机械有限公司" in all_text
+    assert "商业发票" in all_text
+    assert "nnnnn" not in all_text
+    assert "￥123,456.78" in all_text
+    assert "≤ ≥ ≠" in all_text
+    # Verify corrected effective line amount & recalculated grand total (old stale values gone!)
+    assert "$18,500.00" in all_text
+    assert "$23,700.00" in all_text
+    assert "$18,550.00" not in all_text
+    assert "$23,750.00" not in all_text
+    # Verify dynamic weight unit (lbs, NOT hardcoded kg) and revision/review metadata
+    assert "lbs" in all_text
+    assert "Rev. 2" in all_text
+    assert "2026-12-15 10:00 UTC" in all_text
+
 

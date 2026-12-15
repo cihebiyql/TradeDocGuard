@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.deps import AuthContext, get_auth_context, get_raw_db
 from app.models import SubscriptionQuota, User, Workspace
 from app.security import (
@@ -92,10 +93,15 @@ class LocaleUpdateRequest(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "127.0.0.1"
+    """Resolve client IP trusting X-Forwarded-For ONLY when immediate peer is a configured trusted proxy."""
+    peer_ip = request.client.host if request.client else "127.0.0.1"
+    if peer_ip in settings.trusted_proxy_ip_set:
+        fwd = request.headers.get("x-forwarded-for")
+        if fwd:
+            first = fwd.split(",")[0].strip()
+            if first:
+                return first
+    return peer_ip
 
 
 def _user_dto(user: User, ws: Workspace) -> dict:

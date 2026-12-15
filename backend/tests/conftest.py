@@ -56,13 +56,24 @@ def isolated_app(tmp_path: Path) -> Generator[Any, None, None]:
     rate_limiter.reset()
     set_clock_provider(lambda: datetime.datetime(2026, 12, 14, 12, 0, 0, tzinfo=datetime.timezone.utc))
     orig_mor_key = settings.mor_api_key
+    orig_mor_checkout_url = settings.mor_checkout_base_url
     orig_mor_secret = settings.mor_webhook_secret
     orig_l2_key = settings.l2_vision_api_key
     orig_storage = settings.storage_root
+    orig_env = settings.env
+    orig_cookie_secure = settings.cookie_secure
+    orig_allowed_origins = settings.allowed_origins
+    orig_trusted_proxies = settings.trusted_proxy_ips
+    orig_disable_bg = settings.disable_bg_maintenance
+    orig_parse_timeout = settings.parse_timeout_seconds
+    orig_jwt_secret = settings.jwt_secret
 
     settings.mor_api_key = ""
+    settings.mor_checkout_base_url = ""
     settings.mor_webhook_secret = ""
     settings.l2_vision_api_key = ""
+    settings.env = "test"
+    settings.disable_bg_maintenance = True
 
     db_file = tmp_path / "test_tdg.db"
     storage_dir = tmp_path / "storage"
@@ -77,9 +88,17 @@ def isolated_app(tmp_path: Path) -> Generator[Any, None, None]:
         set_clock_provider(None)
         rate_limiter.reset()
         settings.mor_api_key = orig_mor_key
+        settings.mor_checkout_base_url = orig_mor_checkout_url
         settings.mor_webhook_secret = orig_mor_secret
         settings.l2_vision_api_key = orig_l2_key
         settings.storage_root = orig_storage
+        settings.env = orig_env
+        settings.cookie_secure = orig_cookie_secure
+        settings.allowed_origins = orig_allowed_origins
+        settings.trusted_proxy_ips = orig_trusted_proxies
+        settings.disable_bg_maintenance = orig_disable_bg
+        settings.parse_timeout_seconds = orig_parse_timeout
+        settings.jwt_secret = orig_jwt_secret
 
 
 def register_user(

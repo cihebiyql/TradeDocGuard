@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 
 // Stable Next.js navigation mock (mirrors real Next.js App Router stable router instance)
 const mockPush = vi.fn();
@@ -23,11 +23,15 @@ vi.mock("next/navigation", () => ({
 
 import { I18nProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/authContext";
+import { draftKey, loadDraft, saveDraft } from "@/lib/api";
 import { AppShell } from "@/components/AppShell";
 import { ReauthModal } from "@/components/ReauthModal";
 import { AuditWorkbench } from "@/components/AuditWorkbench";
+import { PdfEvidenceViewer } from "@/components/PdfEvidenceViewer";
+import { ExcelEvidenceViewer } from "@/components/ExcelEvidenceViewer";
 import LandingPage from "@/app/page";
 import LoginPage from "@/app/login/page";
+import BossPayPublicPage from "@/app/pay/[token]/page";
 import AuditsListPage from "@/app/audits/page";
 import NewAuditPage from "@/app/audits/new/page";
 import MastersPage from "@/app/masters/page";
@@ -396,7 +400,7 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
 
     fireEvent.click(screen.getByTestId("tab-register"));
-    fireEvent.change(screen.getByLabelText("Company / Workspace Name"), { target: { value: "Demo Trade Co" } });
+    fireEvent.change(screen.getByLabelText("Company name"), { target: { value: "Demo Trade Co" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Trade2026" } });
     fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: "Trade2026" } });
     fireEvent.click(screen.getByRole("checkbox"));
@@ -463,7 +467,7 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     const row = screen.getByTestId("audit-row-aud_100");
     expect(within(row).getAllByTestId("status-badge")).toHaveLength(1);
 
-    fireEvent.click(within(row).getByRole("button", { name: "Wipe" }));
+    fireEvent.click(within(row).getByRole("button", { name: /Delete originals|Wipe/i }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -608,22 +612,37 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     expect(document.querySelectorAll("script").length).toBe(0);
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
 
-    // C-UI-13: J/K keyboard nav + Space check-off
-    expect(screen.getByTestId("finding-card-R01")).toHaveAttribute("data-active", "true");
+    // C-UI-13 & P1-07: Safe keyboard focus context — BODY Space MUST NOT toggle, header button J/Space MUST NOT hijack,
+    // focused finding card Space toggles cleanly & J navigates and focuses next card
+    const r01Card = screen.getByTestId("finding-card-R01");
+    expect(r01Card).toHaveAttribute("data-active", "true");
+    // 1) Space on <body> must NOT toggle reviewed
+    (document.activeElement as HTMLElement | null)?.blur?.();
     fireEvent.keyDown(window, { key: " " });
-    expect(screen.getByTestId("review-progress")).toHaveTextContent("1/");
-    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByTestId("review-progress")).toHaveTextContent("Reviewed 0/");
+    // 2) J/Space while focused on header button must NOT hijack
+    const amendBtn = screen.getByTestId("open-amendment-btn");
+    amendBtn.focus();
+    fireEvent.keyDown(amendBtn, { key: "j" });
+    fireEvent.keyDown(amendBtn, { key: " " });
+    expect(r01Card).toHaveAttribute("data-active", "true");
+    expect(screen.getByTestId("review-progress")).toHaveTextContent("Reviewed 0/");
+    // 3) Focus inside finding card -> Space toggles & J advances
+    r01Card.focus();
+    fireEvent.keyDown(r01Card, { key: " " });
+    expect(screen.getByTestId("review-progress")).toHaveTextContent("Reviewed 1/");
+    fireEvent.keyDown(r01Card, { key: "j" });
     expect(screen.getByTestId("finding-card-R14")).toHaveAttribute("data-active", "true");
 
-    // C-UI-16: Open resolver on external BL (R14) -> external read-only warning shown & Track A omitted from DOM
+    // C-UI-16: Open resolver on external BL (R14) -> external read-only warning shown & Correct a reading omitted from DOM
     fireEvent.click(screen.getByTestId("resolve-toggle-R14"));
     const panel = screen.getByTestId("resolve-panel-R14");
     expect(within(panel).getByText(/strictly read-only/i)).toBeInTheDocument();
-    expect(within(panel).queryByLabelText(/Track A/i)).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("track-parser-fix")).not.toBeInTheDocument();
 
     // C-UI-14: Typing k/space inside resolver input MUST NOT move active card
-    fireEvent.click(within(panel).getByLabelText(/Track B/i));
-    const valInput = within(panel).getByLabelText(/Suggested Correct Value/i);
+    fireEvent.click(within(panel).getByTestId("track-document-defect"));
+    const valInput = within(panel).getByLabelText(/Requested correct value|Suggested Correct Value/i);
     valInput.focus();
     fireEvent.keyDown(valInput, { key: "k" });
     fireEvent.keyDown(valInput, { key: " " });
@@ -732,5 +751,866 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     expect(confirmBtn).toBeDisabled();
     fireEvent.change(phraseInput, { target: { value: "WIPE ALL" } });
     expect(confirmBtn).not.toBeDisabled();
+  });
+
+  it("Redesign-Landing: renders 3-step workflow, launches /audits/demo directly, passes pricing region to /login, and fixes 唛头 typo", () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResp({ detail: "unauth" }, 401));
+    render(wrapProviders(<LandingPage />));
+
+    expect(screen.getByTestId("how-it-works-steps").children.length).toBe(3);
+
+    // Direct demo navigation without redundant pre-fetch of /api/v1/demo/audit
+    fireEvent.click(screen.getByTestId("launch-demo-btn"));
+    expect(mockPush).toHaveBeenCalledWith("/audits/demo");
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/api/v1/demo/audit"))).toBe(false);
+
+    // Pricing region toggle updates CTA links & ROI estimator cleanly without altering UI language
+    expect(screen.getByTestId("pricing-cta-EXPORTER")).toHaveAttribute("href", "/login?from=pricing&region=INTL_USD");
+    fireEvent.click(screen.getByTestId("pricing-region-cny"));
+    expect(screen.getByTestId("pricing-cta-EXPORTER")).toHaveAttribute("href", "/login?from=pricing&region=CN_CNY");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥299");
+    expect(screen.getByTestId("roi-monthly-estimate")).toHaveTextContent("¥");
+
+    // Switching UI to Chinese keeps CNY and verifies R22 uses 唛头 (never typo 麦头)
+    fireEvent.click(screen.getByTestId("landing-locale-btn"));
+    expect(screen.getByTestId("rule-item-R22")).toHaveTextContent("唛头");
+    expect(screen.getByTestId("rule-item-R22")).not.toHaveTextContent("麦头");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥299");
+  });
+
+  it("Redesign-Login: pre-populates billing region from ?region=CN_CNY, opens Terms modal, and localizes Chinese validation errors", () => {
+    mockSearchParams = new URLSearchParams("from=pricing&region=CN_CNY");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResp({ detail: "unauth" }, 401));
+
+    render(wrapProviders(<LoginPage />, "zh-CN"));
+
+    expect(screen.getByTestId("pricing-return-banner")).toBeInTheDocument();
+    expect((screen.getByLabelText("结算地区") as HTMLSelectElement).value).toBe("CN_CNY");
+
+    // Terms & Privacy Summary Modal opens and accepts
+    fireEvent.click(screen.getByTestId("open-terms-modal-btn"));
+    expect(screen.getByTestId("terms-privacy-modal")).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("accept-terms-modal-btn"));
+    expect(screen.queryByTestId("terms-privacy-modal")).not.toBeInTheDocument();
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+
+    // Weak password shows localized Chinese error (never raw English)
+    fireEvent.change(screen.getByLabelText("企业邮箱"), { target: { value: "ops@export.cn" } });
+    fireEvent.change(screen.getByLabelText("密码"), { target: { value: "1234567" } });
+    fireEvent.click(screen.getByTestId("auth-submit-btn"));
+    expect(screen.getByText("密码至少需要 8 位字符。")).toBeInTheDocument();
+  });
+
+  it("Redesign-Pay: shows exact tier & monthly price, omits savings when p0=0, preserves ?upgrade_tier=, and differentiates 410 vs network error", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementationOnce(async () =>
+      jsonResp({
+        billing_region: "INTL_USD",
+        target_plan: "FORWARDER",
+        p0_intercepted_count: 0,
+        estimated_savings_range: "$150 - $450",
+        expires_at: "2026-12-22T00:00:00Z",
+      })
+    );
+
+    const { unmount } = render(wrapProviders(<BossPayPublicPage />));
+    await waitFor(() => expect(screen.getByTestId("pay-plan-summary")).toBeInTheDocument());
+    expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent("Forwarder Pro");
+    expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent("$149");
+    expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent(/Monthly/i);
+    // Zero discrepancies -> MUST NOT display invented savings
+    expect(screen.queryByTestId("pay-discrepancy-summary")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pay-admin-signin-link")).toHaveAttribute(
+      "href",
+      `/login?redirect=${encodeURIComponent("/settings?upgrade_tier=FORWARDER")}`
+    );
+    unmount();
+
+    // 410 Expired token
+    fetchMock.mockImplementationOnce(async () => jsonResp({ detail: "Payment link expired" }, 410));
+    const r2 = render(wrapProviders(<BossPayPublicPage />));
+    await waitFor(() => expect(screen.getByTestId("pay-error-expired")).toBeInTheDocument());
+    r2.unmount();
+
+    // Network/server error shows distinct network state with Retry button
+    fetchMock.mockImplementationOnce(async () => jsonResp({ detail: "Server error" }, 503));
+    render(wrapProviders(<BossPayPublicPage />));
+    await waitFor(() => expect(screen.getByTestId("pay-error-network")).toBeInTheDocument());
+    expect(screen.getByTestId("pay-retry-btn")).toBeInTheDocument();
+  });
+
+  it("Round1-PDF: PdfEvidenceViewer places rule pills strictly OUTSIDE evidence boxes (above / below top-edge) and toggles highlights", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 })
+    );
+    const pdfjs = await import("pdfjs-dist");
+    vi.spyOn(pdfjs, "getDocument").mockReturnValueOnce({
+      promise: Promise.resolve({
+        numPages: 2,
+        getPage: async () => ({
+          getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+          render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
+        }),
+        destroy: async () => {},
+      }),
+    } as never);
+
+    render(
+      <I18nProvider initialLocale="en">
+        <PdfEvidenceViewer
+          streamUrl="/api/v1/demo/documents/doc_ci/stream"
+          targetPage={1}
+          overlays={[
+            {
+              findingId: "f_r01",
+              ruleId: "R01",
+              rect: { kind: "pdf_rect", page: 1, x0: 0.5, y0: 0.4, x1: 0.85, y1: 0.44 },
+              active: true,
+              label: "Invoice line 1 amount",
+            },
+            {
+              findingId: "f_r14",
+              ruleId: "R14",
+              rect: { kind: "pdf_rect", page: 1, x0: 0.1, y0: 0.005, x1: 0.3, y1: 0.04 },
+              active: false,
+              label: "Top edge carton count",
+            },
+          ]}
+        />
+      </I18nProvider>
+    );
+
+    const pillR01 = await screen.findByTestId("pdf-pill-R01");
+    expect(pillR01).toHaveAttribute("data-placement", "above");
+    expect(parseFloat(pillR01.style.top)).toBeLessThan(0);
+
+    const pillR14 = screen.getByTestId("pdf-pill-R14");
+    const boxR14 = screen.getByTestId("pdf-evidence-box-R14");
+    expect(pillR14).toHaveAttribute("data-placement", "below");
+    expect(parseFloat(pillR14.style.top)).toBeGreaterThanOrEqual(parseFloat(boxR14.style.height));
+
+    // Toggle highlights off -> overlays hidden; toggle back on -> visible
+    fireEvent.click(screen.getByTestId("pdf-toggle-overlays-btn"));
+    expect(screen.queryByTestId("pdf-evidence-box-R01")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("pdf-toggle-overlays-btn"));
+    expect(screen.getByTestId("pdf-evidence-box-R01")).toBeInTheDocument();
+  });
+
+  it("Round1-Excel: ExcelEvidenceViewer renders summary strip, safe A..Z headers, frozen business header, and quick jump chips", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResp({
+        filename: "PL_2026_002.xlsx",
+        sheets: ["Packing List"],
+        active_sheet: "Packing List",
+        frozen_header_row: 2,
+        row_count: 3,
+        col_count: 3,
+        rows: [
+          {
+            row: 1,
+            cells: [
+              { row: 1, col: 1, col_letter: "", a1: "A1", raw_text: "PACKING LIST", value: "PACKING LIST", is_merged_fill: false, cell_error: null },
+              { row: 1, col: 2, col_letter: "", a1: "B1", raw_text: "", value: "", is_merged_fill: true, cell_error: null },
+              { row: 1, col: 3, col_letter: "", a1: "C1", raw_text: "", value: "", is_merged_fill: true, cell_error: null },
+            ],
+          },
+          {
+            row: 2,
+            cells: [
+              { row: 2, col: 1, col_letter: "A", a1: "A2", raw_text: "Description", value: "Description", is_merged_fill: false, cell_error: null },
+              { row: 2, col: 2, col_letter: "B", a1: "B2", raw_text: "Net Weight (kg)", value: "Net Weight (kg)", is_merged_fill: false, cell_error: null },
+              { row: 2, col: 3, col_letter: "C", a1: "C2", raw_text: "Gross Weight (kg)", value: "Gross Weight (kg)", is_merged_fill: false, cell_error: null },
+            ],
+          },
+          {
+            row: 10,
+            cells: [
+              { row: 10, col: 1, col_letter: "A", a1: "A10", raw_text: "Stainless Lock Nut M8", value: "Stainless Lock Nut M8", is_merged_fill: false, cell_error: null },
+              { row: 10, col: 2, col_letter: "B", a1: "B10", raw_text: "420.5", value: "420.5", is_merged_fill: false, cell_error: null },
+              { row: 10, col: 3, col_letter: "C", a1: "C10", raw_text: "410", value: "410", is_merged_fill: false, cell_error: null },
+            ],
+          },
+        ],
+      })
+    );
+
+    const onSelectCell = vi.fn();
+    render(
+      <I18nProvider initialLocale="en">
+        <ExcelEvidenceViewer
+          previewUrl="/api/v1/demo/documents/doc_pl/sheet-preview"
+          activeCell={{ kind: "excel_cell", sheet: "Packing List", row: 10, col: 3 }}
+          evidenceContext={{
+            title: "Packing List · Row 10",
+            rowSummary: "Stainless Lock Nut M8",
+            relatedCells: [
+              { label: "View B10", cell: { kind: "excel_cell", sheet: "Packing List", row: 10, col: 2 } },
+              { label: "View C10", cell: { kind: "excel_cell", sheet: "Packing List", row: 10, col: 3 } },
+            ],
+            onSelectCell,
+          }}
+        />
+      </I18nProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId("excel-evidence-summary")).toBeInTheDocument());
+    expect(screen.getByTestId("excel-evidence-summary")).toHaveTextContent("Packing List · Row 10");
+    expect(screen.getByTestId("excel-evidence-summary")).toHaveTextContent("Stainless Lock Nut M8");
+    expect(screen.getByTestId("excel-frozen-business-header")).toHaveTextContent("Gross Weight (kg)");
+    expect(screen.getByTestId("excel-active-cell-pill")).toHaveTextContent("Packing List!C10");
+
+    fireEvent.click(screen.getByRole("button", { name: "View B10" }));
+    expect(onSelectCell).toHaveBeenCalledWith({
+      kind: "excel_cell",
+      sheet: "Packing List",
+      row: 10,
+      col: 2,
+    });
+  });
+
+  it("Round1-Mobile-Demo: Demo workbench shows 4-step walkthrough, hides auth-walled nav links, and switches Findings/Document tabs on mobile", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ detail: "unauth" }, 401);
+      if (url.includes("/stream")) return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 });
+      if (url.includes("/sheet-preview")) {
+        return jsonResp({
+          filename: "PL_2026_002.xlsx",
+          sheets: ["PackingList"],
+          active_sheet: "PackingList",
+          frozen_header_row: 1,
+          row_count: 1,
+          col_count: 2,
+          rows: [],
+        });
+      }
+      return jsonResp({});
+    });
+
+    render(wrapProviders(<AuditWorkbench initialAudit={makeSampleAudit({ is_demo: true, readonly: true })} />));
+
+    // Guided 4-step bar & public-only sidebar in demo mode
+    expect(screen.getByTestId("demo-guided-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("demo-step-1")).toBeInTheDocument();
+    expect(screen.getByTestId("demo-step-2")).toBeInTheDocument();
+    expect(screen.getByTestId("demo-step-3")).toBeInTheDocument();
+    expect(screen.getByTestId("demo-step-4")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Audit Tasks" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Quota & Privacy" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Back to Overview/i }).length).toBeGreaterThan(0);
+
+    // Clicking step 2 jumps straight to R09 Excel viewer
+    fireEvent.click(screen.getByTestId("demo-step-2"));
+    expect(screen.getByTestId("finding-card-R09")).toHaveAttribute("data-active", "true");
+    await waitFor(() => expect(screen.getByTestId("excel-evidence-viewer")).toBeInTheDocument());
+
+    // Mobile segmented pane switcher toggles aria-selected cleanly
+    const switcher = screen.getByTestId("mobile-pane-switcher");
+    expect(within(switcher).getByTestId("mobile-tab-findings")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(switcher).getByTestId("mobile-tab-document"));
+    expect(within(switcher).getByTestId("mobile-tab-document")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("Round1-P0-07 & P0-03 & Settings: Exported failed audit stays red critical (never Verified & Exported), correction_targets PATCHes exact field_path, and Settings shows retention impact", async () => {
+    // 1) Exported audit with p0_count=3 MUST render critical red badge + secondary Draft exported note
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) return jsonResp(makeQuota());
+      if (url.includes("/api/v1/audits")) {
+        return jsonResp({
+          total: 1,
+          page: 1,
+          page_size: 20,
+          status_counts: { ALL: 1, EXPORTED: 1 },
+          items: [
+            {
+              id: "aud_exp_fail",
+              reference_no: "INV-EXP-FAIL",
+              buyer_name: "Pacific Build Supply LLC",
+              trade_mode: "TT",
+              status: "EXPORTED",
+              p0_count: 3,
+              p1_count: 1,
+              pass_count: 20,
+              doc_count: 3,
+              exported_at: "2026-12-15T10:12:00Z",
+              created_at: "2026-12-15T08:00:00Z",
+              expires_at: "2026-12-22T08:00:00Z",
+              wiped_at: null,
+            },
+          ],
+        });
+      }
+      return jsonResp({});
+    });
+
+    const listRender = render(wrapProviders(<AuditsListPage />));
+    await waitFor(() => expect(screen.getByTestId("audit-row-aud_exp_fail")).toBeInTheDocument());
+    const expRow = screen.getByTestId("audit-row-aud_exp_fail");
+    const badges = within(expRow).getAllByTestId("status-badge");
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveAttribute("data-severity", "AUDITED_FAIL");
+    expect(badges[0]).toHaveTextContent("3 critical");
+    expect(expRow).not.toHaveTextContent(/Verified & Exported/i);
+    expect(within(expRow).getByTestId("exported-note-aud_exp_fail")).toHaveTextContent(/Draft exported/i);
+    expect(within(expRow).getByRole("link", { name: /Review/i })).toHaveAttribute("href", "/audits/aud_exp_fail");
+    listRender.unmount();
+
+    // 2) Settings retention-impact warning, ?upgrade_tier= highlight, and honest OCR text (never 0/0)
+    mockSearchParams = new URLSearchParams("upgrade_tier=FORWARDER");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser({ role: "ADMIN" }) });
+      if (url.includes("/api/v1/settings/quota")) {
+        return jsonResp(makeQuota({ role: "ADMIN", retention_days: 7, l2_available: false, l2_pages_limit: 0, l2_pages_used: 0 }));
+      }
+      if (url.includes("/api/v1/settings/wipe-logs")) return jsonResp({ total: 0, items: [] });
+      if (url.includes("/api/v1/settings/retention-impact")) {
+        return jsonResp({ retention_days: 1, eligible_immediately_count: 5, total_active_audits: 8 });
+      }
+      return jsonResp({});
+    });
+
+    render(wrapProviders(<SettingsPage />));
+    await waitFor(() => expect(screen.getByTestId("requested-tier-banner")).toBeInTheDocument());
+    expect(screen.getByTestId("ocr-capability-card")).toHaveTextContent(/Electronic PDF & Excel included/i);
+    expect(screen.getByTestId("ocr-capability-card")).not.toHaveTextContent("0 / 0");
+
+    fireEvent.click(screen.getByLabelText("24 Hours"));
+    await waitFor(() =>
+      expect(screen.getByTestId("retention-impact-warning")).toHaveTextContent(/5 existing shipment/i)
+    );
+  });
+
+  it("Round1-Targets-Dates-Calibration: Server-driven correction_targets PATCHes exact field_path, resolves ambiguous dates, blocks R01 column swap, and aligns parsePageRange", async () => {
+    // Strict slicing.py alignment: reject duplicate pages and >30 pages
+    expect(parsePageRange("1-3,3-5", 10).valid).toBe(false);
+    expect(parsePageRange("1-31", 40).valid).toBe(false);
+    expect(parsePageRange("1-3,5-6", 10)).toEqual({ valid: true, pages: [1, 2, 3, 5, 6] });
+
+    const r09WithTargets: RuleFindingDTO = {
+      id: "f_r09_t",
+      rule_id: "R09",
+      category: "PHYSICAL",
+      severity: "P0",
+      status: "OPEN",
+      title_key: "R09_NET_WEIGHT_EXCEEDS_GROSS",
+      waivable: false,
+      requires_human_review: false,
+      summary_en: "Net weight exceeds gross weight by 10.50 kg on row 10.",
+      summary_zh: "装箱单第 10 行净重比毛重多 10.50 千克。",
+      source_doc_types: ["PL"],
+      anchors_json: [{ kind: "excel_cell", document_id: "doc_pl", sheet: "PackingList", row: 10, col: 7 }],
+      detail_json: {
+        correction_targets: [
+          {
+            document_id: "doc_pl",
+            doc_type: "PL",
+            editable: true,
+            field_path: "line_items.2.nw",
+            field: "nw",
+            line_no: 2,
+            label_en: "Net Weight",
+            label_zh: "净重",
+            value_type: "decimal",
+            unit: "kg",
+            current_value: "420.5",
+            location_label: "Packing List!F10",
+          },
+          {
+            document_id: "doc_pl",
+            doc_type: "PL",
+            editable: true,
+            field_path: "line_items.2.gw",
+            field: "gw",
+            line_no: 2,
+            label_en: "Gross Weight",
+            label_zh: "毛重",
+            value_type: "decimal",
+            unit: "kg",
+            current_value: "410",
+            location_label: "Packing List!G10",
+          },
+        ],
+      },
+    };
+
+    const r01Cascade: RuleFindingDTO[] = Array.from({ length: 6 }, (_, i) => ({
+      id: `f_r01_${i}`,
+      rule_id: "R01",
+      category: "ARITHMETIC",
+      severity: "P0",
+      status: "OPEN",
+      title_key: "R01_LINE_ARITHMETIC",
+      waivable: false,
+      requires_human_review: false,
+      source_doc_types: ["CI"],
+      anchors_json: [{ kind: "pdf_rect", document_id: "doc_ci", page: 1, x0: 0.1, y0: 0.2, x1: 0.5, y1: 0.24 }],
+      detail_json: { summary: `Line ${i + 1} diff` },
+    }));
+
+    const customAudit = makeSampleAudit({
+      summary: {
+        buyer_name: "Apex Global Imports Ltd",
+        overall_status: "FAIL",
+        audit_outcome: "CRITICAL",
+        coverage_status: "PARTIAL",
+        coverage: [{ doc_type: "CI", status: "PARTIAL", note_en: "Charges row omitted" }],
+        ambiguous_dates: [
+          {
+            doc_type: "CI",
+            field: "invoice_date",
+            raw: "04/05/2026",
+            candidates: ["2026-05-04", "2026-04-05"],
+            label_en: "Invoice date",
+            label_zh: "发票日期",
+          },
+        ],
+        p0_count: 7,
+        p1_count: 0,
+        pass_count: 20,
+        skipped_count: 3,
+      },
+      findings: [r09WithTargets, ...r01Cascade],
+      groups: [
+        { rule_id: "R09", collapsed: false, hit_count: 1, hint_key: null, children: [r09WithTargets] },
+        { rule_id: "R01", collapsed: true, hit_count: 6, hint_key: null, children: r01Cascade },
+      ],
+    });
+
+    let capturedPatchBody: Record<string, unknown> | null = null;
+    let capturedDateBody: Record<string, unknown> | null = null;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) return jsonResp(makeQuota());
+      if (url.includes("/sheet-preview")) {
+        return jsonResp({
+          filename: "PL_2026_002.xlsx",
+          sheets: ["PackingList"],
+          active_sheet: "PackingList",
+          frozen_header_row: 1,
+          row_count: 1,
+          col_count: 2,
+          rows: [],
+        });
+      }
+      if (url.includes("/findings/f_r09_t") && init?.method === "PATCH") {
+        capturedPatchBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return jsonResp({ ...customAudit, revision: customAudit.revision + 1 });
+      }
+      if (url.includes("/resolve-date") && init?.method === "POST") {
+        capturedDateBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return jsonResp({
+          ...customAudit,
+          revision: customAudit.revision + 1,
+          summary: { ...customAudit.summary, ambiguous_dates: [] },
+        });
+      }
+      return jsonResp({});
+    });
+
+    render(wrapProviders(<AuditWorkbench initialAudit={customAudit} />));
+
+    // Coverage banner & ambiguous date card visible; R01 collapse MUST NOT offer weight column calibration!
+    expect(screen.getByTestId("coverage-warning-banner")).toBeInTheDocument();
+    expect(screen.getByTestId("ambiguous-date-card")).toBeInTheDocument();
+    expect(screen.getByTestId("cascade-collapse-R01")).toBeInTheDocument();
+    expect(screen.queryByTestId("calibrate-columns-btn-R01")).not.toBeInTheDocument();
+
+    // Select Gross Weight target on R09 & submit PATCH with exact field_path + expected_revision
+    fireEvent.click(screen.getByTestId("resolve-toggle-R09"));
+    const panel = screen.getByTestId("resolve-panel-R09");
+    const targetSel = within(panel).getByTestId("correction-target-select");
+    fireEvent.change(targetSel, { target: { value: "doc_pl::line_items.2.gw" } });
+    fireEvent.click(within(panel).getByTestId("track-parser-fix"));
+    fireEvent.change(within(panel).getByLabelText(/Source value shown on document/i), {
+      target: { value: "445.0" },
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: /Save & Recheck/i }));
+
+    await waitFor(() => expect(capturedPatchBody).not.toBeNull());
+    expect(capturedPatchBody).toMatchObject({
+      action: "PARSER_FIX",
+      target_doc_id: "doc_pl",
+      target_doc_type: "PL",
+      field_path: "line_items.2.gw",
+      corrected_value: "445.0",
+      expected_revision: 3,
+    });
+
+    // Resolve ambiguous date
+    const dateCard = screen.getByTestId("ambiguous-date-card");
+    fireEvent.click(within(dateCard).getByLabelText(/2026-05-04/));
+    fireEvent.click(within(dateCard).getByRole("button", { name: /Confirm Date & Recheck/i }));
+    await waitFor(() => expect(capturedDateBody).not.toBeNull());
+    expect(capturedDateBody).toMatchObject({
+      doc_type: "CI",
+      field: "invoice_date",
+      resolved_iso_date: "2026-05-04",
+    });
+  });
+
+  it("Round2-P1-08 & P0-09: DOCUMENT_DEFECT persists & restores suggestedValue across remounts, and WIPED audit purges stale local state", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) return jsonResp(makeQuota());
+      if (url.includes("/stream")) return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 });
+      return jsonResp({});
+    });
+
+    const audit = makeSampleAudit();
+    const firstRender = render(wrapProviders(<AuditWorkbench initialAudit={audit} />));
+    // Wait for auth context to hydrate so persistDraft has workspace.id
+    await waitFor(() => expect(screen.getByTestId("finding-card-R01")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining("/api/v1/auth/me"), expect.anything())
+    );
+
+    fireEvent.click(screen.getByTestId("resolve-toggle-R01"));
+    const panel = screen.getByTestId("resolve-panel-R01");
+    fireEvent.click(within(panel).getByTestId("track-document-defect"));
+    const input = within(panel).getByLabelText(/Requested correct value/i);
+    fireEvent.change(input, { target: { value: "18500.00" } });
+    const note = within(panel).getByLabelText(/Note for supplier/i);
+    fireEvent.change(note, { target: { value: "Please amend line 1 amount" } });
+
+    const saved = loadDraft<{ track: string; suggestedValue: string; correctedValue: string; amendmentNote: string }>(
+      "ws_1",
+      `resolve_${audit.id}`
+    );
+    expect(saved).not.toBeNull();
+    expect(saved?.track).toBe("DOCUMENT_DEFECT");
+    expect(saved?.suggestedValue).toBe("18500.00");
+    expect(saved?.correctedValue).toBe("");
+    expect(saved?.amendmentNote).toBe("Please amend line 1 amount");
+
+    // Remount -> restores suggestedValue cleanly under DOCUMENT_DEFECT
+    firstRender.unmount();
+    const secondRender = render(wrapProviders(<AuditWorkbench initialAudit={audit} />));
+    await waitFor(() => expect(screen.getByTestId("resolve-panel-R01")).toBeInTheDocument());
+    const restoredPanel = screen.getByTestId("resolve-panel-R01");
+    expect((within(restoredPanel).getByLabelText(/Requested correct value/i) as HTMLInputElement).value).toBe(
+      "18500.00"
+    );
+    expect((within(restoredPanel).getByLabelText(/Note for supplier/i) as HTMLTextAreaElement).value).toBe(
+      "Please amend line 1 amount"
+    );
+    secondRender.unmount();
+
+    // P0-09: Seed local draft + checked state, then observe WIPED audit -> local state MUST be purged automatically
+    saveDraft("ws_1", `resolve_${audit.id}`, {
+      findingId: "f_r01",
+      track: "DOCUMENT_DEFECT",
+      suggestedValue: "18500.00",
+      revision: audit.revision,
+    });
+    window.localStorage.setItem(`tdg_checked_${audit.id}`, JSON.stringify({ f_r01: true }));
+
+    render(
+      wrapProviders(
+        <AuditWorkbench
+          initialAudit={makeSampleAudit({
+            status: "WIPED",
+            readonly: true,
+            wiped_at: "2026-12-15T10:00:00Z",
+            wipe_receipt: {
+              receipt_id: "rcpt_wiped_1",
+              trigger_mode: "TTL_AUTO",
+              wiped_at: "2026-12-15T10:00:00Z",
+              receipt_expires_at: "2027-06-13T10:00:00Z",
+              document_hashes: [{ doc_type: "CI", sha256_hash: "a".repeat(64) }],
+            },
+          })}
+        />
+      )
+    );
+
+    await waitFor(() => expect(screen.getByTestId("wiped-receipt-panel")).toBeInTheDocument());
+    expect(window.localStorage.getItem(draftKey("ws_1", `resolve_${audit.id}`))).toBeNull();
+    expect(window.localStorage.getItem(`tdg_checked_${audit.id}`)).toBeNull();
+  });
+
+  it("Round2-P0-05: Amendment language switch sequences async requests & disables Copy Full Notice until active language loads", async () => {
+    let resolveBilingual!: (resp: Response) => void;
+    let resolveEn!: (resp: Response) => void;
+    const writeTextMock = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) return jsonResp(makeQuota());
+      if (url.includes("/stream")) return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 });
+      if (url.includes("/amendment?lang=bilingual")) {
+        return new Promise<Response>((res) => {
+          resolveBilingual = res;
+        });
+      }
+      if (url.includes("/amendment?lang=en")) {
+        return new Promise<Response>((res) => {
+          resolveEn = res;
+        });
+      }
+      return jsonResp({});
+    });
+
+    render(wrapProviders(<AuditWorkbench initialAudit={makeSampleAudit()} />));
+
+    // Open modal -> triggers bilingual request (pending) -> Copy Full Notice MUST be disabled
+    fireEvent.click(screen.getByTestId("open-amendment-btn"));
+    const copyBtn = screen.getByTestId("copy-amendment-btn");
+    expect(copyBtn).toBeDisabled();
+
+    // Switch immediately to English before bilingual resolves
+    fireEvent.click(screen.getByTestId("amend-lang-en"));
+    expect(copyBtn).toBeDisabled();
+
+    // English resolves FIRST -> Copy button enabled and shows English text
+    resolveEn(
+      jsonResp({
+        shipment_ref: "INV-2026-002",
+        lang: "en",
+        item_count: 1,
+        white_label: false,
+        text: "ENGLISH NOTICE ONLY",
+      })
+    );
+    await waitFor(() => expect(screen.getByTestId("amendment-preview-text")).toHaveTextContent("ENGLISH NOTICE ONLY"));
+    expect(copyBtn).not.toBeDisabled();
+
+    // Stale bilingual response arrives LATE -> MUST NOT overwrite English notice!
+    await act(async () => {
+      resolveBilingual(
+        jsonResp({
+          shipment_ref: "INV-2026-002",
+          lang: "bilingual",
+          item_count: 1,
+          white_label: false,
+          text: "STALE BILINGUAL NOTICE",
+        })
+      );
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.getByTestId("amendment-preview-text")).toHaveTextContent("ENGLISH NOTICE ONLY");
+
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith("ENGLISH NOTICE ONLY"));
+  });
+
+  it("Round2-P1-06 & Excel Comparison: Review keys never collide across documents sharing coordinates, and Excel shows non-truncated comparison", async () => {
+    const fCi: RuleFindingDTO = {
+      id: "f_shared_ci",
+      rule_id: "R09",
+      category: "PHYSICAL",
+      severity: "P0",
+      status: "OPEN",
+      title_key: "rule.R09.row_nw_exceeds_gw",
+      waivable: false,
+      requires_human_review: false,
+      source_doc_types: ["CI"],
+      anchors_json: [{ kind: "excel_cell", document_id: "doc_ci_xl", doc_type: "CI", sheet: "Sheet1", row: 10, col: 6 }],
+      detail_json: { line_no: 2, row_index: 1, nw: "420.5", gw: "410", nw_unit: "kg", gw_unit: "kg", description: "Bolt M8" },
+    };
+    const fPl: RuleFindingDTO = {
+      id: "f_shared_pl",
+      rule_id: "R09",
+      category: "PHYSICAL",
+      severity: "P0",
+      status: "OPEN",
+      title_key: "rule.R09.row_nw_exceeds_gw",
+      waivable: false,
+      requires_human_review: false,
+      source_doc_types: ["PL"],
+      anchors_json: [{ kind: "excel_cell", document_id: "doc_pl", doc_type: "PL", sheet: "Sheet1", row: 10, col: 6 }],
+      detail_json: { line_no: 2, row_index: 1, nw: "420.5", gw: "410", nw_unit: "kg", gw_unit: "kg", description: "Bolt M8" },
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) return jsonResp(makeQuota());
+      if (url.includes("/sheet-preview")) {
+        return jsonResp({
+          filename: "PL_2026_002.xlsx",
+          sheets: ["Sheet1"],
+          active_sheet: "Sheet1",
+          frozen_header_row: 8,
+          row_count: 10,
+          col_count: 7,
+          rows: [
+            {
+              row: 8,
+              cells: [
+                { row: 8, col: 1, col_letter: "A", a1: "A8", raw_text: "Description", value: "Description", is_merged_fill: false, cell_error: null },
+                { row: 8, col: 6, col_letter: "F", a1: "F8", raw_text: "Net Weight (kg)", value: "Net Weight (kg)", is_merged_fill: false, cell_error: null },
+                { row: 8, col: 7, col_letter: "G", a1: "G8", raw_text: "Gross Weight (kg)", value: "Gross Weight (kg)", is_merged_fill: false, cell_error: null },
+              ],
+            },
+            {
+              row: 10,
+              cells: [
+                { row: 10, col: 1, col_letter: "A", a1: "A10", raw_text: "Bolt M8", value: "Bolt M8", is_merged_fill: false, cell_error: null },
+                { row: 10, col: 6, col_letter: "F", a1: "F10", raw_text: "420.5", value: "420.5", is_merged_fill: false, cell_error: null },
+                { row: 10, col: 7, col_letter: "G", a1: "G10", raw_text: "410", value: "410", is_merged_fill: false, cell_error: null },
+              ],
+            },
+          ],
+        });
+      }
+      return jsonResp({});
+    });
+
+    const collisionAudit = makeSampleAudit({
+      documents: [
+        {
+          id: "doc_ci_xl",
+          doc_type: "CI",
+          original_filename: "CI.xlsx",
+          page_count: 1,
+          parse_tier: "L1",
+          gate_status: "PASSED_L1",
+          gate_error_code: null,
+          is_external_readonly: false,
+          sheet_names: ["Sheet1"],
+          sheet_selector: "Sheet1",
+          page_range: null,
+          sha256_hash: "a".repeat(64),
+        },
+        {
+          id: "doc_pl",
+          doc_type: "PL",
+          original_filename: "PL.xlsx",
+          page_count: 1,
+          parse_tier: "L1",
+          gate_status: "PASSED_L1",
+          gate_error_code: null,
+          is_external_readonly: false,
+          sheet_names: ["Sheet1"],
+          sheet_selector: "Sheet1",
+          page_range: null,
+          sha256_hash: "b".repeat(64),
+        },
+      ],
+      findings: [fCi, fPl],
+      groups: [{ rule_id: "R09", collapsed: false, hit_count: 2, hint_key: null, children: [fCi, fPl] }],
+    });
+
+    render(wrapProviders(<AuditWorkbench initialAudit={collisionAudit} />));
+    const cards = screen.getAllByTestId("finding-card-R09");
+    expect(cards).toHaveLength(2);
+
+    // Check off ONLY the first card (CI) -> second card (PL) MUST stay unchecked!
+    const cb0 = within(cards[0]).getByRole("checkbox");
+    const cb1 = within(cards[1]).getByRole("checkbox");
+    fireEvent.click(cb0);
+    expect(cb0).toHaveAttribute("aria-checked", "true");
+    expect(cb1).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("review-progress")).toHaveTextContent("Reviewed 1/2");
+
+    // Excel comparison summary renders crisp non-truncated comparison text
+    await waitFor(() => expect(screen.getByTestId("excel-comparison-summary")).toBeInTheDocument());
+    expect(screen.getByTestId("excel-comparison-summary")).toHaveTextContent("Net 420.5 kg > Gross 410 kg");
+    expect(screen.getByTestId("excel-comparison-summary").className).toContain("whitespace-normal");
+  });
+
+  it("Round2-P1-05 & Mobile Landing: PdfEvidenceViewer recenters when ResizeObserver reveals hidden pane, and Landing mobile CTA/ZH headline/caption match polish specs", async () => {
+    // 1) Verify PdfEvidenceViewer re-measures and calls scrollTo when container transitions 0x0 -> 375x500
+    let resizeCb: ResizeObserverCallback | null = null;
+    const origRO = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        resizeCb = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    (globalThis as unknown as { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
+      MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 })
+      );
+      const pdfjs = await import("pdfjs-dist");
+      vi.spyOn(pdfjs, "getDocument").mockReturnValueOnce({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: async () => ({
+            getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+            render: () => ({ promise: Promise.resolve(), cancel: () => {} }),
+          }),
+          destroy: async () => {},
+        }),
+      } as never);
+
+      const scrollToMock = vi.fn();
+      const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+        cb(0);
+        return 1;
+      });
+
+      const { unmount } = render(
+        <I18nProvider initialLocale="en">
+          <PdfEvidenceViewer
+            streamUrl="/api/v1/demo/documents/doc_ci/stream"
+            targetPage={1}
+            overlays={[
+              {
+                findingId: "f_r01",
+                ruleId: "R01",
+                rect: { kind: "pdf_rect", page: 1, x0: 0.5, y0: 0.4, x1: 0.85, y1: 0.44 },
+                active: true,
+                label: "Invoice line 1 amount",
+              },
+            ]}
+          />
+        </I18nProvider>
+      );
+
+      await screen.findByTestId("pdf-evidence-box-R01");
+      const viewer = screen.getByTestId("pdf-evidence-viewer");
+      const scroller = viewer.querySelector(".overflow-auto") as HTMLDivElement;
+      expect(scroller).toBeTruthy();
+      scroller.scrollTo = scrollToMock;
+
+      // Initially hidden (0x0) -> scrollTo MUST NOT be called with broken zero geometry
+      Object.defineProperty(scroller, "clientWidth", { configurable: true, value: 0 });
+      Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 0 });
+      expect(scrollToMock).not.toHaveBeenCalled();
+
+      // Mobile tab reveals container (0x0 -> 375x500) -> ResizeObserver triggers recenter!
+      Object.defineProperty(scroller, "clientWidth", { configurable: true, value: 375 });
+      Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 500 });
+      scroller.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 375, height: 500, right: 375, bottom: 500, x: 0, y: 0, toJSON: () => {} }) as DOMRect;
+      const activeBox = screen.getByTestId("pdf-evidence-box-R01");
+      activeBox.getBoundingClientRect = () =>
+        ({ left: 300, top: 320, width: 200, height: 32, right: 500, bottom: 352, x: 300, y: 320, toJSON: () => {} }) as DOMRect;
+
+      await act(async () => {
+        resizeCb?.(
+          [{ contentRect: { width: 375, height: 500 } } as ResizeObserverEntry],
+          {} as ResizeObserver
+        );
+      });
+
+      expect(scrollToMock).toHaveBeenCalledWith(
+        expect.objectContaining({ behavior: "auto" })
+      );
+      rafSpy.mockRestore();
+      unmount();
+    } finally {
+      (globalThis as unknown as { ResizeObserver: typeof ResizeObserver | undefined }).ResizeObserver = origRO;
+    }
+
+    // 2) Mobile Landing polish: min-h-[44px] CTA, tightened ZH headline (text-[27px]), and concise mobile footer caption
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResp({ detail: "unauth" }, 401));
+    render(wrapProviders(<LandingPage />, "zh-CN"));
+    expect(screen.getByTestId("launch-demo-btn").className).toContain("min-h-[44px]");
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain("text-[27px]");
+    expect(screen.getByText("原件红框定位")).toBeInTheDocument();
   });
 });

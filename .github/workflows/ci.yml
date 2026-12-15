@@ -18,18 +18,18 @@ jobs:
         run: uv python install 3.12
       - name: Sync backend & doc_core dependencies
         working-directory: backend
-        run: uv sync --frozen || uv sync
+        run: uv sync --frozen --extra dev
       - name: Verify doc_core standalone domain isolation & unit suite
         working-directory: backend
-        run: uv run pytest -c pyproject.toml ../packages/doc_core/tests/test_doc_core.py --cov=doc_core --cov-fail-under=90 -v
-      - name: Run 30 deterministic rules + API integration + security P0 + edge + perf
+        run: uv run --frozen --extra dev pytest -c pyproject.toml ../packages/doc_core/tests/test_doc_core.py --cov=doc_core --cov-fail-under=90 -v
+      - name: Run full backend test suite (30 rules, API integration, security, hardening, edge & perf)
         working-directory: backend
-        run: uv run pytest -c pyproject.toml tests/test_trade_rules.py tests/test_api_integration.py tests/test_security_crosscut.py tests/test_edge_and_perf.py -v
+        run: uv run --frozen --extra dev pytest tests/ -v
       - name: Verify Alembic clean migration
         working-directory: backend
         env:
           TDG_DATABASE_URL: sqlite:///./ci_migrate_check.db
-        run: uv run alembic upgrade head
+        run: uv run --frozen --extra dev alembic upgrade head
 
   frontend-typecheck-test-build:
     name: Next.js 16 Typecheck, Vitest & Production Build

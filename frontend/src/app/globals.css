@@ -1,34 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  /* ─── Surface (5 levels) ─── */
-  --bg: #f8f7f4;
+  /* ─── Surface (5 levels · Editorial Document Precision Warm Paper) ─── */
+  --bg: #faf7f2;
   --surface: #ffffff;
-  --surface-warm: #f2f0ea;
+  --surface-warm: #f3eee4;
   --surface-raised: var(--surface);
   --surface-overlay: var(--surface);
 
-  /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified) ─── */
+  /* ─── Foreground (4 levels · WCAG 2.2 AA ≥ 4.5:1 verified on #fff, #faf7f2, #f3eee4) ─── */
   --fg: #141923;
   --fg-2: #334155;
-  --muted: #525f75;
+  --muted: #4e5a6f;
   --meta: var(--muted);
 
-  /* ─── Border (2 levels) ─── */
-  --border: #d9d6ce;
-  --border-soft: #e8e5de;
+  /* ─── Border (3 levels · crisp structural + WCAG 1.4.11 ≥ 3:1 control boundaries) ─── */
+  --border: #d5cfc4;
+  --border-soft: #e7e1d7;
+  --border-control: #8a8478;
 
-  /* ─── Accent (Deep Maritime Cobalt · ≤2 visible uses per viewport) ─── */
-  --accent: #0b4f6c;
+  /* ─── Accent (Deep Maritime Cobalt · 8.94:1 on white, 7.73:1 on warm surface) ─── */
+  --accent: #134e6f;
   --accent-on: #ffffff;
-  --accent-hover: color-mix(in oklab, var(--accent), black 10%);
-  --accent-active: color-mix(in oklab, var(--accent), black 18%);
+  --accent-hover: color-mix(in oklab, var(--accent), black 12%);
+  --accent-active: color-mix(in oklab, var(--accent), black 20%);
 
-  /* ─── Semantic (Audit Traffic Lights & Red-Box Evidence) ─── */
-  --success: #15803d;
+  /* ─── Semantic (Audit Traffic Lights & Vermilion Evidence · ≥ 5.6:1 on #f3eee4) ─── */
+  --success: #146c32;
   --warn: #9a3412;
   --danger: #b91c1c;
   --danger-on: #ffffff;
+  --evidence-accent: #c2410c;
   --diff-del-bg: #fef2f2;
   --diff-del-border: #fecaca;
   --diff-del-fg: #991b1b;
@@ -132,7 +134,7 @@ body {
   line-height: 1.25;
   padding: 8px 14px;
   cursor: pointer;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--surface);
   color: var(--fg);
   transition: background-color var(--motion-fast) var(--ease-standard),
@@ -188,16 +190,35 @@ body {
   color: var(--danger);
 }
 
-/* Inputs & validation state */
+/* Inputs & validation state (WCAG 2.2 1.4.11 ≥ 3.4:1 boundary contrast) */
 .tdg-input {
   width: 100%;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--surface);
   color: var(--fg);
   padding: 8px 10px;
   font-size: var(--text-base);
-  transition: border-color var(--motion-fast) var(--ease-standard);
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.tdg-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.tdg-input:hover:not(:disabled) {
+  border-color: var(--fg-2);
+}
+
+.tdg-input:focus {
+  border-color: var(--accent);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
 }
 
 .tdg-input[aria-invalid="true"] {

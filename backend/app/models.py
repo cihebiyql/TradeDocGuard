@@ -89,6 +89,9 @@ class AuditRun(TenantScopedMixin, Base):
     bound_master_snapshot_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     human_verified_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    exported_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    quota_charged_period: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    parsing_started_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     wiped_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     source_channel: Mapped[str] = mapped_column(String(16), nullable=False, default="WEB")
@@ -128,6 +131,7 @@ class ExtractedPayload(TenantScopedMixin, Base):
     confidence_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     parser_overrides_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     document_defects_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    calibration_map_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
@@ -161,6 +165,9 @@ class MasterParty(TenantScopedMixin, Base):
     canonical_address: Mapped[str] = mapped_column(Text, nullable=False, default="")
     source: Mapped[str] = mapped_column(String(24), nullable=False, default="MANUAL")
     source_audit_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    source_audit_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    reviewed_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
@@ -174,11 +181,15 @@ class MasterHsCode(TenantScopedMixin, Base):
     description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     source: Mapped[str] = mapped_column(String(24), nullable=False, default="MANUAL")
     source_audit_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    source_audit_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    reviewed_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
 class WipeReceiptLog(TenantScopedMixin, Base):
     __tablename__ = "wipe_receipt_logs"
+    __table_args__ = (UniqueConstraint("workspace_id", "audit_id", name="uq_wipe_receipt_ws_audit"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     workspace_id: Mapped[str] = mapped_column(String(36), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -228,4 +239,16 @@ class BossPayLink(TenantScopedMixin, Base):
     p0_intercepted_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     estimated_savings_range: Mapped[str] = mapped_column(String(64), nullable=False)
     expires_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class UpgradeReservation(TenantScopedMixin, Base):
+    __tablename__ = "upgrade_reservations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(String(36), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    reservation_no: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    plan_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    contact_email: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="PENDING_REVIEW")
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)

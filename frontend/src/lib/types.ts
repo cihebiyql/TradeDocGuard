@@ -5,6 +5,8 @@ export type UserRole = "ADMIN" | "MEMBER";
 export type DocType = "CI" | "PL" | "BL" | "PO" | "LC";
 export type Severity = "P0" | "P1" | "INFO" | "PASS" | "SKIPPED";
 export type FindingStatus = "OPEN" | "RESOLVED_PARSER" | "CONFIRMED_DEFECT" | "WAIVED";
+export type AuditOutcome = "PASS" | "WARN" | "CRITICAL" | "REVIEW_REQUIRED";
+export type CoverageStatus = "COMPLETE" | "PARTIAL" | "UNREADABLE";
 
 export interface WorkspaceDTO {
   id: string;
@@ -24,6 +26,8 @@ export interface UserDTO {
 
 export interface PdfNormRect {
   kind: "pdf_rect";
+  document_id?: string;
+  doc_type?: string;
   page: number;
   x0: number;
   y0: number;
@@ -33,12 +37,49 @@ export interface PdfNormRect {
 
 export interface ExcelCellRef {
   kind: "excel_cell";
+  document_id?: string;
+  doc_type?: string;
   sheet: string;
   row: number;
   col: number;
 }
 
 export type SourceAnchor = PdfNormRect | ExcelCellRef;
+
+export interface CorrectionTargetDTO {
+  document_id?: string;
+  doc_type: string;
+  editable: boolean;
+  field_path: string;
+  field: string;
+  row_index?: number;
+  line_no?: number;
+  label_en: string;
+  label_zh: string;
+  value_type: string;
+  unit?: string;
+  current_value?: string;
+  location_label?: string;
+}
+
+export interface DocumentCoverageDTO {
+  document_id?: string;
+  doc_type: string;
+  status?: CoverageStatus | string;
+  extracted_lines?: number;
+  missing_fields?: string[];
+  note_en?: string;
+  note_zh?: string;
+}
+
+export interface AmbiguousDateDTO {
+  doc_type: string;
+  field: string;
+  raw: string;
+  candidates: string[];
+  label_en?: string;
+  label_zh?: string;
+}
 
 export interface UploadedDocumentDTO {
   id: string;
@@ -72,6 +113,8 @@ export interface RuleFindingDTO {
   title_key: string;
   waivable: boolean;
   requires_human_review: boolean;
+  summary_en?: string;
+  summary_zh?: string;
   detail_json: Record<string, unknown>;
   anchors_json: SourceAnchor[];
   source_doc_types: string[];
@@ -96,6 +139,10 @@ export interface WipeReceiptDTO {
 export interface AuditSummaryDTO {
   buyer_name?: string;
   overall_status?: "PASS" | "WARN" | "FAIL";
+  audit_outcome?: AuditOutcome;
+  coverage_status?: CoverageStatus;
+  coverage?: DocumentCoverageDTO[];
+  ambiguous_dates?: AmbiguousDateDTO[];
   p0_count?: number;
   p1_count?: number;
   info_count?: number;
@@ -129,6 +176,7 @@ export interface AuditDetailDTO {
   bound_master_party_id?: string | null;
   bound_master_removed?: boolean;
   human_verified_at?: string | null;
+  exported_at?: string | null;
   expires_at?: string | null;
   wiped_at?: string | null;
   created_at?: string;
@@ -145,10 +193,13 @@ export interface AuditListItemDTO {
   buyer_name: string;
   trade_mode: "TT" | "LC";
   status: string;
+  audit_outcome?: AuditOutcome;
+  coverage_status?: CoverageStatus;
   p0_count: number;
   p1_count: number;
   pass_count: number;
   doc_count: number;
+  exported_at?: string | null;
   expires_at: string | null;
   wiped_at: string | null;
   created_at: string;
@@ -194,7 +245,10 @@ export interface MasterPartyDTO {
   canonical_name: string;
   canonical_address: string;
   source: "AUTO_PROMOTED" | "MANUAL";
+  verified?: boolean;
   source_audit_id: string | null;
+  source_audit_ref?: string | null;
+  last_reviewed_at?: string | null;
   created_at: string;
 }
 
@@ -203,7 +257,10 @@ export interface MasterHsCodeDTO {
   hs_code: string;
   description: string;
   source: "AUTO_PROMOTED" | "MANUAL";
+  verified?: boolean;
   source_audit_id: string | null;
+  source_audit_ref?: string | null;
+  last_reviewed_at?: string | null;
   created_at: string;
 }
 
@@ -238,6 +295,19 @@ export interface QuotaSettingsDTO {
   checkout_mode: "mor" | "reservation";
   l2_available: boolean;
   plans: PlanOptionDTO[];
+}
+
+export interface RetentionImpactDTO {
+  retention_days: number;
+  eligible_immediately_count: number;
+  total_active_audits: number;
+}
+
+export interface WipeAllResponseDTO {
+  wiped_count: number;
+  wiped_audit_ids?: string[];
+  skipped_parsing_count?: number;
+  skipped_parsing_ids?: string[];
 }
 
 export interface WipeLogEntryDTO {

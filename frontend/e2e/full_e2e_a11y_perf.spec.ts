@@ -75,16 +75,16 @@ async function assertNoHorizontalOverflow(page: Page, label: string) {
 
 async function assertContrastZeroViolations(page: Page, routeName: string) {
   const results = await new AxeBuilder({ page })
-    .withRules(["color-contrast"])
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
   const summary = results.violations.map(
     (v) =>
-      `${v.id}: ${v.nodes
+      `${v.id} (${v.impact}): ${v.nodes
         .slice(0, 3)
         .map((n) => `${n.target.join(" ")} (${n.failureSummary})`)
         .join("; ")}`
   );
-  expect(results.violations, `WCAG color-contrast violations on ${routeName}:\n${summary.join("\n")}`).toEqual([]);
+  expect(results.violations, `WCAG A/AA violations on ${routeName}:\n${summary.join("\n")}`).toEqual([]);
 }
 
 async function registerViaUI(
@@ -96,10 +96,10 @@ async function registerViaUI(
   if (!opts.fromDemo) {
     await page.getByTestId("tab-register").click();
   }
-  await page.getByLabel(/Company \/ Workspace Name|公司/i).fill(opts.workspaceName || "Pacific Export Ltd");
+  await page.getByLabel(/Company name|Company \/ Workspace Name|公司名称|公司/i).fill(opts.workspaceName || "Pacific Export Ltd");
   await page.getByLabel(/Work Email|企业邮箱/i).fill(email);
   if (opts.billingRegion) {
-    await page.getByLabel(/Billing Region|结算区/i).selectOption(opts.billingRegion);
+    await page.getByLabel(/Billing region|结算地区|结算区/i).selectOption(opts.billingRegion);
   }
   await page.getByLabel(/^Password$|^设置密码/i).fill("Trade2026");
   await page.getByLabel(/Confirm Password|确认密码/i).fill("Trade2026");
@@ -135,7 +135,18 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
 
     await page.screenshot({ path: path.join(VISUAL_DIR, "01_landing_desktop_1280.png"), fullPage: false });
 
-    // 2) Mobile 375x667 Landing Page zero overflow + visual screenshot
+    // 1b) Desktop 1280x720 Chinese Landing Page
+    await page.getByTestId("landing-locale-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("发货前");
+    await assertNoHorizontalOverflow(page, "Landing ZH 1280x720");
+    await assertContrastZeroViolations(page, "/ ZH (1280x720)");
+    await page.screenshot({ path: path.join(VISUAL_DIR, "01b_landing_zh_desktop_1280.png"), fullPage: false });
+    // Restore EN for subsequent assertions
+    await page.getByTestId("landing-locale-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+    // 2) Mobile 375x667 Landing Page (EN + ZH) + above-the-fold worked example + Mobile Demo Workbench
     const mobileCtx = await browser.newContext({ viewport: { width: 375, height: 667 } });
     const mobilePage = await mobileCtx.newPage();
     const mobileGuards = attachZeroErrorGuards(mobilePage);
@@ -143,19 +154,35 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await expect(mobilePage.getByTestId("launch-demo-btn")).toBeVisible();
     await assertNoHorizontalOverflow(mobilePage, "Landing 375x667");
     await mobilePage.screenshot({ path: path.join(VISUAL_DIR, "02_landing_mobile_375.png"), fullPage: false });
+    await mobilePage.getByTestId("landing-locale-btn").click();
+    await expect(mobilePage.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await assertNoHorizontalOverflow(mobilePage, "Landing ZH 375x667");
+    await mobilePage.screenshot({ path: path.join(VISUAL_DIR, "02b_landing_zh_mobile_375.png"), fullPage: false });
+    // Also verify Mobile 375x667 Workbench (P1-05)
+    await mobilePage.getByTestId("launch-demo-btn").click();
+    await mobilePage.waitForURL(/\/audits\/demo/);
+    await expect(mobilePage.getByTestId("mobile-pane-switcher")).toBeVisible();
+    await assertNoHorizontalOverflow(mobilePage, "/audits/demo 375x667");
+    await mobilePage.screenshot({ path: path.join(VISUAL_DIR, "06c_workbench_mobile_375.png"), fullPage: false });
     mobileGuards.assertClean();
     await mobileCtx.close();
 
-    // 3) Launch Demo & measure E2E latency (P-PERF-08 <= 2000ms)
+    // 3) Launch Demo & verify ZERO R17 false positive + Guided Bar + EN & ZH Workbench
     const t0 = Date.now();
     await page.getByTestId("launch-demo-btn").click();
     await page.waitForURL(/\/audits\/demo/);
     await expect(page.getByTestId("finding-card-R01")).toBeVisible();
+    await expect(page.getByTestId("finding-card-R09")).toBeVisible();
+    await expect(page.getByTestId("finding-card-R14")).toBeVisible();
+    await expect(page.getByTestId("finding-card-R22")).toBeVisible();
+    // P0-01 regression: ZERO false-positive R17!
+    await expect(page.getByTestId("finding-card-R17")).toHaveCount(0);
+    await expect(page.getByTestId("demo-guided-bar")).toBeVisible();
     await expect(page.getByTestId("pdf-evidence-viewer")).toBeVisible();
     // Wait for real PDF canvas to finish rendering
     await expect(page.getByText(/Rendering PDF page/i)).toHaveCount(0, { timeout: 15000 });
     const demoElapsed = Date.now() - t0;
-    expect(demoElapsed).toBeLessThan(10000); // strict cold-start bound; warm API checked below
+    expect(demoElapsed).toBeLessThan(10000);
 
     // Verify local pdf.worker.min.mjs loaded with 200 (zero external CDN)
     expect(workerStatus).toBe(200);
@@ -166,13 +193,22 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await assertContrastZeroViolations(page, "/audits/demo");
     await page.screenshot({ path: path.join(VISUAL_DIR, "06_workbench_demo_pdf_1280.png"), fullPage: false });
 
+    // Switch Demo to ZH and capture 06b_workbench_demo_zh_1280.png (verify pure Chinese summaries)
+    await page.getByTestId("topbar-locale-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await expect(page.getByTestId("finding-card-R01")).toContainText(/发票第\s*1\s*行|多算|差额/);
+    await assertContrastZeroViolations(page, "/audits/demo ZH");
+    await page.screenshot({ path: path.join(VISUAL_DIR, "06b_workbench_demo_zh_1280.png"), fullPage: false });
+    await page.getByTestId("topbar-locale-btn").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
     // Switch doc tabs & verify Excel grid + Amendment 3-mode preview
     await page.getByTestId("doc-tab-PL").click();
     await expect(page.getByTestId("excel-evidence-viewer")).toBeVisible();
     await page.getByTestId("open-amendment-btn").click();
     await expect(page.getByTestId("amendment-preview-text")).toBeVisible();
     await page.getByTestId("amend-lang-zh").click();
-    await expect(page.getByTestId("amendment-preview-text")).toContainText(/勘误|建议/);
+    await expect(page.getByTestId("amendment-preview-text")).toContainText(/勘误|建议|请核对/);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("amendment-preview-text")).toHaveCount(0);
 
@@ -262,34 +298,34 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await page.reload();
     await expect(page.getByTestId("review-progress")).toContainText("1/");
 
-    // Track A free parser fix on R01 -> exact true value 18500.00 turns R01 green ("Parser Fixed") & quota stays 1/2
+    // Track A free parser fix on R01 -> exact true value 18500.00 turns R01 green ("Reading Corrected") & quota stays 1/2
     await page.getByTestId("resolve-toggle-R01").click();
     const panelR01 = page.getByTestId("resolve-panel-R01");
-    await panelR01.getByLabel(/Track A/i).check();
-    const valInput = panelR01.getByLabel(/True Source Value/i);
+    await panelR01.getByTestId("track-parser-fix").check();
+    const valInput = panelR01.getByLabel(/Source value shown on document|True Source Value|原件显示的真实值/i);
     await valInput.fill("18500.00");
     // Input guard check (A-A11Y-04): typing space inside input doesn't move focus
     await valInput.type(" ");
     await valInput.fill("18500.00");
-    await panelR01.getByRole("button", { name: /Save & Free Re-run/i }).click();
+    await panelR01.getByRole("button", { name: /Save & Recheck|Save & Free Re-run/i }).click();
     await expect(page.getByTestId("workbench-toast")).toBeVisible();
     await expect(page.getByTestId("quota-pill")).toContainText("1/2");
     await page.getByRole("button", { name: /All \(30\)/i }).click();
-    await expect(page.getByTestId("finding-card-R01")).toContainText(/Parser Fixed/i);
+    await expect(page.getByTestId("finding-card-R01")).toContainText(/Reading Corrected|Parser Fixed/i);
     await page.getByRole("button", { name: /Alerts \(/i }).click();
 
     // Track B on external Draft B/L (R14): select Draft B/L -> locked read-only, enters amendment
     await page.getByTestId("resolve-toggle-R14").click();
     const panelR14 = page.getByTestId("resolve-panel-R14");
-    const targetSelect = panelR14.getByLabel(/Target Document/i);
-    const blVal = await targetSelect.locator("option", { hasText: /External Read-Only/i }).getAttribute("value");
+    const targetSelect = panelR14.getByLabel(/Field to review|Target Document|Document & field|Document/i).first();
+    const blVal = await targetSelect.locator("option", { hasText: /BL|B\/L|Bill of Lading|Read-Only/i }).first().getAttribute("value");
     expect(blVal).toBeTruthy();
     await targetSelect.selectOption(blVal!);
     await expect(panelR14.getByText(/strictly read-only/i)).toBeVisible();
-    await panelR14.getByLabel(/Track B/i).check();
-    await panelR14.getByLabel(/Suggested Correct Value/i).fill("120 CTNS");
+    await panelR14.getByTestId("track-document-defect").check();
+    await panelR14.getByLabel(/Requested correct value|Suggested Correct Value/i).fill("120 CTNS");
     await panelR14.getByRole("button", { name: /^Confirm$/i }).click();
-    await expect(page.getByTestId("finding-card-R14")).toContainText(/Confirmed Defect/i);
+    await expect(page.getByTestId("finding-card-R14")).toContainText(/Original Error Confirmed|Confirmed Defect|Correction Requested/i);
 
     // E-FLOW-03: Three-mode Amendment copy + Watermarked Draft PDF download
     await page.getByTestId("open-amendment-btn").click();
@@ -327,24 +363,28 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     // Visit /audits list before wipe & capture screenshot 04
     await page.getByRole("link", { name: "Audit Tasks" }).click();
     await page.waitForURL(/\/audits$/);
-    await expect(page.getByTestId(`audit-row-${auditId}`)).toBeVisible();
-    await expect(page.getByTestId(`audit-row-${auditId}`).getByTestId("status-badge")).toHaveCount(1);
-    // P1-7 regression: Exported pill shows (1) matching All (1)
+    const rowEl = page.getByTestId(`audit-row-${auditId}`);
+    await expect(rowEl).toBeVisible();
+    await expect(rowEl.getByTestId("status-badge")).toHaveCount(1);
+    // P0-07 regression: Exported audit with unresolved P0 MUST show truthful critical status + Draft exported (NEVER green Verified & Exported!)
+    await expect(rowEl.getByTestId("status-badge")).toContainText(/Critical|Fatal/i);
+    await expect(rowEl).toContainText(/Draft exported/i);
     await expect(page.getByTestId("status-pill-EXPORTED")).toContainText("(1)");
     await assertNoHorizontalOverflow(page, "/audits 1280x720");
     await assertContrastZeroViolations(page, "/audits");
     await page.screenshot({ path: path.join(VISUAL_DIR, "04_audits_list_1280.png"), fullPage: false });
 
-    // E-FLOW-04: Return to audit -> Single-Audit Atomic Wipe -> SHA-256 Receipt persists across reload
-    await page.getByTestId(`audit-row-${auditId}`).click();
+    // E-FLOW-04: Return to audit via explicit accessible Review link -> Single-Audit Atomic Wipe -> Clean Dedicated Receipt View
+    await rowEl.getByRole("link", { name: /Review|View|Open/i }).click();
     await page.waitForURL(new RegExp(`/audits/${auditId}`));
     await page.getByTestId("open-wipe-btn").click();
     await expect(page.getByTestId("confirm-wipe-btn")).toBeDisabled();
     await page.getByTestId("wipe-confirm-checkbox").check();
     await page.getByTestId("confirm-wipe-btn").click();
     await expect(page.getByTestId("wiped-receipt-panel")).toBeVisible();
-    // P1-6 regression: Amendment List button disabled once originals & plaintext are wiped
-    await expect(page.getByTestId("open-amendment-btn")).toBeDisabled();
+    // Dedicated receipt view hides dead operational action buttons
+    await expect(page.getByTestId("open-amendment-btn")).toHaveCount(0);
+    await assertContrastZeroViolations(page, "/audits/[wiped]");
     await page.screenshot({ path: path.join(VISUAL_DIR, "10_wiped_receipt_1280.png"), fullPage: false });
 
     await page.reload();
@@ -414,8 +454,8 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     // R27 (P1) is waivable; waive with valid reason -> WAIVED
     await page.getByTestId("resolve-toggle-R27").click();
     const p27 = page.getByTestId("resolve-panel-R27");
-    await p27.getByLabel(/Waive P1 Warning/i).check();
-    await p27.getByLabel(/UCP 600 \/ Review Justification/i).fill("Buyer confirmed invoice issued after B/L");
+    await p27.getByTestId("track-waive").check();
+    await p27.getByLabel(/Review justification|Justification/i).fill("Buyer confirmed invoice issued after B/L");
     await p27.getByRole("button", { name: /^Confirm$/i }).click();
     await expect(page.getByTestId("finding-card-R27")).toContainText(/Waived/i);
 
@@ -479,11 +519,11 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     // E-FLOW-08 & A-A11Y-06: Simulate 401 expiry while holding unsaved resolver draft -> ReauthModal keeps draft & blocks Esc
     await page.getByTestId("resolve-toggle-R01").click();
     const p01 = page.getByTestId("resolve-panel-R01");
-    await p01.getByLabel(/Track A/i).check();
-    await p01.getByLabel(/True Source Value/i).fill("999.90");
+    await p01.getByTestId("track-parser-fix").check();
+    await p01.getByLabel(/Source value shown on document|True Source Value/i).fill("999.90");
     await context.clearCookies();
 
-    await p01.getByRole("button", { name: /Save & Free Re-run/i }).click();
+    await p01.getByRole("button", { name: /Save & Recheck|Save & Free Re-run/i }).click();
     const reauthDialog = page.getByRole("alertdialog");
     await expect(reauthDialog).toBeVisible();
     expect(page.url()).toBe(auditUrlA); // MUST NOT redirect to /login!
@@ -532,7 +572,7 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     const bossPage = await bossCtx.newPage();
     const bossGuards = attachZeroErrorGuards(bossPage);
     await bossPage.goto(bossPath);
-    await expect(bossPage.getByRole("heading", { level: 1 })).toContainText(/Upgrade Request/i);
+    await expect(bossPage.getByRole("heading", { level: 1 })).toContainText(/Plan Upgrade Request|Upgrade Request/i);
     const bossBody = await bossPage.locator("body").innerText();
     expect(bossBody).not.toContain("Alpha Global Logistics"); // Zero commercial plaintext!
     bossGuards.assertClean();
