@@ -119,7 +119,7 @@ export function ExcelEvidenceViewer({ previewUrl, activeCell }: ExcelEvidenceVie
           <table className="w-full border-collapse text-xs font-mono-num">
             <thead className="sticky top-0 z-10 bg-[var(--surface-warm)] border-b border-[var(--border)]">
               <tr>
-                <th className="w-10 border-r border-[var(--border)] px-2 py-1.5 text-center text-[var(--muted)]">#</th>
+                <th className="sticky left-0 z-20 w-10 border-r border-[var(--border)] bg-[var(--surface-warm)] px-2 py-1.5 text-center text-[var(--muted)]">#</th>
                 {Array.from({ length: data.col_count }, (_, idx) => {
                   const sampleCell = data.rows[0]?.cells[idx];
                   const colLabel = sampleCell?.col_letter || String(idx + 1);
@@ -151,7 +151,7 @@ export function ExcelEvidenceViewer({ previewUrl, activeCell }: ExcelEvidenceVie
                       isRowActive ? "bg-red-50/50" : "bg-[var(--surface)]"
                     }`}
                   >
-                    <td className="border-r border-[var(--border)] bg-[var(--surface-warm)] px-2 text-center text-[var(--muted)]">
+                    <td className="sticky left-0 z-10 border-r border-[var(--border)] bg-[var(--surface-warm)] px-2 text-center text-[var(--muted)]">
                       {row.row}
                     </td>
                     {row.cells.map((cell) => {

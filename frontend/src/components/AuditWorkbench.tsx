@@ -42,6 +42,21 @@ interface AuditWorkbenchProps {
   onAuditUpdated?: (next: AuditDetailDTO) => void;
 }
 
+function colNumToLetter(col: number): string {
+  let n = Math.max(1, Math.floor(col));
+  let res = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    res = String.fromCharCode(65 + rem) + res;
+    n = Math.floor((n - 1) / 26);
+  }
+  return res;
+}
+
+function fmtUtcIso(iso: string): string {
+  return iso.length >= 19 ? `${iso.slice(0, 19).replace("T", " ")} UTC` : iso;
+}
+
 export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchProps) {
   const { user, refreshQuota } = useAuth();
   const { locale, t } = useI18n();
@@ -643,6 +658,7 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
             <button
               ref={amendTriggerRef}
               type="button"
+              disabled={audit.status === "WIPED"}
               onClick={openAmendmentModal}
               data-testid="open-amendment-btn"
               className="tdg-btn tdg-btn-primary py-1.5 px-3 text-xs"
@@ -895,7 +911,7 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                               >
                                 {anc.kind === "pdf_rect"
                                   ? `${ancDocType} · P${anc.page}`
-                                  : `PL · ${anc.sheet}!R${anc.row}C${anc.col}`}
+                                  : `PL · ${anc.sheet}!${colNumToLetter(anc.col)}${anc.row}`}
                               </button>
                             );
                           })}
@@ -1128,11 +1144,11 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                 <div className="rounded border border-[var(--border-soft)] bg-[var(--bg)] p-3 text-xs space-y-1.5 font-mono-num">
                   <div>
                     <span className="text-[var(--muted)]">{t("Wiped At:", "擦除时间：")} </span>
-                    <span>{audit.wipe_receipt.wiped_at}</span>
+                    <span>{fmtUtcIso(audit.wipe_receipt.wiped_at)}</span>
                   </div>
                   <div>
                     <span className="text-[var(--muted)]">{t("Receipt Retained Until:", "存证留存至：")} </span>
-                    <span>{audit.wipe_receipt.receipt_expires_at}</span>
+                    <span>{fmtUtcIso(audit.wipe_receipt.receipt_expires_at)}</span>
                   </div>
                   <div className="pt-1 border-t border-[var(--border-soft)] space-y-1">
                     {audit.wipe_receipt.document_hashes.map((dh, idx) => (

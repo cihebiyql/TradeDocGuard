@@ -36,8 +36,8 @@ PLAN_CATALOG: dict[str, dict[str, Any]] = {
         "cn_cny_price": 899,
     },
     "ENTERPRISE": {
-        "audits_limit": 1000,
-        "l2_pages_limit": 800,
+        "audits_limit": 600,
+        "l2_pages_limit": 500,
         "seats_limit": 20,
         "elastic_buffer_pct": 10,
         "intl_usd_price": 399,

@@ -43,6 +43,10 @@ from trade_domain.schemas import (
 EXTERNAL_READONLY_DOCS: frozenset[str] = frozenset({"BL", "LC"})
 
 
+def _fmt_map(m: dict[str, Any]) -> str:
+    return " | ".join(f"{k}: {v}" for k, v in m.items())
+
+
 def _anchor_dicts(anchors: list[SourceAnchor | None]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for a in anchors:
@@ -409,7 +413,7 @@ def evaluate_rules(
                     detail={
                         "ci_qty_by_unit": {k: str(v) for k, v in ci_dims.items()},
                         "pl_qty_by_unit": {k: str(v) for k, v in pl_dims.items()},
-                        "summary": f"CI normalized qty { {k: str(v) for k, v in ci_dims.items()} } != PL { {k: str(v) for k, v in pl_dims.items()} }",
+                        "summary": f"CI normalized qty ({_fmt_map({k: str(v) for k, v in ci_dims.items()})}) != PL ({_fmt_map({k: str(v) for k, v in pl_dims.items()})})",
                     },
                     anchors=[ci.anchors.get("stated_grand_total"), pl.anchors.get("stated_total_cartons")],
                     source_doc_types=["CI", "PL"], docs_used=[ci, pl],
@@ -667,7 +671,7 @@ def evaluate_rules(
                         "values": vals_map,
                         "package_units": units_map,
                         "package_unit_mismatch": unit_mismatch,
-                        "summary": f"Total packages mismatch: {vals_map} (units: {units_map})",
+                        "summary": f"Total packages mismatch: {_fmt_map({k: (f'{v} {units_map[k]}' if units_map.get(k) else str(v)) for k, v in vals_map.items()})}",
                     },
                     anchors=ancs, source_doc_types=[d.doc_type for d in c_docs], docs_used=c_docs, fields_used=["stated_total_cartons"],
                 )
@@ -763,7 +767,7 @@ def evaluate_rules(
                 r18_hits.append(
                     _mk_finding(
                         "R18", "CROSS_DOC", "P0", "rule.R18.pol_mismatch",
-                        detail={"port_field": "POL", "raw": {d.doc_type: d.pol for d in pol_docs}, "normalized": pol_norm, "summary": f"POL mismatch: { {d.doc_type: d.pol for d in pol_docs} }"},
+                        detail={"port_field": "POL", "raw": {d.doc_type: d.pol for d in pol_docs}, "normalized": pol_norm, "summary": f"POL mismatch: {_fmt_map({d.doc_type: d.pol for d in pol_docs})}"},
                         anchors=[d.anchors.get("pol") for d in pol_docs], source_doc_types=[d.doc_type for d in pol_docs], docs_used=pol_docs, fields_used=["pol"],
                     )
                 )
@@ -773,7 +777,7 @@ def evaluate_rules(
                 r18_hits.append(
                     _mk_finding(
                         "R18", "CROSS_DOC", "P0", "rule.R18.pod_mismatch",
-                        detail={"port_field": "POD", "raw": {d.doc_type: d.pod for d in pod_docs}, "normalized": pod_norm, "summary": f"POD mismatch: { {d.doc_type: d.pod for d in pod_docs} }"},
+                        detail={"port_field": "POD", "raw": {d.doc_type: d.pod for d in pod_docs}, "normalized": pod_norm, "summary": f"POD mismatch: {_fmt_map({d.doc_type: d.pod for d in pod_docs})}"},
                         anchors=[d.anchors.get("pod") for d in pod_docs], source_doc_types=[d.doc_type for d in pod_docs], docs_used=pod_docs, fields_used=["pod"],
                     )
                 )
@@ -835,7 +839,7 @@ def evaluate_rules(
             r20_hits.append(
                 _mk_finding(
                     "R20", "CROSS_DOC", "P0", "rule.R20.incoterms_mismatch",
-                    detail={"incoterms": {d.doc_type: d.incoterms for d in inc_docs}, "codes": codes, "summary": f"Incoterms mismatch across docs: { {d.doc_type: d.incoterms for d in inc_docs} }"},
+                    detail={"incoterms": {d.doc_type: d.incoterms for d in inc_docs}, "codes": codes, "summary": f"Incoterms mismatch: {_fmt_map({d.doc_type: d.incoterms for d in inc_docs})}"},
                     anchors=[d.anchors.get("incoterms") for d in inc_docs], source_doc_types=[d.doc_type for d in inc_docs], docs_used=inc_docs, fields_used=["incoterms"],
                 )
             )
@@ -899,7 +903,7 @@ def evaluate_rules(
                 r22_hits.append(
                     _mk_finding(
                         "R22", "CROSS_DOC", "P1", "rule.R22.shipping_marks_mismatch",
-                        detail={"marks": {d.doc_type: d.shipping_marks for d in mark_docs}, "summary": f"Shipping marks differ: { {d.doc_type: d.shipping_marks for d in mark_docs} }"},
+                        detail={"marks": {d.doc_type: d.shipping_marks for d in mark_docs}, "summary": f"Shipping marks differ: {_fmt_map({d.doc_type: d.shipping_marks for d in mark_docs})}"},
                         anchors=[d.anchors.get("shipping_marks") for d in mark_docs], source_doc_types=[d.doc_type for d in mark_docs], docs_used=mark_docs,
                     )
                 )
@@ -909,7 +913,7 @@ def evaluate_rules(
                 r22_hits.append(
                     _mk_finding(
                         "R22", "CROSS_DOC", "P1", "rule.R22.invoice_ref_mismatch",
-                        detail={"invoice_refs": {d.doc_type: d.invoice_no for d in inv_docs}, "summary": f"Invoice No cross-reference mismatch: { {d.doc_type: d.invoice_no for d in inv_docs} }"},
+                        detail={"invoice_refs": {d.doc_type: d.invoice_no for d in inv_docs}, "summary": f"Invoice No mismatch: {_fmt_map({d.doc_type: d.invoice_no for d in inv_docs})}"},
                         anchors=[d.anchors.get("invoice_no") for d in inv_docs], source_doc_types=[d.doc_type for d in inv_docs], docs_used=inv_docs,
                     )
                 )

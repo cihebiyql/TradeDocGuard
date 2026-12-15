@@ -218,6 +218,8 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await expect(page.getByTestId("uploaded-doc-CI")).toBeVisible();
     await expect(page.getByTestId("uploaded-doc-PL")).toBeVisible();
     await expect(page.getByTestId("uploaded-doc-BL")).toBeVisible();
+    // P0-1 regression: explicitly enter Shipment / Invoice Ref before starting pre-check
+    await page.getByLabel(/Shipment \/ Invoice Ref/i).fill("INV-2026-002");
     await assertContrastZeroViolations(page, "/audits/new");
     await page.screenshot({ path: path.join(VISUAL_DIR, "05_audits_new_1280.png"), fullPage: false });
 
@@ -260,18 +262,21 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await page.reload();
     await expect(page.getByTestId("review-progress")).toContainText("1/");
 
-    // Track A free parser fix on R01 -> quota MUST stay 1/2
+    // Track A free parser fix on R01 -> exact true value 18500.00 turns R01 green ("Parser Fixed") & quota stays 1/2
     await page.getByTestId("resolve-toggle-R01").click();
     const panelR01 = page.getByTestId("resolve-panel-R01");
     await panelR01.getByLabel(/Track A/i).check();
     const valInput = panelR01.getByLabel(/True Source Value/i);
-    await valInput.fill("1000.00");
-    // Input guard check (A-A11Y-04): typing j/k/space inside input doesn't move focus
+    await valInput.fill("18500.00");
+    // Input guard check (A-A11Y-04): typing space inside input doesn't move focus
     await valInput.type(" ");
-    await valInput.fill("1000.00");
+    await valInput.fill("18500.00");
     await panelR01.getByRole("button", { name: /Save & Free Re-run/i }).click();
     await expect(page.getByTestId("workbench-toast")).toBeVisible();
     await expect(page.getByTestId("quota-pill")).toContainText("1/2");
+    await page.getByRole("button", { name: /All \(30\)/i }).click();
+    await expect(page.getByTestId("finding-card-R01")).toContainText(/Parser Fixed/i);
+    await page.getByRole("button", { name: /Alerts \(/i }).click();
 
     // Track B on external Draft B/L (R14): select Draft B/L -> locked read-only, enters amendment
     await page.getByTestId("resolve-toggle-R14").click();
@@ -313,6 +318,8 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     const mastersSidebar = await page.getByTestId("app-sidebar").boundingBox();
     expect(mastersSidebar?.width).toBeCloseTo(220, 0);
     await expect(page.locator("table tbody tr").first()).toBeVisible();
+    // P1-2 regression: SHIPPER 'CO., LTD.' MUST stay intact without truncation at comma!
+    await expect(page.locator("table")).toContainText("NINGBO PRECISION FASTENERS CO., LTD.");
     await assertNoHorizontalOverflow(page, "/masters 1280x720");
     await assertContrastZeroViolations(page, "/masters");
     await page.screenshot({ path: path.join(VISUAL_DIR, "08_masters_1280.png"), fullPage: false });
@@ -322,6 +329,8 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await page.waitForURL(/\/audits$/);
     await expect(page.getByTestId(`audit-row-${auditId}`)).toBeVisible();
     await expect(page.getByTestId(`audit-row-${auditId}`).getByTestId("status-badge")).toHaveCount(1);
+    // P1-7 regression: Exported pill shows (1) matching All (1)
+    await expect(page.getByTestId("status-pill-EXPORTED")).toContainText("(1)");
     await assertNoHorizontalOverflow(page, "/audits 1280x720");
     await assertContrastZeroViolations(page, "/audits");
     await page.screenshot({ path: path.join(VISUAL_DIR, "04_audits_list_1280.png"), fullPage: false });
@@ -334,6 +343,8 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await page.getByTestId("wipe-confirm-checkbox").check();
     await page.getByTestId("confirm-wipe-btn").click();
     await expect(page.getByTestId("wiped-receipt-panel")).toBeVisible();
+    // P1-6 regression: Amendment List button disabled once originals & plaintext are wiped
+    await expect(page.getByTestId("open-amendment-btn")).toBeDisabled();
     await page.screenshot({ path: path.join(VISUAL_DIR, "10_wiped_receipt_1280.png"), fullPage: false });
 
     await page.reload();

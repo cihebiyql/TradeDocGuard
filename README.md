@@ -15,7 +15,8 @@ TradeDocGuard/
 ├── output/              # 五步法规范产物（解题方案书 / PRD / DESIGN / pages/*.html / 技术方案 / tests）
 ├── doc/                 # 项目纪要与多模型实测台账
 ├── fixtures/golden/     # 真实结构化“黄金脏样本”回归测试集（真实 PDF + XLSX + manifest）
-├── backend/             # Python FastAPI 后端 + 可复用 doc_engine（乐高 1，未来供 ChaseLedger 复用）
-├── frontend/            # Next.js + Tailwind 前端工作台
+├── packages/doc_core/   # 零外贸域依赖共享 L1/L2 文档解析内核（供 Wave 1B ChaseLedger 直接复用）
+├── backend/             # Python FastAPI 多租户后端 + trade_domain 30 条确定性审单规则引擎
+├── frontend/            # Next.js 16 + Tailwind 4 前端 7 页工作台
 └── .github/             # git-master 标准化协作模板与 CI 门禁
 ```

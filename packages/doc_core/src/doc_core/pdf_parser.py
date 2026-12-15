@@ -184,7 +184,7 @@ def parse_pdf(
                         cell_txt = "" if raw_v is None else str(raw_v).strip()
                         bbox = cell_bboxes[c_idx] if c_idx < len(cell_bboxes) else None
                         if bbox is not None:
-                            # Recover glyphs slightly overflowing the rightmost cell border (common in B/L & CI PDFs)
+                            # Recover glyphs slightly overflowing the rightmost cell border (common in dense tabular PDFs)
                             if c_idx == len(row_vals) - 1:
                                 ext_x1 = min(float(page.bbox[2]), float(bbox[2]) + 40.0)
                                 if ext_x1 > float(bbox[2]):

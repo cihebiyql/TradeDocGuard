@@ -102,9 +102,13 @@ export default function LandingPage() {
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--fg-2)]">
                 <Lock className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                 <span>
-                  {t(
-                    "100% Python Decimal Rules · Zero LLM Math · 7-Day Auto-Wipe",
+                  {locale === "zh-CN" ? (
                     "100% Python Decimal 确定性校验 · 零大模型裸算数 · 默认 7 天自动擦除原件"
+                  ) : (
+                    <>
+                      100% Python Decimal Rules · Zero LLM Math ·{" "}
+                      <span className="whitespace-nowrap">7-Day Auto-Wipe</span>
+                    </>
                   )}
                 </span>
               </div>
@@ -389,8 +393,8 @@ export default function LandingPage() {
                   name: t("Enterprise Desk", "大宗/集团版"),
                   price: billingRegion === "INTL_USD" ? "$399" : "¥2,499",
                   unit: t("/ month", "/ 月"),
-                  audits: t("1,000 shipments / mo", "1,000 票/月"),
-                  l2: t("800 L2 OCR fallback pages", "含 800 页 L2 扫描兜底"),
+                  audits: t("600 shipments / mo (+10% elastic buffer)", "600 票/月（含 10% 弹性缓冲）"),
+                  l2: t("500 L2 OCR fallback pages", "含 500 页 L2 扫描兜底"),
                   extra: t("20 seats · Custom retention & white-label", "20 席位 · 定制留存与白牌"),
                 },
               ].map((plan) => (

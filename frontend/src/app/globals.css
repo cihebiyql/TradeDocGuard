@@ -28,6 +28,13 @@
   --success: #15803d;
   --warn: #9a3412;
   --danger: #b91c1c;
+  --danger-on: #ffffff;
+  --diff-del-bg: #fef2f2;
+  --diff-del-border: #fecaca;
+  --diff-del-fg: #991b1b;
+  --diff-ins-bg: #f0fdf4;
+  --diff-ins-border: #bbf7d0;
+  --diff-ins-fg: #14532d;
 
   /* ─── Typography — fonts ─── */
   --font-display: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -160,13 +167,13 @@ body {
 .tdg-btn-danger {
   background: var(--danger);
   border-color: var(--danger);
-  color: #ffffff;
+  color: var(--danger-on);
 }
 
 .tdg-btn-danger:hover:not(:disabled) {
   background: color-mix(in oklab, var(--danger), black 12%);
   border-color: color-mix(in oklab, var(--danger), black 12%);
-  color: #ffffff;
+  color: var(--danger-on);
 }
 
 .tdg-btn-danger-outline {
@@ -225,9 +232,9 @@ body {
 
 /* Character Diff Chips — Guaranteed ≥ 6.0:1 WCAG AA contrast */
 .tdg-diff-del {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  background: var(--diff-del-bg);
+  border: 1px solid var(--diff-del-border);
+  color: var(--diff-del-fg);
   text-decoration: line-through;
   padding: 0 4px;
   border-radius: 3px;
@@ -235,9 +242,9 @@ body {
 }
 
 .tdg-diff-ins {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #14532d;
+  background: var(--diff-ins-bg);
+  border: 1px solid var(--diff-ins-border);
+  color: var(--diff-ins-fg);
   padding: 0 4px;
   border-radius: 3px;
   font-family: var(--font-mono);

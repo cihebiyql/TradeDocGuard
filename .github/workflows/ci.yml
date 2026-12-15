@@ -1,0 +1,55 @@
+name: TradeDocGuard Full-Stack CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-kernel-and-backend:
+    name: doc_core + 30 Rules + FastAPI Security & Perf
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - name: Sync backend & doc_core dependencies
+        working-directory: backend
+        run: uv sync --frozen || uv sync
+      - name: Verify doc_core standalone domain isolation & unit suite
+        working-directory: backend
+        run: uv run pytest -c pyproject.toml ../packages/doc_core/tests/test_doc_core.py --cov=doc_core --cov-fail-under=90 -v
+      - name: Run 30 deterministic rules + API integration + security P0 + edge + perf
+        working-directory: backend
+        run: uv run pytest -c pyproject.toml tests/test_trade_rules.py tests/test_api_integration.py tests/test_security_crosscut.py tests/test_edge_and_perf.py -v
+      - name: Verify Alembic clean migration
+        working-directory: backend
+        env:
+          TDG_DATABASE_URL: sqlite:///./ci_migrate_check.db
+        run: uv run alembic upgrade head
+
+  frontend-typecheck-test-build:
+    name: Next.js 16 Typecheck, Vitest & Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies (auto-copies local pdf.worker.min.mjs)
+        working-directory: frontend
+        run: npm ci
+      - name: TypeScript strict typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Component TDD tests (C-UI-01 ~ C-UI-24)
+        working-directory: frontend
+        run: npm test
+      - name: Production Next.js build
+        working-directory: frontend
+        run: npm run build

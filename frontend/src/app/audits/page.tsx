@@ -156,6 +156,7 @@ export default function AuditsListPage() {
                     ["AUDITED_FAIL", t("Fatal Errors", "有致命红灯")],
                     ["AUDITED_WARN", t("Warnings", "需人工复核")],
                     ["AUDITED_PASS", t("Passed", "已通过")],
+                    ["EXPORTED", t("Exported", "已导出草稿")],
                     ["WIPED", t("Wiped", "已擦除存证")],
                   ] as const
                 ).map(([st, lbl]) => (

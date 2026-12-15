@@ -348,7 +348,8 @@ def initiate_checkout(
     ctx: AuthContext = Depends(require_admin),
 ) -> dict:
     plan_code = _validate_region_plan(ctx.workspace.billing_region, body.plan_code)
-    if not settings.mor_api_key.strip():
+    checkout_base = getattr(settings, "mor_checkout_base_url", "").strip()
+    if not settings.mor_api_key.strip() or not checkout_base:
         return {
             "checkout_mode": "reservation",
             "plan_code": plan_code,
@@ -358,7 +359,7 @@ def initiate_checkout(
     return {
         "checkout_mode": "mor",
         "plan_code": plan_code,
-        "checkout_url": f"https://checkout.tradedocguard.invalid/session/{secrets.token_urlsafe(12)}",
+        "checkout_url": f"{checkout_base.rstrip('/')}/{secrets.token_urlsafe(12)}",
     }
 
 

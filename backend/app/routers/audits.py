@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+import re
 import time
 from decimal import Decimal
 from typing import Any, Literal
@@ -28,7 +29,7 @@ from app.models import (
     WipeReceiptLog,
 )
 from app.routers.demo import build_byte_range_response
-from app.security import sanitize_search_query
+from app.security import reject_dangerous_html, sanitize_search_query
 from app.services.parse_pool import build_excel_sheet_preview, run_parse_and_evaluate_async
 from app.services.quota_service import consume_audit_quota_atomic, refund_audit_quota_atomic
 from app.services.storage import (
@@ -62,12 +63,43 @@ INTERNAL_DOC_TYPES = {"CI", "PL"}
 ALLOWED_DOC_TYPES = {"CI", "PL", "BL", "PO", "LC"}
 
 
+_CORP_SUFFIX_RE = re.compile(
+    r"^(.+?(?:\bCO\.?,?\s*LTD\.?|\bPTE\.?\s*LTD\.?|\bPVT\.?\s*LTD\.?|\bLIMITED|\bLLC|\bL\.L\.C\.|\bINC\.?|\bCORP\.?|\bCORPORATION|\bGMBH|\bS\.A\.|\bB\.V\.|\bS\.R\.L\.|\bPLC))(?:\s*,\s*|\s+)(.+)$",
+    re.IGNORECASE,
+)
+
+
+def _split_party_name_address(raw_val: str) -> tuple[str, str]:
+    """Split party string into (canonical_name, canonical_address) without truncating 'CO., LTD.'."""
+    text = raw_val.strip()
+    if "\n" in text:
+        first, rest = text.split("\n", 1)
+        return first.strip()[:240], rest.strip()
+    m = _CORP_SUFFIX_RE.match(text)
+    if m:
+        return m.group(1).strip().rstrip(",")[:240], m.group(2).strip().lstrip(",").strip()
+    parts = [p.strip() for p in text.split(",", 1)]
+    return parts[0][:240], (parts[1] if len(parts) > 1 else "")
+
+
+def _clean_ref_no(v: str) -> str:
+    cleaned = v.strip().replace("\r", "").replace("\n", "")
+    if not cleaned:
+        return ""
+    return reject_dangerous_html(cleaned)
+
+
 class AuditCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reference_no: str = Field(default="", max_length=100)
     trade_mode: Literal["TT", "LC"] = "TT"
     lc_tolerance_pct: str = "0"
     bound_master_party_id: str | None = Field(default=None, max_length=36)
+
+    @field_validator("reference_no")
+    @classmethod
+    def _v_ref(cls, v: str) -> str:
+        return _clean_ref_no(v)
 
     @field_validator("lc_tolerance_pct")
     @classmethod
@@ -94,6 +126,13 @@ class RunAuditRequest(BaseModel):
     trade_mode: Literal["TT", "LC"] | None = None
     lc_tolerance_pct: str | None = None
     bound_master_party_id: str | None = Field(default=None, max_length=36)
+
+    @field_validator("reference_no")
+    @classmethod
+    def _v_run_ref(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        return _clean_ref_no(v)
 
 
 class ResolveFindingRequest(BaseModel):
@@ -295,6 +334,7 @@ def list_audits(
         "AUDITED_FAIL": 0,
         "AUDITED_WARN": 0,
         "AUDITED_PASS": 0,
+        "EXPORTED": 0,
         "WIPED": 0,
         "UPLOADING": 0,
     }
@@ -590,7 +630,7 @@ async def run_audit(
     # Apply final pre-check parameters set by the user before starting run
     if body is not None and audit.status == "UPLOADING":
         if body.reference_no is not None and body.reference_no.strip():
-            audit.reference_no = reject_dangerous_html(body.reference_no.strip())
+            audit.reference_no = body.reference_no.strip()
         if body.trade_mode is not None:
             audit.trade_mode = body.trade_mode
         if body.lc_tolerance_pct is not None:
@@ -598,7 +638,31 @@ async def run_audit(
             if not tol_check.invalid and tol_check.value is not None and Decimal("0") <= tol_check.value <= Decimal("0.20"):
                 audit.lc_tolerance_pct = str(tol_check.value)
         if body.bound_master_party_id is not None:
-            audit.bound_master_party_id = body.bound_master_party_id or None
+            mp_id = body.bound_master_party_id.strip() if body.bound_master_party_id else ""
+            if mp_id:
+                mp = db.execute(
+                    select(MasterParty).where(
+                        MasterParty.id == mp_id,
+                        MasterParty.workspace_id == ctx.workspace.id,
+                    )
+                ).scalars().first()
+                if mp is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        detail="Bound master party not found in workspace",
+                    )
+                audit.bound_master_party_id = mp.id
+                audit.bound_master_snapshot_json = {
+                    "id": mp.id,
+                    "workspace_id": mp.workspace_id,
+                    "party_role": mp.party_role,
+                    "canonical_name": mp.canonical_name,
+                    "canonical_address": mp.canonical_address,
+                    "source": mp.source,
+                }
+            else:
+                audit.bound_master_party_id = None
+                audit.bound_master_snapshot_json = None
 
     # Idempotent replay if already completed
     if audit.status in ("AUDITED_PASS", "AUDITED_WARN", "AUDITED_FAIL", "EXPORTED"):
@@ -1140,6 +1204,24 @@ def calibrate_columns(
     if body.revision is not None and body.revision != audit.revision:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "STALE_REVISION", "current_revision": audit.revision})
 
+    target_doc = db.execute(
+        select(UploadedDocument).where(
+            UploadedDocument.id == body.document_id,
+            UploadedDocument.audit_id == audit.id,
+            UploadedDocument.workspace_id == ctx.workspace.id,
+        )
+    ).scalars().first()
+    if target_doc is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    if target_doc.doc_type in EXTERNAL_DOC_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "EXTERNAL_DOC_READONLY",
+                "message": "External documents (Draft B/L, L/C, PO) are read-only and cannot be column-calibrated",
+            },
+        )
+
     ep = db.execute(
         select(ExtractedPayload).where(
             ExtractedPayload.audit_id == audit.id,
@@ -1176,6 +1258,11 @@ def get_amendment(
 ) -> dict[str, Any]:
     db.info["workspace_id"] = ctx.workspace.id
     audit = _get_tenant_audit(db, ctx.workspace.id, audit_id)
+    if audit.status == "WIPED":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "AUDIT_WIPED", "message": "Originals and commercial plaintext have been wiped"},
+        )
     findings = list(
         db.execute(
             select(RuleFinding).where(RuleFinding.workspace_id == ctx.workspace.id, RuleFinding.audit_id == audit.id)
@@ -1230,31 +1317,34 @@ def export_draft_pdf(
             detail={"code": "NO_INTERNAL_DOC_FOR_DRAFT", "message": "No internal CI/PL document available for draft export"},
         )
 
-    primary_doc = docs[0]
-    ep = db.execute(
-        select(ExtractedPayload).where(
-            ExtractedPayload.document_id == primary_doc.id,
-            ExtractedPayload.workspace_id == ctx.workspace.id,
-        )
-    ).scalars().first()
-    payload_dict = dict(ep.structured_json) if (ep and ep.structured_json) else {}
-    # Apply internal draft overrides if present
-    if ep and ep.document_defects_json:
-        for k, v in ep.document_defects_json.items():
-            if isinstance(v, dict) and v.get("apply_to_draft_pdf") and v.get("suggested_value") is not None:
-                if k in payload_dict:
-                    payload_dict[k] = v["suggested_value"]
-                elif k == "R14":
-                    payload_dict["stated_total_cartons"] = v["suggested_value"]
-            if isinstance(v, dict) and v.get("amendment_note"):
-                payload_dict["amendment_note"] = v["amendment_note"]
+    doc_entries: list[tuple[str, dict[str, Any]]] = []
+    for d_item in docs:
+        ep = db.execute(
+            select(ExtractedPayload).where(
+                ExtractedPayload.document_id == d_item.id,
+                ExtractedPayload.workspace_id == ctx.workspace.id,
+            )
+        ).scalars().first()
+        payload_dict = dict(ep.structured_json) if (ep and ep.structured_json) else {}
+        if ep and ep.document_defects_json:
+            for k, v in ep.document_defects_json.items():
+                if isinstance(v, dict) and v.get("apply_to_draft_pdf") and v.get("suggested_value") is not None:
+                    if k in payload_dict:
+                        payload_dict[k] = v["suggested_value"]
+                    elif k == "R14":
+                        payload_dict["stated_total_cartons"] = v["suggested_value"]
+                if isinstance(v, dict) and v.get("amendment_note"):
+                    payload_dict["amendment_note"] = v["amendment_note"]
+        doc_entries.append((d_item.doc_type, payload_dict))
 
+    primary_doc = docs[0]
     white_label = ctx.workspace.plan_tier.upper() in ("FORWARDER", "ENTERPRISE")
     try:
         pdf_bytes = render_draft_pdf(
             doc_type=primary_doc.doc_type,
             shipment_ref=audit.reference_no or audit.id[:8],
-            payload=payload_dict,
+            documents=doc_entries,
+            audit_summary=(audit.summary_json or None) if body.include_audit_summary else None,
             human_verified=True,
             white_label=white_label,
             raw_html_fragment=body.custom_note,
@@ -1270,11 +1360,13 @@ def export_draft_pdf(
         audit.status = "EXPORTED"
     db.commit()
 
+    safe_ref = re.sub(r"[^A-Za-z0-9._-]", "_", audit.reference_no or audit.id[:8])[:64] or audit.id[:8]
+    doc_tag = "_".join(d.doc_type for d in docs)
     return Response(
         content=pdf_bytes,
         status_code=status.HTTP_200_OK,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="DRAFT_{primary_doc.doc_type}_{audit.reference_no or audit.id[:8]}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="DRAFT_{doc_tag}_{safe_ref}.pdf"'},
     )
 
 
@@ -1306,9 +1398,7 @@ def promote_masters(
             raw_val = (st.get(field) or "").strip()
             if not raw_val or "<" in raw_val or ">" in raw_val:
                 continue
-            parts = [p.strip() for p in raw_val.split(",", 1)]
-            name = parts[0][:240]
-            addr = parts[1] if len(parts) > 1 else ""
+            name, addr = _split_party_name_address(raw_val)
             norm = " ".join(name.upper().split())
             exists = db.execute(
                 select(MasterParty.id).where(

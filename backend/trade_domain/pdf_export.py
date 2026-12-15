@@ -17,7 +17,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from trade_domain.schemas import DomainValidationError, SecurityBlockedURLError
 
@@ -63,26 +63,32 @@ def _draw_draft_watermark(canvas_obj: Any, doc: Any) -> None:
 
 def render_draft_pdf(
     *,
-    doc_type: str,
+    doc_type: str = "CI",
     shipment_ref: str,
-    payload: dict[str, Any],
+    payload: dict[str, Any] | None = None,
     human_verified: bool,
     white_label: bool = False,
     raw_html_fragment: str | None = None,
+    documents: list[tuple[str, dict[str, Any]]] | None = None,
+    audit_summary: dict[str, Any] | None = None,
 ) -> bytes:
-    """Render a clean Draft CI or PL PDF with mandatory human verification gate and watermark."""
+    """Render clean Draft CI and/or PL PDF pages with mandatory human verification gate, URL firewall, and watermark."""
     if not human_verified:
         raise DomainValidationError("human_verified=True is mandatory before exporting Draft CI/PL PDF")
+
+    doc_entries: list[tuple[str, dict[str, Any]]] = (
+        list(documents) if documents else [(doc_type, payload or {})]
+    )
 
     # Audit any custom HTML/string payloads for forbidden SSRF/LFI references first
     if raw_html_fragment:
         scan_html_for_disallowed_urls(raw_html_fragment)
-    for field_val in payload.values():
-        if isinstance(field_val, str) and ("file://" in field_val.lower() or "http://" in field_val.lower() or "https://" in field_val.lower()):
-            if "<img" in field_val.lower() or "<iframe" in field_val.lower() or "url(" in field_val.lower():
-                scan_html_for_disallowed_urls(field_val)
+    for _, p_item in doc_entries:
+        for field_val in p_item.values():
+            if isinstance(field_val, str) and ("file://" in field_val.lower() or "http://" in field_val.lower() or "https://" in field_val.lower()):
+                if "<img" in field_val.lower() or "<iframe" in field_val.lower() or "url(" in field_val.lower():
+                    scan_html_for_disallowed_urls(field_val)
 
-    title = "COMMERCIAL INVOICE (DRAFT)" if doc_type.upper() == "CI" else "PACKING LIST (DRAFT)"
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -100,88 +106,108 @@ def render_draft_pdf(
     def _esc(v: Any) -> str:
         return html.escape("" if v is None else str(v))
 
-    story: list[Any] = [
-        Paragraph(f"{_esc(title)} — {_esc(shipment_ref)}", title_st),
-        Paragraph(f"<b>{DRAFT_WATERMARK_TEXT}</b>", sub_st),
-        Spacer(1, 3 * mm),
-    ]
-
-    meta_rows = [
-        ["Shipper", Paragraph(_esc(payload.get("shipper", "-")), cell_st)],
-        ["Consignee", Paragraph(_esc(payload.get("consignee", "-")), cell_st)],
-        ["Notify Party", Paragraph(_esc(payload.get("notify_party", "-")), cell_st)],
-        ["POL / POD", Paragraph(f"{_esc(payload.get('pol', '-'))} -> {_esc(payload.get('pod', '-'))}", cell_st)],
-        ["Incoterms / Currency", Paragraph(f"{_esc(payload.get('incoterms', '-'))} | {_esc(payload.get('currency', 'USD'))}", cell_st)],
-        ["Invoice No / Date", Paragraph(f"{_esc(payload.get('invoice_no', '-'))} | {_esc(payload.get('invoice_date') or payload.get('packing_date') or '-')}", cell_st)],
-        ["Shipping Marks", Paragraph(_esc(payload.get("shipping_marks", "-")), cell_st)],
-    ]
-    meta_tbl = Table(meta_rows, colWidths=[40 * mm, 142 * mm])
-    meta_tbl.setStyle(
-        TableStyle(
+    story: list[Any] = []
+    for entry_idx, (dt, p_data) in enumerate(doc_entries):
+        if entry_idx > 0:
+            story.append(PageBreak())
+        title = "COMMERCIAL INVOICE (DRAFT)" if dt.upper() == "CI" else "PACKING LIST (DRAFT)"
+        story.extend(
             [
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D6D3CD")),
-                ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F8F7F4")),
-                ("FONTSIZE", (0, 0), (-1, -1), 8),
-                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                ("TOPPADDING", (0, 0), (-1, -1), 3),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                Paragraph(f"{_esc(title)} — {_esc(shipment_ref)}", title_st),
+                Paragraph(f"<b>{DRAFT_WATERMARK_TEXT}</b>", sub_st),
+                Spacer(1, 3 * mm),
             ]
         )
-    )
-    story.extend([meta_tbl, Spacer(1, 4 * mm)])
 
-    items = payload.get("line_items") or []
-    if doc_type.upper() == "CI":
-        rows_data: list[list[Any]] = [["#", "HS Code", "Description", "Qty", "Unit Price", "Amount", "Ctns"]]
-        for idx, it in enumerate(items, start=1):
-            rows_data.append(
+        meta_rows = [
+            ["Shipper", Paragraph(_esc(p_data.get("shipper", "-")), cell_st)],
+            ["Consignee", Paragraph(_esc(p_data.get("consignee", "-")), cell_st)],
+            ["Notify Party", Paragraph(_esc(p_data.get("notify_party", "-")), cell_st)],
+            ["POL / POD", Paragraph(f"{_esc(p_data.get('pol', '-'))} -> {_esc(p_data.get('pod', '-'))}", cell_st)],
+            ["Incoterms / Currency", Paragraph(f"{_esc(p_data.get('incoterms', '-'))} | {_esc(p_data.get('currency', 'USD'))}", cell_st)],
+            ["Invoice No / Date", Paragraph(f"{_esc(p_data.get('invoice_no', '-'))} | {_esc(p_data.get('invoice_date') or p_data.get('packing_date') or '-')}", cell_st)],
+            ["Shipping Marks", Paragraph(_esc(p_data.get("shipping_marks", "-")), cell_st)],
+        ]
+        meta_tbl = Table(meta_rows, colWidths=[40 * mm, 142 * mm])
+        meta_tbl.setStyle(
+            TableStyle(
                 [
-                    str(it.get("line_no", idx)),
-                    _esc(it.get("hs_code", "")),
-                    Paragraph(_esc(it.get("description", "")), cell_st),
-                    _esc(it.get("qty", "")),
-                    _esc(it.get("unit_price", "")),
-                    _esc(it.get("line_total", "")),
-                    _esc(it.get("cartons", "")),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D6D3CD")),
+                    ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F8F7F4")),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                 ]
             )
-        rows_data.append(["TOTAL", "", f"GW: {_esc(payload.get('stated_total_gw', '-'))} kg | NW: {_esc(payload.get('stated_total_nw', '-'))} kg", "", "", _esc(payload.get("stated_grand_total", "-")), _esc(payload.get("stated_total_cartons", "-"))])
-        col_w = [10 * mm, 24 * mm, 66 * mm, 18 * mm, 20 * mm, 26 * mm, 18 * mm]
-    else:
-        rows_data = [["#", "HS Code", "Description", "Qty", "Ctns", "NW (kg)", "GW (kg)", "CBM"]]
-        for idx, it in enumerate(items, start=1):
-            rows_data.append(
-                [
-                    str(it.get("line_no", idx)),
-                    _esc(it.get("hs_code", "")),
-                    Paragraph(_esc(it.get("description", "")), cell_st),
-                    _esc(it.get("qty", "")),
-                    _esc(it.get("cartons", "")),
-                    _esc(it.get("nw", "")),
-                    _esc(it.get("gw", "")),
-                    _esc(it.get("cbm", "")),
-                ]
-            )
-        rows_data.append(["TOTAL", "", "", "", _esc(payload.get("stated_total_cartons", "-")), _esc(payload.get("stated_total_nw", "-")), _esc(payload.get("stated_total_gw", "-")), _esc(payload.get("stated_total_cbm", "-"))])
-        col_w = [10 * mm, 22 * mm, 58 * mm, 16 * mm, 16 * mm, 20 * mm, 20 * mm, 20 * mm]
-
-    item_tbl = Table(rows_data, colWidths=col_w, repeatRows=1)
-    item_tbl.setStyle(
-        TableStyle(
-            [
-                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#A8A29E")),
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0B4F6C")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F8F7F4")),
-                ("FONTSIZE", (0, 0), (-1, -1), 8),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ]
         )
-    )
-    story.append(item_tbl)
+        story.extend([meta_tbl, Spacer(1, 4 * mm)])
+
+        items = p_data.get("line_items") or []
+        if dt.upper() == "CI":
+            rows_data: list[list[Any]] = [["#", "HS Code", "Description", "Qty", "Unit Price", "Amount", "Ctns"]]
+            for idx, it in enumerate(items, start=1):
+                rows_data.append(
+                    [
+                        str(it.get("line_no", idx)),
+                        _esc(it.get("hs_code", "")),
+                        Paragraph(_esc(it.get("description", "")), cell_st),
+                        _esc(it.get("qty", "")),
+                        _esc(it.get("unit_price", "")),
+                        _esc(it.get("line_total", "")),
+                        _esc(it.get("cartons", "")),
+                    ]
+                )
+            rows_data.append(["TOTAL", "", f"GW: {_esc(p_data.get('stated_total_gw', '-'))} kg | NW: {_esc(p_data.get('stated_total_nw', '-'))} kg", "", "", _esc(p_data.get("stated_grand_total", "-")), _esc(p_data.get("stated_total_cartons", "-"))])
+            col_w = [10 * mm, 24 * mm, 66 * mm, 18 * mm, 20 * mm, 26 * mm, 18 * mm]
+        else:
+            rows_data = [["#", "HS Code", "Description", "Qty", "Ctns", "NW (kg)", "GW (kg)", "CBM"]]
+            for idx, it in enumerate(items, start=1):
+                rows_data.append(
+                    [
+                        str(it.get("line_no", idx)),
+                        _esc(it.get("hs_code", "")),
+                        Paragraph(_esc(it.get("description", "")), cell_st),
+                        _esc(it.get("qty", "")),
+                        _esc(it.get("cartons", "")),
+                        _esc(it.get("nw", "")),
+                        _esc(it.get("gw", "")),
+                        _esc(it.get("cbm", "")),
+                    ]
+                )
+            rows_data.append(["TOTAL", "", "", "", _esc(p_data.get("stated_total_cartons", "-")), _esc(p_data.get("stated_total_nw", "-")), _esc(p_data.get("stated_total_gw", "-")), _esc(p_data.get("stated_total_cbm", "-"))])
+            col_w = [10 * mm, 22 * mm, 58 * mm, 16 * mm, 16 * mm, 20 * mm, 20 * mm, 20 * mm]
+
+        item_tbl = Table(rows_data, colWidths=col_w, repeatRows=1)
+        item_tbl.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#A8A29E")),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0B4F6C")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F8F7F4")),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        story.append(item_tbl)
+        if p_data.get("amendment_note"):
+            story.append(Spacer(1, 3 * mm))
+            story.append(Paragraph(f"<b>Amendment Note:</b> {_esc(p_data['amendment_note'])}", sub_st))
+
+    if audit_summary:
+        story.append(Spacer(1, 5 * mm))
+        story.append(
+            Paragraph(
+                f"<b>Pre-Check Summary:</b> P0={_esc(audit_summary.get('p0_count', 0))} · P1={_esc(audit_summary.get('p1_count', 0))} · Pass={_esc(audit_summary.get('pass_count', 0))} · Skipped={_esc(audit_summary.get('skipped_count', 0))}",
+                sub_st,
+            )
+        )
+
     if not white_label:
         story.append(Spacer(1, 4 * mm))
         story.append(Paragraph("Generated by TradeDocGuard · Human-verified draft for reference only.", sub_st))

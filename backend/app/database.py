@@ -70,6 +70,12 @@ def _install_tenant_guard(session_factory: sessionmaker[Session]) -> None:
                     )
                 )
             execute_state.statement = stmt
+        elif execute_state.is_update or execute_state.is_delete:
+            stmt = execute_state.statement
+            for cls in tenant_classes:
+                if hasattr(cls, "workspace_id"):
+                    stmt = stmt.where(cls.workspace_id == wid)
+            execute_state.statement = stmt
 
 
 def build_engine(database_url: str) -> Engine:

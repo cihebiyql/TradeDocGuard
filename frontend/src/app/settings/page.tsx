@@ -344,7 +344,7 @@ export default function SettingsPage() {
                           setUpgradeErr(null);
                           setUpgradeReceipt(null);
                         }}
-                        className="tdg-btn tdg-btn-primary w-full text-xs"
+                        className={`tdg-btn w-full text-xs ${p.tier === "FORWARDER" ? "tdg-btn-primary" : ""}`}
                       >
                         {quota.plan_tier === p.tier
                           ? t("Current Plan", "当前方案")

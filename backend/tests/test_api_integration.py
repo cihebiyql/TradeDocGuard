@@ -638,3 +638,108 @@ def test_i_api_23_and_24_mor_hmac_webhook_cn_invoice_and_boss_pay(isolated_app: 
         ac_us.close()
         ac_cn.close()
         raw_client.close()
+
+
+def test_audit_remediation_p0_p1_regressions(isolated_app: Any) -> None:
+    """Regression locks for every P0/P1 finding caught during independent zero-context audit."""
+    ac_a, reg_a = register_user(isolated_app, email="audit_a@trade.test")
+    ac_b, _ = register_user(isolated_app, email="audit_b@trade.test")
+    try:
+        # P1-1 setup: Workspace A & B each create a MasterParty
+        mp_a = ac_a.post(
+            "/api/v1/masters/parties",
+            json={
+                "party_role": "CONSIGNEE",
+                "canonical_name": "PACIFIC BUILD SUPPLY LLC",
+                "canonical_address": "1900 HARBOR BLVD, LONG BEACH, CA 90802, USA",
+            },
+        ).json()
+        mp_b = ac_b.post(
+            "/api/v1/masters/parties",
+            json={
+                "party_role": "CONSIGNEE",
+                "canonical_name": "RIVAL BUYER INC.",
+                "canonical_address": "1 RIVAL WAY",
+            },
+        ).json()
+
+        # P0-1: Create & /run with custom reference_no succeeds (no NameError 500), and <script> returns 422
+        assert ac_a.post("/api/v1/audits", json={"reference_no": "<script>x</script>", "trade_mode": "TT"}).status_code == 422
+        aid = ac_a.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
+        docs = upload_golden_case(
+            ac_a,
+            aid,
+            "case_02_math_and_weight_trap",
+            [("CI_2026_002.pdf", "CI"), ("PL_2026_002.xlsx", "PL"), ("Draft_BL_2026_002.pdf", "BL")],
+        )
+        bl_doc = next(d for d in docs if d["doc_type"] == "BL")
+
+        # HTML injection in /run reference_no -> 422
+        assert ac_a.post(f"/api/v1/audits/{aid}/run", json={"reference_no": "<img src=x>"}).status_code == 422
+        # P1-1: Binding Workspace B's master party in /run -> 404 cross-tenant block
+        assert ac_a.post(f"/api/v1/audits/{aid}/run", json={"bound_master_party_id": mp_b["id"]}).status_code == 404
+
+        # Valid custom reference_no + own master party succeeds cleanly & populates snapshot
+        run_ok = ac_a.post(
+            f"/api/v1/audits/{aid}/run",
+            json={"reference_no": "INV-CUSTOM-2026", "bound_master_party_id": mp_a["id"]},
+        )
+        assert run_ok.status_code == 200
+        assert run_ok.json()["reference_no"] == "INV-CUSTOM-2026"
+        assert run_ok.json()["bound_master_party_id"] == mp_a["id"]
+
+        # P1-4: calibrate-columns on external BL MUST be rejected with 422 EXTERNAL_DOC_READONLY
+        cal_ext = ac_a.post(
+            f"/api/v1/audits/{aid}/calibrate-columns",
+            json={"document_id": bl_doc["id"], "swap_nw_gw": True},
+        )
+        assert cal_ext.status_code == 422 and cal_ext.json()["detail"]["code"] == "EXTERNAL_DOC_READONLY"
+
+        # P1-2: promote-masters preserves 'CO., LTD.' intact (no comma truncation!)
+        prom = ac_a.post(f"/api/v1/audits/{aid}/promote-masters")
+        assert prom.status_code == 200
+        parties = ac_a.get("/api/v1/masters/parties").json()["items"]
+        shipper = next(p for p in parties if p["party_role"] == "SHIPPER")
+        assert shipper["canonical_name"].upper().endswith("CO., LTD.")
+        assert not shipper["canonical_address"].upper().startswith("LTD.")
+
+        # P1-5: Multi-doc CI+PL Draft PDF includes >=2 pages (both CI and PL) + summary + sanitized filename
+        pdf_multi = ac_a.post(
+            f"/api/v1/audits/{aid}/export/draft-pdf",
+            json={"human_verified": True, "include_docs": ["CI", "PL"], "include_audit_summary": True},
+        )
+        assert pdf_multi.status_code == 200
+        with pdfplumber.open(io.BytesIO(pdf_multi.content)) as pdf:
+            assert len(pdf.pages) >= 2
+            full_txt = "\n".join(p.extract_text() or "" for p in pdf.pages)
+            assert "COMMERCIAL INVOICE (DRAFT)" in full_txt
+            assert "PACKING LIST (DRAFT)" in full_txt
+            assert "Pre-Check Summary:" in full_txt
+
+        # P1-7: EXPORTED status counted in GET /audits status_counts & filterable
+        lst = ac_a.get("/api/v1/audits").json()
+        assert lst["status_counts"]["EXPORTED"] == 1
+        assert lst["status_counts"]["ALL"] == 1
+
+        # P1-6: After wipe, GET /amendment returns 409 AUDIT_WIPED (never leaks Python dict repr)
+        assert ac_a.post(f"/api/v1/audits/{aid}/wipe", json={"confirmed_irreversible": True}).status_code == 200
+        am_wiped = ac_a.get(f"/api/v1/audits/{aid}/amendment?lang=en")
+        assert am_wiped.status_code == 409 and am_wiped.json()["detail"]["code"] == "AUDIT_WIPED"
+
+        # P1-3: Direct bulk ORM update without explicit workspace_id WHERE still cannot mutate another tenant's row
+        from sqlalchemy import update as sa_update
+        from app.models import MasterParty as MPModel
+
+        with isolated_app.state.session_factory() as sess:
+            sess.info["workspace_id"] = reg_a["user"]["workspace"]["id"]
+            sess.execute(
+                sa_update(MPModel)
+                .where(MPModel.id == mp_b["id"])
+                .values(canonical_name="HACKED")
+            )
+            sess.commit()
+        b_parties = ac_b.get("/api/v1/masters/parties").json()["items"]
+        assert b_parties[0]["canonical_name"] == "RIVAL BUYER INC."
+    finally:
+        ac_a.close()
+        ac_b.close()
