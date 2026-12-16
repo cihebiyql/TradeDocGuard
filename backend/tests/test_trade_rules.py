@@ -1667,3 +1667,386 @@ def test_p0_13_cjk_draft_pdf_export_pdfplumber_readback_and_effective_values() -
     assert "2026-12-15 10:00 UTC" in all_text
 
 
+# ─── L2 Scanned B/L Inline KV Mapping & Vision Structured Extractor Verification ───
+
+
+def test_scanned_bl_ocr_inline_kv_mapping_and_cross_doc_r14_r15_r16() -> None:
+    """Real Draft_BL_scanned_no_text.pdf OCR text -> mapper -> R14/R15/R16 with real PdfNormRect anchors."""
+    import http.server
+    import json
+    import threading
+
+    from doc_core.l2_adapters import HttpVisionL2Adapter
+    from doc_core.models import ParsedDocument, TextBlock
+    from trade_domain.mapper import map_parsed_document
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import RuleEngineConfig
+
+    # 1. Real scanned PDF through real local HTTP loopback HttpVisionL2Adapter (line-level OCR)
+    class _BlOcrHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            _ = self.rfile.read(length)
+            body = {
+                "content": [
+                    {"type": "thinking", "thinking": "Reading scanned B/L..."},
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            {
+                                "lines": [
+                                    {
+                                        "text": "SCANNED DRAFT BILL OF LADING (IMAGE ONLY - NO TEXT LAYER)",
+                                        "x0": 0.08,
+                                        "y0": 0.07,
+                                        "x1": 0.72,
+                                        "y1": 0.09,
+                                    },
+                                    {
+                                        "text": "B/L NO: SCAN-2026-9901  POL: SHANGHAI  POD: ROTTERDAM",
+                                        "x0": 0.08,
+                                        "y0": 0.10,
+                                        "x1": 0.78,
+                                        "y1": 0.12,
+                                    },
+                                    {
+                                        "text": "TOTAL: 88 CARTONS  GW: 1240.00 KG  NW: 1120.00 KG  CBM: 9.80",
+                                        "x0": 0.08,
+                                        "y0": 0.14,
+                                        "x1": 0.80,
+                                        "y1": 0.16,
+                                    },
+                                ]
+                            }
+                        ),
+                    },
+                ]
+            }
+            raw_out = json.dumps(body).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw_out)))
+            self.end_headers()
+            self.wfile.write(raw_out)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _BlOcrHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        scanned_raw = (GOLDEN_ROOT / "case_05_corrupt_and_scanned" / "Draft_BL_scanned_no_text.pdf").read_bytes()
+        adapter = HttpVisionL2Adapter(
+            api_key="local-test",
+            endpoint=f"http://127.0.0.1:{port}/v1/messages",
+            protocol="anthropic",
+            timeout_seconds=5.0,
+        )
+        parsed_bl = parse_document(scanned_raw, "Draft_BL_scanned_no_text.pdf", l2_authorized=True, l2_adapter=adapter)
+        assert parsed_bl.parse_tier == "L2"
+
+        mapped_bl = map_parsed_document(parsed_bl, doc_type="BL")
+        assert mapped_bl.bl_no == "SCAN-2026-9901"
+        assert mapped_bl.pol == "SHANGHAI"
+        assert mapped_bl.pod == "ROTTERDAM"
+        assert mapped_bl.stated_total_cartons == "88"
+        assert mapped_bl.package_unit == "CARTONS"
+        assert mapped_bl.stated_total_gw == "1240.00" and mapped_bl.gw_unit == "kg"
+        assert mapped_bl.stated_total_nw == "1120.00" and mapped_bl.nw_unit == "kg"
+        assert mapped_bl.stated_total_cbm == "9.80"
+        assert mapped_bl.coverage is not None
+        assert mapped_bl.coverage.coverage_status == "COMPLETE"
+
+        for fld in (
+            "bl_no",
+            "pol",
+            "pod",
+            "stated_total_cartons",
+            "stated_total_gw",
+            "stated_total_nw",
+            "stated_total_cbm",
+        ):
+            anc = mapped_bl.anchors.get(fld)
+            assert isinstance(anc, PdfNormRect), f"Missing PdfNormRect anchor for {fld}"
+            assert anc.page == 1 and 0.0 <= anc.x0 < anc.x1 <= 1.0 and 0.0 <= anc.y0 < anc.y1 <= 1.0
+
+        # Cross-document reconciliation against real golden Case 01 CI + PL -> must catch R14/R15/R16/R17/R18!
+        c1 = GOLDEN_ROOT / "case_01_clean_tt"
+        ci_doc = map_parsed_document(parse_document((c1 / "CI_2026_001.pdf").read_bytes(), "CI_2026_001.pdf"), doc_type="CI")
+        pl_doc = map_parsed_document(parse_document((c1 / "PL_2026_001.xlsx").read_bytes(), "PL_2026_001.xlsx"), doc_type="PL")
+
+        out = evaluate_rules([ci_doc, pl_doc, mapped_bl], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+        assert out.overall_status == "FAIL"
+        for rule_id in ("R14", "R15", "R16"):
+            f = _by_rule(out, rule_id)[0]
+            assert f.severity == "P0", f"{rule_id} should be P0: {f}"
+            assert f.requires_human_review is True
+            assert any(a.get("kind") == "pdf_rect" and a.get("page") == 1 for a in f.anchors_json)
+        assert _by_rule(out, "R17")[0].severity == "P1"
+        assert any(f.severity == "P0" for f in _by_rule(out, "R18"))
+
+        # 2. Word-level OCR blocks (as returned by Tesseract TSV) also reconstruct inline KVs with exact word PdfNormRects
+        word_specs = [
+            ("B/L", 0.08, 0.10, 0.12, 0.12),
+            ("NO:", 0.13, 0.10, 0.17, 0.12),
+            ("SCAN-2026-9901", 0.18, 0.10, 0.34, 0.12),
+            ("POL:", 0.38, 0.10, 0.43, 0.12),
+            ("SHANGHAI", 0.44, 0.10, 0.56, 0.12),
+            ("POD:", 0.60, 0.10, 0.65, 0.12),
+            ("ROTTERDAM", 0.66, 0.10, 0.79, 0.12),
+            ("TOTAL:", 0.08, 0.15, 0.15, 0.17),
+            ("88", 0.16, 0.15, 0.19, 0.17),
+            ("CARTONS", 0.20, 0.15, 0.30, 0.17),
+            ("GW:", 0.33, 0.15, 0.37, 0.17),
+            ("1240.00", 0.38, 0.15, 0.46, 0.17),
+            ("KG", 0.47, 0.15, 0.50, 0.17),
+            ("NW:", 0.53, 0.15, 0.57, 0.17),
+            ("1120.00", 0.58, 0.15, 0.66, 0.17),
+            ("KG", 0.67, 0.15, 0.70, 0.17),
+            ("CBM:", 0.73, 0.15, 0.78, 0.17),
+            ("9.80", 0.79, 0.15, 0.84, 0.17),
+        ]
+        word_doc = ParsedDocument(
+            sha256_hash="0" * 64,
+            filename="Draft_BL_scanned_no_text.pdf",
+            parse_tier="L2",
+            status="ok",
+            requires_human_review=True,
+            page_count=1,
+            text_blocks=[
+                TextBlock(
+                    text=t,
+                    anchor=PdfNormRect(page=1, x0=x0, y0=y0, x1=x1, y1=y1),
+                    source="L2_OCR",
+                    confidence=0.92,
+                    requires_human_review=True,
+                )
+                for t, x0, y0, x1, y1 in word_specs
+            ],
+            full_text="\n".join(t for t, *_ in word_specs),
+            l2_pages_processed=1,
+            min_confidence=0.92,
+            avg_confidence=0.92,
+        )
+        word_bl = map_parsed_document(word_doc, doc_type="BL")
+        assert word_bl.bl_no == "SCAN-2026-9901"
+        assert word_bl.pol == "SHANGHAI" and word_bl.pod == "ROTTERDAM"
+        assert word_bl.stated_total_cartons == "88"
+        assert word_bl.stated_total_gw == "1240.00"
+        assert word_bl.stated_total_nw == "1120.00"
+        assert word_bl.stated_total_cbm == "9.80"
+        assert word_bl.coverage is not None and word_bl.coverage.coverage_status == "COMPLETE"
+        # Exact word-level anchor check (1240.00 box at x0=0.38, 1120.00 box at x0=0.58)
+        assert isinstance(word_bl.anchors["stated_total_gw"], PdfNormRect)
+        assert word_bl.anchors["stated_total_gw"].x0 == pytest.approx(0.38)
+        assert isinstance(word_bl.anchors["stated_total_nw"], PdfNormRect)
+        assert word_bl.anchors["stated_total_nw"].x0 == pytest.approx(0.58)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_vision_extractor_enrichment_anchor_backtracking_and_l1_preservation() -> None:
+    """Verify enrich_trade_payload_with_vision on L2 scanned BL, unreadable L1 CI, L1 preservation, and error resilience."""
+    import http.server
+    import json
+    import threading
+
+    from doc_core.models import ParsedDocument, TextBlock
+    from trade_domain.mapper import map_parsed_document
+    from trade_domain.rules import evaluate_rules
+    from trade_domain.schemas import RuleEngineConfig
+    from trade_domain.vision_extractor import enrich_trade_payload_with_vision
+
+    call_log: list[dict[str, Any]] = []
+    mode_state = {"mode": "bl_enrich"}
+
+    class _StructuredVisionHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            body = json.loads(raw.decode("utf-8"))
+            call_log.append(body)
+
+            cur = mode_state["mode"]
+            if cur == "error500":
+                self.send_response(500)
+                self.end_headers()
+                self.wfile.write(b"Internal Server Error")
+                return
+
+            if cur == "bl_enrich":
+                extracted = {
+                    "bl_no": "SCAN-2026-9901",
+                    "pol": "SHANGHAI",
+                    "pod": "ROTTERDAM",
+                    "shipper": "SHANGHAI EXPORT CO LTD",
+                    "consignee": "ROTTERDAM IMPORT BV",
+                    "on_board_date": "2026-12-10",
+                    "stated_total_cartons": "88",
+                    "package_unit": "CARTONS",
+                    "stated_total_gw": "1240.00",
+                    "gw_unit": "kg",
+                    "stated_total_nw": "1120.00",
+                    "nw_unit": "kg",
+                    "stated_total_cbm": "9.80",
+                    "line_items": [],
+                }
+            else:
+                # Unreadable L1 CI: verbatim printed arithmetic bug (100 * 10.00 != 1250.00) must NOT be auto-fixed!
+                extracted = {
+                    "invoice_no": "SHOULD-NOT-OVERWRITE-L1",
+                    "currency": "USD",
+                    "shipper": "CUSTOM LAYOUT SELLER CO",
+                    "consignee": "CUSTOM LAYOUT BUYER LLC",
+                    "stated_grand_total": "1250.00",
+                    "line_items": [
+                        {
+                            "line_no": 1,
+                            "hs_code": "8504.40.99",
+                            "description": "Custom Power Module",
+                            "qty": "100",
+                            "qty_unit": "PCS",
+                            "unit_price": "10.00",
+                            "line_total": "1250.00",
+                            "currency": "USD",
+                            "cartons": "10",
+                        }
+                    ],
+                }
+
+            resp = {
+                "content": [
+                    {"type": "thinking", "thinking": '{"stated_grand_total": "999999"}'},
+                    {"type": "text", "text": "```json\n" + json.dumps(extracted) + "\n```"},
+                ]
+            }
+            raw_out = json.dumps(resp).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw_out)))
+            self.end_headers()
+            self.wfile.write(raw_out)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _StructuredVisionHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        vision_cfg = {
+            "api_key": "test-vision-key",
+            "endpoint": f"http://127.0.0.1:{port}/v1/messages",
+            "model": "MiniMax-M3.1-Flash",
+            "protocol": "anthropic",
+            "timeout_seconds": 5.0,
+        }
+
+        # 1. L2 Scanned BL enrichment + anchor backtracking & fallback to first valid PdfNormRect
+        scanned_raw = (GOLDEN_ROOT / "case_05_corrupt_and_scanned" / "Draft_BL_scanned_no_text.pdf").read_bytes()
+        first_rect = PdfNormRect(page=1, x0=0.08, y0=0.07, x1=0.72, y1=0.09)
+        gw_rect = PdfNormRect(page=1, x0=0.38, y0=0.15, x1=0.46, y1=0.17)
+        parsed_l2 = ParsedDocument(
+            sha256_hash="1" * 64,
+            filename="Draft_BL_scanned_no_text.pdf",
+            parse_tier="L2",
+            status="ok",
+            requires_human_review=True,
+            page_count=1,
+            text_blocks=[
+                TextBlock(text="SCANNED DRAFT BILL OF LADING", anchor=first_rect, source="L2_OCR", confidence=0.90),
+                TextBlock(text="1240.00", anchor=gw_rect, source="L2_OCR", confidence=0.91),
+            ],
+            full_text="SCANNED DRAFT BILL OF LADING\n1240.00",
+        )
+        base_bl = map_parsed_document(parsed_l2, doc_type="BL")
+        assert base_bl.coverage is not None and base_bl.coverage.coverage_status == "UNREADABLE"
+
+        enriched_bl = enrich_trade_payload_with_vision(
+            base_bl,
+            raw_bytes=scanned_raw,
+            filename="Draft_BL_scanned_no_text.pdf",
+            parsed_doc=parsed_l2,
+            doc_type="BL",
+            vision_cfg=vision_cfg,
+        )
+        assert enriched_bl.bl_no == "SCAN-2026-9901"
+        assert enriched_bl.shipper == "SHANGHAI EXPORT CO LTD"
+        assert enriched_bl.stated_total_gw == "1240.00"
+        assert enriched_bl.sources["stated_total_gw"] == "L2_OCR"
+        assert enriched_bl.confidence["stated_total_gw"] == pytest.approx(0.88)
+        # Matched block rect for 1240.00, and fallback to first_rect for field not present in text_blocks
+        assert enriched_bl.anchors["stated_total_gw"] == gw_rect
+        assert enriched_bl.anchors["shipper"] == first_rect
+        assert enriched_bl.coverage is not None and enriched_bl.coverage.coverage_status == "COMPLETE"
+
+        # 2. Unreadable non-Excel L1 PDF triggers vision, preserves existing L1_NATIVE invoice_no, and catches R01!
+        mode_state["mode"] = "ci_unreadable"
+        unreadable_pdf = _make_plain_text_pdf(
+            [
+                "Invoice No: INV-NATIVE-L1",
+                "Custom Power Module 100 PCS @ 10.00 = 1250.00 USD",
+            ]
+        )
+        parsed_u = parse_document(unreadable_pdf, "custom_ci.pdf")
+        mapped_u = map_parsed_document(parsed_u, doc_type="CI")
+        assert mapped_u.invoice_no == "INV-NATIVE-L1"
+        assert mapped_u.coverage is not None and mapped_u.coverage.coverage_status == "UNREADABLE"
+
+        enriched_ci = enrich_trade_payload_with_vision(
+            mapped_u,
+            raw_bytes=unreadable_pdf,
+            filename="custom_ci.pdf",
+            parsed_doc=parsed_u,
+            doc_type="CI",
+            vision_cfg=vision_cfg,
+        )
+        # Existing high-quality L1_NATIVE value MUST NOT be overwritten
+        assert enriched_ci.invoice_no == "INV-NATIVE-L1"
+        assert len(enriched_ci.line_items) == 1
+        assert enriched_ci.line_items[0].source == "L2_OCR"
+        assert enriched_ci.line_items[0].confidence == pytest.approx(0.88)
+        assert isinstance(enriched_ci.line_items[0].anchors.get("line_total"), PdfNormRect)
+        assert enriched_ci.coverage is not None and enriched_ci.coverage.coverage_status == "COMPLETE"
+        # Deterministic rule engine catches the verbatim-copied 250.00 arithmetic error!
+        eval_ci = evaluate_rules([enriched_ci], RuleEngineConfig(reference_date=datetime.date(2026, 12, 14)))
+        r01_hits = [f for f in _by_rule(eval_ci, "R01") if f.severity == "P0"]
+        assert len(r01_hits) == 1 and Decimal(r01_hits[0].detail_json["diff"]) == Decimal("250.00")
+
+        # 3. Complete L1 PDF & Excel files MUST NOT trigger vision HTTP calls
+        calls_before = len(call_log)
+        ci1_raw = (GOLDEN_ROOT / "case_01_clean_tt" / "CI_2026_001.pdf").read_bytes()
+        ci1_parsed = parse_document(ci1_raw, "CI_2026_001.pdf")
+        ci1_mapped = map_parsed_document(ci1_parsed, doc_type="CI")
+        _ = enrich_trade_payload_with_vision(
+            ci1_mapped,
+            raw_bytes=ci1_raw,
+            filename="CI_2026_001.pdf",
+            parsed_doc=ci1_parsed,
+            doc_type="CI",
+            vision_cfg=vision_cfg,
+        )
+        assert len(call_log) == calls_before
+
+        # 4. Vision HTTP 500 error degrades silently and returns original payload without crashing
+        mode_state["mode"] = "error500"
+        safe_res = enrich_trade_payload_with_vision(
+            base_bl,
+            raw_bytes=scanned_raw,
+            filename="Draft_BL_scanned_no_text.pdf",
+            parsed_doc=parsed_l2,
+            doc_type="BL",
+            vision_cfg=vision_cfg,
+        )
+        assert safe_res.model_dump() == base_bl.model_dump()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+

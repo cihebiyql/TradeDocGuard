@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import case, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,36 +13,36 @@ from app.models import SubscriptionQuota, Workspace
 
 PLAN_CATALOG: dict[str, dict[str, Any]] = {
     "FREE": {
-        "audits_limit": 2,
-        "l2_pages_limit": 0,
+        "audits_limit": 10,
+        "l2_pages_limit": 10,
         "seats_limit": 1,
         "elastic_buffer_pct": 0,
         "intl_usd_price": 0,
         "cn_cny_price": 0,
     },
     "EXPORTER": {
-        "audits_limit": 40,
+        "audits_limit": 30,
         "l2_pages_limit": 30,
         "seats_limit": 2,
         "elastic_buffer_pct": 10,
-        "intl_usd_price": 49,
-        "cn_cny_price": 299,
+        "intl_usd_price": 9,
+        "cn_cny_price": 29,
     },
     "FORWARDER": {
-        "audits_limit": 200,
+        "audits_limit": 150,
         "l2_pages_limit": 150,
         "seats_limit": 5,
         "elastic_buffer_pct": 10,
-        "intl_usd_price": 149,
-        "cn_cny_price": 899,
+        "intl_usd_price": 29,
+        "cn_cny_price": 129,
     },
     "ENTERPRISE": {
-        "audits_limit": 600,
+        "audits_limit": 500,
         "l2_pages_limit": 500,
         "seats_limit": 20,
         "elastic_buffer_pct": 10,
-        "intl_usd_price": 399,
-        "cn_cny_price": 2499,
+        "intl_usd_price": 99,
+        "cn_cny_price": 499,
     },
 }
 
@@ -52,7 +52,7 @@ def current_period_ym() -> str:
 
 
 def effective_audit_cap(plan_tier: str, audits_limit: int) -> int:
-    """FREE has strict 0% buffer (2/2 hard stop); paid plans get +10% elastic buffer (e.g. 40 -> 44)."""
+    """FREE has strict 0% buffer (10/10 hard stop); paid plans get +10% elastic buffer (e.g. 30 -> 33)."""
     spec = PLAN_CATALOG.get(plan_tier.upper(), PLAN_CATALOG["FREE"])
     buf = spec["elastic_buffer_pct"]
     if buf <= 0:
@@ -149,6 +149,58 @@ def refund_audit_quota_atomic(
     period_ym: str | None = None,
 ) -> None:
     refund_audit_quota(db, workspace, period_ym=period_ym)
+
+
+def consume_l2_pages_atomic(
+    db: Session,
+    workspace: Workspace,
+    pages: int,
+    *,
+    period_ym: str | None = None,
+) -> bool:
+    """Atomically increment l2_pages_used by `pages` iff l2_pages_used + pages <= l2_pages_limit."""
+    if pages <= 0:
+        return True
+    q = get_or_create_quota(db, workspace, period_ym=period_ym)
+    res = db.execute(
+        update(SubscriptionQuota)
+        .where(
+            SubscriptionQuota.id == q.id,
+            SubscriptionQuota.workspace_id == workspace.id,
+            SubscriptionQuota.l2_pages_used + pages <= SubscriptionQuota.l2_pages_limit,
+        )
+        .values(l2_pages_used=SubscriptionQuota.l2_pages_used + pages, updated_at=utc_now())
+    )
+    return (res.rowcount or 0) == 1
+
+
+def refund_l2_pages_atomic(
+    db: Session,
+    workspace: Workspace,
+    pages: int,
+    *,
+    period_ym: str | None = None,
+) -> bool:
+    """Atomically refund `pages` L2 OCR credits to the exact period_ym, safely clamped at 0."""
+    if pages <= 0:
+        return True
+    ym = (period_ym or "").strip() or current_period_ym()
+    res = db.execute(
+        update(SubscriptionQuota)
+        .where(
+            SubscriptionQuota.workspace_id == workspace.id,
+            SubscriptionQuota.period_ym == ym,
+            SubscriptionQuota.l2_pages_used > 0,
+        )
+        .values(
+            l2_pages_used=case(
+                (SubscriptionQuota.l2_pages_used > pages, SubscriptionQuota.l2_pages_used - pages),
+                else_=0,
+            ),
+            updated_at=utc_now(),
+        )
+    )
+    return (res.rowcount or 0) == 1
 
 
 def apply_plan_upgrade(

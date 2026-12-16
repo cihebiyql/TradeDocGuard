@@ -6,7 +6,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
-from app.services.demo_service import get_demo_bundle
+from app.services.demo_service import build_sample_bundle_zip, get_demo_bundle
 
 router = APIRouter(prefix="/api/v1/demo", tags=["demo"])
 _RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
@@ -88,3 +88,19 @@ def preview_demo_sheet(doc_id: str) -> dict:
     if not preview:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Document is not an Excel spreadsheet")
     return preview
+
+
+@router.get("/samples/bundle.zip")
+def download_sample_bundle() -> Response:
+    """Public zero-DB-write download of realistic sample shipment documents + bilingual README."""
+    data = build_sample_bundle_zip()
+    return Response(
+        content=data,
+        status_code=status.HTTP_200_OK,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="TradeDocGuard-Sample-Shipment.zip"',
+            "Content-Length": str(len(data)),
+            "Cache-Control": "public, max-age=3600",
+        },
+    )

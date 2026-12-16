@@ -292,8 +292,8 @@ function LoginFormInner() {
             <p className="text-xs text-[var(--muted)] m-0">
               {tab === "register"
                 ? t(
-                    "Includes 2 free shipment checks — no credit card required.",
-                    "新账号自带 2 票免费单据核对额度，无需绑定支付方式。"
+                    "Includes 10 free checks / month (with scanned & photo OCR) — no credit card required.",
+                    "公测期间新账号每月赠送 10 票（含扫描件 OCR），无需绑定支付方式。"
                   )
                 : t(
                     "Sign in to check shipping documents and review past audits.",
@@ -307,8 +307,8 @@ function LoginFormInner() {
                 className="mt-2 rounded-md border border-[var(--border)] bg-[var(--surface-warm)] px-3 py-2 text-xs text-[var(--fg-2)]"
               >
                 {t(
-                  "Liked the sample? Create your account to check 2 real shipments free.",
-                  "看完示例单据了？创建账号即可免费核对 2 票真实单据。"
+                  "Liked the sample? Create your account to get 10 free checks / month (with scanned & photo OCR).",
+                  "看完示例单据了？创建账号即可免费领 10 票（含扫描件 OCR），亲手走完审单与纠偏闭环。"
                 )}
               </p>
             )}
@@ -319,8 +319,8 @@ function LoginFormInner() {
                 className="mt-2 rounded-md border border-[var(--border)] bg-[var(--surface-warm)] px-3 py-2 text-xs text-[var(--fg-2)]"
               >
                 {t(
-                  "Create your workspace to start with 2 free shipment checks.",
-                  "创建您的工作区，即可开始免费核对 2 票真实单据。"
+                  "Create your workspace to start with 10 free checks / month (with scanned & photo OCR).",
+                  "创建您的工作区，即可免费领 10 票（含扫描件 OCR）开始核对。"
                 )}
               </p>
             )}

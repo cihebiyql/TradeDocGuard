@@ -5,6 +5,7 @@ from trade_domain.effective import compute_effective_document, normalize_field_p
 from trade_domain.mapper import apply_parser_overrides, compute_document_coverage, map_parsed_document
 from trade_domain.pdf_export import DRAFT_WATERMARK_TEXT, pdf_font_readiness, render_draft_pdf, safe_url_fetcher
 from trade_domain.rules import evaluate_rules, validate_config, validate_finding_resolution
+from trade_domain.vision_extractor import enrich_trade_payload_with_vision
 from trade_domain.schemas import (
     CoverageStatus,
     DocumentCoverage,
@@ -37,6 +38,7 @@ __all__ = [
     "apply_parser_overrides",
     "compute_document_coverage",
     "compute_effective_document",
+    "enrich_trade_payload_with_vision",
     "evaluate_rules",
     "generate_amendment_notice",
     "map_parsed_document",

@@ -13,10 +13,12 @@ from openpyxl.utils import get_column_letter
 
 from doc_core.excel_parser import parse_excel
 from doc_core.ingestion_gate import inspect_file
+from doc_core.l2_adapters import build_default_l2_adapter
 from doc_core.pipeline import parse_document
 from trade_domain.mapper import map_parsed_document
 from trade_domain.rules import evaluate_rules
 from trade_domain.schemas import MasterPartyBaseline, RuleEngineConfig, TradeDocumentPayload
+from trade_domain.vision_extractor import enrich_trade_payload_with_vision
 
 _POOL: concurrent.futures.ProcessPoolExecutor | None = None
 
@@ -44,10 +46,12 @@ def run_batch_parse_and_evaluate_worker(
     lc_tolerance_pct: str,
     reference_date_iso: str,
     master_parties_raw: list[dict[str, Any]],
+    l2_vision_cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Top-level picklable worker executing doc_core parsing + trade_domain mapping + 30 deterministic rules."""
     payloads: list[TradeDocumentPayload] = []
     mapped_by_doc_id: dict[str, dict[str, Any]] = {}
+    l2_adapter = build_default_l2_adapter(**(l2_vision_cfg or {}), prefer_local_when_available=True)
 
     for spec in doc_specs:
         doc_id = spec["doc_id"]
@@ -73,8 +77,18 @@ def run_batch_parse_and_evaluate_worker(
             sheet_selector=spec.get("sheet_selector"),
             page_range=spec.get("page_range"),
             l2_authorized=(parse_tier == "L2"),
+            l2_adapter=l2_adapter,
         )
         tp = map_parsed_document(parsed, doc_type=doc_type, parser_overrides=overrides)
+        tp = enrich_trade_payload_with_vision(
+            tp,
+            raw_bytes=raw_bytes,
+            filename=filename,
+            parsed_doc=parsed,
+            doc_type=doc_type,
+            vision_cfg=l2_vision_cfg,
+            page_range=spec.get("page_range"),
+        )
         payloads.append(tp)
         mapped_by_doc_id[doc_id] = {
             "structured_json": tp.model_dump(mode="json"),
@@ -102,6 +116,7 @@ async def run_parse_and_evaluate_async(
     lc_tolerance_pct: str,
     reference_date_iso: str,
     master_parties_raw: list[dict[str, Any]],
+    l2_vision_cfg: dict[str, Any] | None = None,
     max_workers: int = 2,
     timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
@@ -116,6 +131,7 @@ async def run_parse_and_evaluate_async(
         lc_tolerance_pct,
         reference_date_iso,
         master_parties_raw,
+        l2_vision_cfg,
     )
     if timeout_seconds is not None and timeout_seconds > 0:
         return await asyncio.wait_for(fut, timeout=timeout_seconds)

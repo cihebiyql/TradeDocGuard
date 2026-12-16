@@ -129,9 +129,14 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await assertNoHorizontalOverflow(page, "Landing 1280x720");
     await assertContrastZeroViolations(page, "/ (1280x720)");
 
-    // Forbidden phrase compliance check on Landing
+    // Forbidden phrase compliance check on Landing & collapsed 6->30 rules check
     const landingText = await page.locator("body").innerText();
     expect(landingText).not.toMatch(/保证零不符点|物理粉碎/);
+    await expect(page.getByTestId("rules-matrix-grid").locator("> div")).toHaveCount(6);
+    await page.getByTestId("toggle-all-rules-btn").click();
+    await expect(page.getByTestId("rules-matrix-grid").locator("> div")).toHaveCount(30);
+    await page.getByTestId("toggle-all-rules-btn").click();
+    await expect(page.getByTestId("rules-matrix-grid").locator("> div")).toHaveCount(6);
 
     await page.screenshot({ path: path.join(VISUAL_DIR, "01_landing_desktop_1280.png"), fullPage: false });
 
@@ -178,6 +183,7 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     // P0-01 regression: ZERO false-positive R17!
     await expect(page.getByTestId("finding-card-R17")).toHaveCount(0);
     await expect(page.getByTestId("demo-guided-bar")).toBeVisible();
+    await expect(page.getByTestId("demo-open-editable-copy-btn")).toBeVisible();
     await expect(page.getByTestId("pdf-evidence-viewer")).toBeVisible();
     // Wait for real PDF canvas to finish rendering
     await expect(page.getByText(/Rendering PDF page/i)).toHaveCount(0, { timeout: 15000 });
@@ -226,7 +232,10 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     const email = nextEmail("flow1");
     saveAccount("flow1", email);
     await registerViaUI(page, email, { fromDemo: true });
-    await expect(page.getByTestId("quota-pill")).toContainText("0/2");
+    await expect(page.getByTestId("quota-pill")).toContainText("0/10");
+    await expect(page.getByTestId("quick-sample-bar")).toBeVisible();
+    await expect(page.getByTestId("load-sample-trap-btn")).toBeVisible();
+    await expect(page.getByTestId("download-sample-zip-link")).toBeVisible();
     await expect(page.getByTestId("retention-promise-bar")).toBeVisible();
     guards.assertClean();
   });
@@ -268,7 +277,7 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await expect(page.getByTestId("finding-card-R01")).toBeVisible();
     await expect(page.getByTestId("finding-card-R09")).toBeVisible();
     await expect(page.getByTestId("finding-card-R14")).toBeVisible();
-    await expect(page.getByTestId("quota-pill")).toContainText("1/2");
+    await expect(page.getByTestId("quota-pill")).toContainText("1/10");
 
     // Verify zero translateY physics & reduced-motion compliance (A-A11Y-09)
     await page.getByTestId("finding-card-R01").hover();
@@ -309,7 +318,7 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await valInput.fill("18500.00");
     await panelR01.getByRole("button", { name: /Save & Recheck|Save & Free Re-run/i }).click();
     await expect(page.getByTestId("workbench-toast")).toBeVisible();
-    await expect(page.getByTestId("quota-pill")).toContainText("1/2");
+    await expect(page.getByTestId("quota-pill")).toContainText("1/10");
     await page.getByRole("button", { name: /All \(30\)/i }).click();
     await expect(page.getByTestId("finding-card-R01")).toContainText(/Reading Corrected|Parser Fixed/i);
     await page.getByRole("button", { name: /Alerts \(/i }).click();
@@ -423,7 +432,7 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
       path.join(case05, "PL_corrupt.pdf"),
     ]);
     await expect(page.getByText(/0 quota deducted|不扣除票次额度/i).first()).toBeVisible();
-    await expect(page.getByTestId("quota-pill")).toContainText("0/2");
+    await expect(page.getByTestId("quota-pill")).toContainText("0/10");
 
     // Start fresh on /audits/new for case_03 L/C 4-file test
     await page.goto("/audits/new");
@@ -459,7 +468,7 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     await p27.getByRole("button", { name: /^Confirm$/i }).click();
     await expect(page.getByTestId("finding-card-R27")).toContainText(/Waived/i);
 
-    // E-FLOW-09: Clean case_01 -> AUDITED_PASS all green (uses 2nd of 2 free audits)
+    // E-FLOW-09: Clean case_01 -> AUDITED_PASS all green (uses 2nd of 10 free beta audits)
     await page.goto("/audits/new");
     const case01 = path.join(GOLDEN_DIR, "case_01_clean_tt");
     await page.getByTestId("audit-file-input").setInputFiles([
@@ -556,11 +565,11 @@ test.describe("TradeDocGuard Full-Stack E2E, Accessibility & Visual Verification
     // E-FLOW-10: /settings Locale/Currency decoupling + Boss-Pay Link opened in fresh incognito context + Reservation upgrade
     await page.getByRole("link", { name: "Quota & Privacy" }).click();
     await page.waitForURL(/\/settings/);
-    await expect(page.getByTestId("settings-plans-grid")).toContainText("$49");
+    await expect(page.getByTestId("settings-plans-grid")).toContainText("$9");
     await page.getByTestId("topbar-locale-btn").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-    await expect(page.getByTestId("settings-plans-grid")).toContainText("$49"); // Still USD!
-    await expect(page.getByTestId("settings-plans-grid")).not.toContainText("¥299");
+    await expect(page.getByTestId("settings-plans-grid")).toContainText("$9"); // Still USD!
+    await expect(page.getByTestId("settings-plans-grid")).not.toContainText("¥29");
     await page.getByTestId("topbar-locale-btn").click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
 

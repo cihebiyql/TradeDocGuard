@@ -151,10 +151,10 @@ def test_b_edge_09_cascade_collapse_gt5_and_free_column_calibration(isolated_app
         ac.close()
 
 
-def test_b_edge_13_elastic_buffer_40_to_44_and_17_deleted_master_decoupling(isolated_app: Any) -> None:
+def test_b_edge_13_elastic_buffer_30_to_33_and_17_deleted_master_decoupling(isolated_app: Any) -> None:
     ac, reg = register_user(isolated_app)
     wid = reg["user"]["workspace"]["id"]
-    _upgrade_ws(isolated_app, wid, "EXPORTER")  # 40 audits + 4 elastic = 44 cap
+    _upgrade_ws(isolated_app, wid, "EXPORTER")  # 30 audits + 3 elastic = 33 cap
     try:
         # B-EDGE-17: Bind master party, run audit, then DELETE master party -> historical audit still 200!
         mp = ac.post("/api/v1/masters/parties", json={"party_role": "CONSIGNEE", "canonical_name": "HARBORLINE AUTOMATION GMBH", "canonical_address": "HAFENSTRASSE 42, 20457 HAMBURG, GERMANY"}).json()
@@ -166,7 +166,7 @@ def test_b_edge_13_elastic_buffer_40_to_44_and_17_deleted_master_decoupling(isol
         hist = ac.get(f"/api/v1/audits/{aid}")
         assert hist.status_code == 200 and hist.json()["bound_master_removed"] is True
 
-        # B-EDGE-13: Set EXPORTER usage to 43/40 (1 buffer slot left), run 44th -> 200, 45th -> 402
+        # B-EDGE-13: Set EXPORTER usage to 32/30 (1 buffer slot left), run 33rd -> 200, 34th -> 402
         from app.models import SubscriptionQuota
 
         db = isolated_app.state.session_factory()
@@ -174,21 +174,21 @@ def test_b_edge_13_elastic_buffer_40_to_44_and_17_deleted_master_decoupling(isol
             db.info["workspace_id"] = wid
             q = db.execute(select(SubscriptionQuota)).scalars().first()
             assert q is not None
-            q.audits_used = 43
+            q.audits_used = 32
             db.commit()
         finally:
             db.close()
 
         q_info = ac.get("/api/v1/settings/quota").json()
-        assert q_info["in_elastic_buffer"] is True and q_info["effective_audit_cap"] == 44
+        assert q_info["in_elastic_buffer"] is True and q_info["effective_audit_cap"] == 33
 
-        aid44 = ac.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
-        upload_golden_case(ac, aid44, "case_01_clean_tt", [("CI_2026_001.pdf", "CI")])
-        assert ac.post(f"/api/v1/audits/{aid44}/run").status_code == 200
+        aid33 = ac.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
+        upload_golden_case(ac, aid33, "case_01_clean_tt", [("CI_2026_001.pdf", "CI")])
+        assert ac.post(f"/api/v1/audits/{aid33}/run").status_code == 200
 
-        aid45 = ac.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
-        upload_golden_case(ac, aid45, "case_01_clean_tt", [("CI_2026_001.pdf", "CI")])
-        assert ac.post(f"/api/v1/audits/{aid45}/run").status_code == 402
+        aid34 = ac.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
+        upload_golden_case(ac, aid34, "case_01_clean_tt", [("CI_2026_001.pdf", "CI")])
+        assert ac.post(f"/api/v1/audits/{aid34}/run").status_code == 402
     finally:
         ac.close()
 

@@ -294,6 +294,7 @@ export interface QuotaSettingsDTO {
   seats_limit: number;
   checkout_mode: "mor" | "reservation";
   l2_available: boolean;
+  l2_engine?: string;
   plans: PlanOptionDTO[];
 }
 

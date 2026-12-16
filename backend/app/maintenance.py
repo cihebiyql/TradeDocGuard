@@ -22,7 +22,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.config import settings, utc_now
 from app.database import build_engine, build_session_factory
 from app.models import AuditRun, WipeReceiptLog, Workspace
-from app.services.quota_service import refund_audit_quota_atomic
+from app.services.quota_service import refund_audit_quota_atomic, refund_l2_pages_atomic
 from app.services.wipe_service import run_scheduled_ttl_wipe
 
 logger = logging.getLogger("tradedocguard.maintenance")
@@ -146,13 +146,22 @@ def recover_abandoned_parsing_audits(db: Session) -> dict[str, Any]:
             if cur_anchor > cutoff:
                 continue
             ws = db.execute(select(Workspace).where(Workspace.id == ws_id)).scalars().first()
+            charged_l2 = int(cur_summary.get("_charged_l2_pages") or 0)
             if ws is not None and audit.quota_charged_period:
                 refund_audit_quota_atomic(db, ws, period_ym=audit.quota_charged_period)
+                if charged_l2 > 0:
+                    refund_l2_pages_atomic(db, ws, charged_l2, period_ym=audit.quota_charged_period)
             audit.status = "UPLOADING"
             audit.parsing_started_at = None
             audit.quota_charged_period = None
+            changed_summary = False
             if "_parsing_attempt_id" in cur_summary:
                 cur_summary.pop("_parsing_attempt_id", None)
+                changed_summary = True
+            if "_charged_l2_pages" in cur_summary:
+                cur_summary.pop("_charged_l2_pages", None)
+                changed_summary = True
+            if changed_summary:
                 audit.summary_json = cur_summary
                 flag_modified(audit, "summary_json")
             db.commit()

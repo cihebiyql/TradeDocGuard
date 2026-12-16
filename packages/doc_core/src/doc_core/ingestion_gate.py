@@ -6,24 +6,32 @@ import hashlib
 import io
 import os
 import posixpath
+import warnings
 import zipfile
 from pathlib import PurePosixPath, PureWindowsPath
 
 import openpyxl
 import pdfplumber
 import xlrd
+from PIL import Image
 from pypdf import PdfReader
 
 from doc_core.models import ExcelCellRef, GateReport
 
-ALLOWED_EXTENSIONS = {".pdf", ".xlsx", ".xls"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_EXTENSIONS = {".pdf", ".xlsx", ".xls", ".jpg", ".jpeg", ".png", ".webp"}
 PDF_MAGIC = b"%PDF-"
 ZIP_MAGIC = b"PK\x03\x04"
 OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+JPEG_MAGIC = b"\xff\xd8\xff"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+RIFF_MAGIC = b"RIFF"
+WEBP_MAGIC = b"WEBP"
 
 DEFAULT_MAX_BYTES = 20 * 1024 * 1024
 DEFAULT_MAX_ZIP_UNCOMPRESSED = 50 * 1024 * 1024
 DEFAULT_MAX_ZIP_ENTRIES = 200
+DEFAULT_MAX_IMAGE_PIXELS = 40_000_000
 
 
 def sanitize_filename(filename: str) -> str:
@@ -99,6 +107,60 @@ def inspect_file(
         return _blocked(safe_name, ext, sha, size, "EMPTY_FILE")
     if size > max_bytes:
         return _blocked(safe_name, ext, sha, size, "FILE_TOO_LARGE", [{"byte_size": size, "max_bytes": max_bytes}])
+
+    if ext in IMAGE_EXTENSIONS:
+        if ext in (".jpg", ".jpeg") and not data.startswith(JPEG_MAGIC):
+            return _blocked(safe_name, ext, sha, size, "INVALID_MAGIC_OR_FORMAT")
+        if ext == ".png" and not data.startswith(PNG_MAGIC):
+            return _blocked(safe_name, ext, sha, size, "INVALID_MAGIC_OR_FORMAT")
+        if ext == ".webp" and not (len(data) >= 12 and data[:4] == RIFF_MAGIC and data[8:12] == WEBP_MAGIC):
+            return _blocked(safe_name, ext, sha, size, "INVALID_MAGIC_OR_FORMAT")
+
+        prev_max_pixels = Image.MAX_IMAGE_PIXELS
+        Image.MAX_IMAGE_PIXELS = DEFAULT_MAX_IMAGE_PIXELS
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(data)) as im:
+                    w, h = im.size
+                    if w <= 0 or h <= 0 or (w * h) > DEFAULT_MAX_IMAGE_PIXELS:
+                        return _blocked(
+                            safe_name,
+                            ext,
+                            sha,
+                            size,
+                            "CORRUPT_IMAGE",
+                            [{"width": w, "height": h, "max_pixels": DEFAULT_MAX_IMAGE_PIXELS}],
+                        )
+                    im.verify()
+                with Image.open(io.BytesIO(data)) as im2:
+                    w2, h2 = im2.size
+                    if w2 <= 0 or h2 <= 0 or (w2 * h2) > DEFAULT_MAX_IMAGE_PIXELS:
+                        return _blocked(
+                            safe_name,
+                            ext,
+                            sha,
+                            size,
+                            "CORRUPT_IMAGE",
+                            [{"width": w2, "height": h2, "max_pixels": DEFAULT_MAX_IMAGE_PIXELS}],
+                        )
+                    im2.load()
+        except Exception:
+            return _blocked(safe_name, ext, sha, size, "CORRUPT_IMAGE")
+        finally:
+            Image.MAX_IMAGE_PIXELS = prev_max_pixels
+
+        return GateReport(
+            filename=safe_name,
+            extension=ext,
+            sha256_hash=sha,
+            byte_size=size,
+            gate_status="SCANNED_PENDING",
+            gate_error_code="IMAGE_REQUIRES_L2_OCR",
+            page_count=1,
+            extracted_text_chars=0,
+            requires_l2=True,
+        )
 
     if ext == ".pdf":
         if not data.startswith(PDF_MAGIC):

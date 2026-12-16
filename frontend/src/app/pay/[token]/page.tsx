@@ -22,35 +22,39 @@ interface PlanDisplayMeta {
   usdMonthly: number;
   cnyMonthly: number;
   auditsPerMonth: number;
+  ocrPagesPerMonth: number;
   seats: number;
 }
 
 const PLAN_METADATA: Record<string, PlanDisplayMeta> = {
   EXPORTER: {
     tierKey: "EXPORTER",
-    nameEn: "Exporter",
-    nameZh: "出口企业版",
-    usdMonthly: 49,
-    cnyMonthly: 299,
-    auditsPerMonth: 40,
+    nameEn: "Starter",
+    nameZh: "轻享版",
+    usdMonthly: 9,
+    cnyMonthly: 29,
+    auditsPerMonth: 30,
+    ocrPagesPerMonth: 30,
     seats: 2,
   },
   FORWARDER: {
     tierKey: "FORWARDER",
     nameEn: "Forwarder Pro",
     nameZh: "货代专业版",
-    usdMonthly: 149,
-    cnyMonthly: 899,
-    auditsPerMonth: 200,
+    usdMonthly: 29,
+    cnyMonthly: 129,
+    auditsPerMonth: 150,
+    ocrPagesPerMonth: 150,
     seats: 5,
   },
   ENTERPRISE: {
     tierKey: "ENTERPRISE",
-    nameEn: "Enterprise Desk",
-    nameZh: "大宗/集团版",
-    usdMonthly: 399,
-    cnyMonthly: 2499,
-    auditsPerMonth: 600,
+    nameEn: "Team",
+    nameZh: "团队版",
+    usdMonthly: 99,
+    cnyMonthly: 499,
+    auditsPerMonth: 500,
+    ocrPagesPerMonth: 500,
     seats: 20,
   },
 };
@@ -248,8 +252,8 @@ export default function BossPayPublicPage() {
                       <dt className="text-[var(--muted)]">{t("Monthly allowance", "月度额度")}</dt>
                       <dd className="m-0 font-mono-num font-semibold text-[var(--fg)]">
                         {t(
-                          `${planMeta.auditsPerMonth} shipments · ${planMeta.seats} seats`,
-                          `${planMeta.auditsPerMonth} 票 / 月 · ${planMeta.seats} 个席位`
+                          `${planMeta.auditsPerMonth} shipments · ${planMeta.ocrPagesPerMonth} OCR pages · ${planMeta.seats} seats`,
+                          `${planMeta.auditsPerMonth} 票 / 月 · ${planMeta.ocrPagesPerMonth} 页 OCR · ${planMeta.seats} 个席位`
                         )}
                       </dd>
                     </div>

@@ -7,22 +7,29 @@ import {
   ArrowRight,
   Calculator,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileSpreadsheet,
   FileText,
   Globe,
+  Image as ImageIcon,
   Mail,
   Play,
   ScanSearch,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { RULES_CATALOG, type RuleCategory } from "@/lib/rulesCatalog";
 import { StatusBadge } from "@/components/StatusBadge";
 
+const CORE_RULE_IDS = new Set(["R01", "R09", "R14", "R15", "R24", "R28"]);
+
 export default function LandingPage() {
   const router = useRouter();
   const { locale, toggleLocale, t } = useI18n();
   const [ruleFilter, setRuleFilter] = useState<"ALL" | RuleCategory>("ALL");
+  const [rulesExpanded, setRulesExpanded] = useState(false);
   const [billingRegion, setBillingRegion] = useState<"INTL_USD" | "CN_CNY">("INTL_USD");
   const [monthlyShipments, setMonthlyShipments] = useState<number>(25);
   const [errorRatePct, setErrorRatePct] = useState<number>(10);
@@ -33,6 +40,14 @@ export default function LandingPage() {
     if (ruleFilter === "ALL") return RULES_CATALOG;
     return RULES_CATALOG.filter((r) => r.category === ruleFilter);
   }, [ruleFilter]);
+
+  const isCollapsedAll = ruleFilter === "ALL" && !rulesExpanded;
+  const displayedRules = useMemo(() => {
+    if (isCollapsedAll) {
+      return RULES_CATALOG.filter((r) => CORE_RULE_IDS.has(r.id));
+    }
+    return filteredRules;
+  }, [isCollapsedAll, filteredRules]);
 
   const handleLaunchDemo = () => {
     router.push("/audits/demo");
@@ -108,8 +123,8 @@ export default function LandingPage() {
 
               <p className="text-[14px] sm:text-[15px] leading-[1.48] sm:leading-[1.6] text-[var(--fg-2)] max-w-xl m-0">
                 {t(
-                  "Compare invoices, packing lists, and draft bills of lading. See exactly where figures disagree in the original file and generate a ready-to-send correction request.",
-                  "把同一票货的发票、装箱单和提单草稿放在一起核对。自动找出金额、箱数、重量和客户信息差异，直接红框定位原件并生成中英文勘误清单。"
+                  "Compare invoices, packing lists, and draft bills of lading—across electronic PDFs, Excel files, scanned PDFs, and phone photos (JPG/PNG). See exact red-box evidence on the original file and generate a ready-to-send correction request.",
+                  "把同一票货的发票、装箱单和提单草稿放在一起核对，支持电子 PDF、Excel、扫描件 PDF 与手机拍照单据（JPG/PNG）。自动找出金额、箱数、重量和抬头差异，直接红框定位原件并生成中英文勘误清单。"
                 )}
               </p>
             </div>
@@ -234,7 +249,7 @@ export default function LandingPage() {
                   <span>{t("Check my documents", "核对我的单据")}</span>
                   <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="text-xs font-normal text-[var(--muted)]">
-                    ({t("2 free checks", "注册送 2 票")})
+                    {t("(10 free checks · Beta)", "（公测免费送 10 票）")}
                   </span>
                 </Link>
               </div>
@@ -248,8 +263,8 @@ export default function LandingPage() {
 
               <p className="text-xs text-[var(--fg-2)] border-t border-[var(--border-soft)] pt-2.5 m-0">
                 {t(
-                  "30 automated checks · Original-file evidence · Human review before submission",
-                  "30 项自动核对 · 原件红框定位 · 正式交单前人工复核"
+                  "30 automated checks · Electronic PDF, Excel, Scanned PDF & Phone Photos (JPG/PNG) · Human review before submission",
+                  "30 项自动核对 · 支持电子 PDF / Excel / 扫描件 PDF / 手机拍照（JPG/PNG）· 正式交单前人工复核"
                 )}
               </p>
             </div>
@@ -289,8 +304,8 @@ export default function LandingPage() {
                   </h3>
                   <p className="text-[13px] leading-relaxed text-[var(--fg-2)] m-0">
                     {t(
-                      "Upload the commercial invoice, packing list, and draft bill of lading together (plus a letter of credit or purchase order when applicable).",
-                      "把同一票货的商业发票、装箱单和提单草稿一起传进来，如有信用证或采购订单也可一并核对。"
+                      "Upload the commercial invoice, packing list, and draft bill of lading together—electronic PDF, Excel (.xlsx/.xls), scanned PDF, or mobile photo (JPG/PNG). Add an L/C or PO when applicable.",
+                      "把同一票货的商业发票、装箱单和提单草稿一起传进来，支持电子 PDF、Excel、扫描件 PDF 及手机拍照单据（JPG/PNG），如有信用证或采购订单也可一并核对。"
                     )}
                   </p>
                 </div>
@@ -302,21 +317,23 @@ export default function LandingPage() {
                       <FileText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                       {t("Commercial Invoice", "商业发票")}
                     </span>
-                    <span className="font-mono-num text-[11px] text-[var(--muted)]">PDF</span>
+                    <span className="font-mono-num text-[11px] text-[var(--muted)]">PDF / JPG / PNG</span>
                   </div>
                   <div className="flex items-center justify-between border-t border-[var(--border-soft)] pt-2 text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)]">
                       <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
                       {t("Packing List", "装箱单")}
                     </span>
-                    <span className="font-mono-num text-[11px] text-[var(--muted)]">Excel</span>
+                    <span className="font-mono-num text-[11px] text-[var(--muted)]">Excel (.xlsx)</span>
                   </div>
                   <div className="flex items-center justify-between border-t border-[var(--border-soft)] pt-2 text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-[var(--fg)]">
-                      <FileText className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                      <ImageIcon className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
                       {t("Draft Bill of Lading", "提单草稿")}
                     </span>
-                    <span className="font-mono-num text-[11px] text-[var(--muted)]">PDF</span>
+                    <span className="font-mono-num text-[11px] text-[var(--muted)]">
+                      {t("PDF / Scan / Photo", "电子 PDF / 扫描件 / 拍照")}
+                    </span>
                   </div>
                 </div>
               </article>
@@ -335,8 +352,8 @@ export default function LandingPage() {
                   </h3>
                   <p className="text-[13px] leading-relaxed text-[var(--fg-2)] m-0">
                     {t(
-                      "Select any mismatch to jump straight to the exact PDF red box or Excel cell, so you can verify figures in seconds.",
-                      "点选任意一条异常，右侧立即跳到对应的 PDF 红框或 Excel 单元格，不用再人工翻页对照。"
+                      "Select any mismatch to jump straight to the exact PDF or photo red box or Excel cell, so you can verify figures in seconds.",
+                      "点选任意一条异常，右侧立即跳到对应的 PDF / 拍照件红框或 Excel 单元格，不用再人工翻页对照。"
                     )}
                   </p>
                 </div>
@@ -466,7 +483,7 @@ export default function LandingPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="rules-matrix-grid">
-              {filteredRules.map((r) => (
+              {displayedRules.map((r) => (
                 <div
                   key={r.id}
                   data-testid={`rule-item-${r.id}`}
@@ -492,6 +509,35 @@ export default function LandingPage() {
                 </div>
               ))}
             </div>
+
+            {ruleFilter === "ALL" && (
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  data-testid="toggle-all-rules-btn"
+                  aria-expanded={rulesExpanded}
+                  onClick={() => setRulesExpanded((v) => !v)}
+                  className="tdg-btn py-2 px-4 text-xs"
+                >
+                  {rulesExpanded ? (
+                    <>
+                      <span>{t("Show fewer checks", "收起部分规则")}</span>
+                      <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {t(
+                          "Show all 30 checks (24 more)",
+                          "展开查看全部 30 项核对规则（其余 24 项）"
+                        )}
+                      </span>
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
         </section>
 
@@ -654,7 +700,10 @@ export default function LandingPage() {
                   {t("Pricing", "价格方案")}
                 </p>
                 <h2 className="text-2xl sm:text-[28px] font-bold tracking-[-0.015em] text-[var(--fg)] m-0">
-                  {t("Start with 2 free shipment checks", "注册即可免费核对 2 票单据")}
+                  {t(
+                    "Start free during public beta — 10 shipments/month",
+                    "公测期每月免费送 10 票（含扫描件 OCR）"
+                  )}
                 </h2>
                 <p className="text-xs text-[var(--muted)] m-0">
                   {t(
@@ -698,42 +747,74 @@ export default function LandingPage() {
               </div>
             </div>
 
+            {/* Public Beta Free Tier Strip */}
+            <div
+              data-testid="pricing-free-beta-bar"
+              className="rounded-lg border border-[var(--accent)]/40 bg-[var(--surface-warm)]/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <span>{t("Free Public Beta", "公测免费版")}</span>
+                  </span>
+                  <span className="font-mono-num text-lg font-bold text-[var(--fg)]">
+                    {billingRegion === "INTL_USD" ? "$0" : "¥0"}
+                  </span>
+                  <span className="text-xs text-[var(--muted)]">{t("/ month", "/ 月")}</span>
+                </div>
+                <p className="text-xs text-[var(--fg-2)] m-0">
+                  {t(
+                    "10 shipments / month + 10 scanned & photo OCR pages · No credit card required · One-click sample shipment included",
+                    "每月免费 10 票 + 10 页扫描件/拍照 OCR · 无需绑卡 · 支持一键载入示例单据"
+                  )}
+                </p>
+              </div>
+              <Link
+                href={`/login?from=pricing&region=${billingRegion}`}
+                data-testid="pricing-cta-FREE"
+                className="tdg-btn tdg-btn-primary min-h-[40px] py-2 px-4 text-xs no-underline shrink-0 whitespace-nowrap"
+              >
+                {t("Start free (10 checks)", "免费注册领 10 票")}
+              </Link>
+            </div>
+
             <div className="grid gap-4 md:grid-cols-3" data-testid="pricing-grid">
               {[
                 {
                   tier: "EXPORTER",
-                  name: t("Exporter", "出口企业版"),
-                  price: billingRegion === "INTL_USD" ? "$49" : "¥299",
+                  name: t("Starter", "轻享版"),
+                  price: billingRegion === "INTL_USD" ? "$9" : "¥29",
                   unit: t("/ month", "/ 月"),
-                  audits: t("40 shipments / month (+10% buffer)", "40 票 / 月（含 10% 弹性缓冲）"),
+                  audits: t("30 shipments / month (+10% buffer)", "30 票 / 月（含 10% 弹性缓冲）"),
                   ocr: t(
-                    "L1 electronic PDF & Excel included · Scanned OCR available on request / coming soon",
-                    "含电子版 PDF 与 Excel 核对 · 扫描件 OCR 即将上线（可按需预约）"
+                    "30 scanned & photo OCR pages / month included (PDF, Excel, JPG/PNG)",
+                    "含 30 页/月扫描件与拍照单据 OCR（电子 PDF / Excel / JPG / PNG 全支持）"
                   ),
                   extra: t("2 team seats · Configurable retention window", "2 个团队席位 · 支持自定义原件留存周期"),
                 },
                 {
                   tier: "FORWARDER",
                   name: t("Forwarder Pro", "货代专业版"),
-                  price: billingRegion === "INTL_USD" ? "$149" : "¥899",
+                  price: billingRegion === "INTL_USD" ? "$29" : "¥129",
                   unit: t("/ month", "/ 月"),
-                  audits: t("200 shipments / month (+10% buffer)", "200 票 / 月（含 10% 弹性缓冲）"),
+                  audits: t("150 shipments / month (+10% buffer)", "150 票 / 月（含 10% 弹性缓冲）"),
                   ocr: t(
-                    "L1 electronic PDF & Excel included · Scanned OCR available on request / coming soon",
-                    "含电子版 PDF 与 Excel 核对 · 扫描件 OCR 即将上线（可按需预约）"
+                    "150 scanned & photo OCR pages / month included (PDF, Excel, JPG/PNG)",
+                    "含 150 页/月扫描件与拍照单据 OCR（电子 PDF / Excel / JPG / PNG 全支持）"
                   ),
                   extra: t("5 team seats · White-label correction list & draft PDF", "5 个团队席位 · 白牌勘误清单与复核草稿 PDF"),
                   featured: true,
                 },
                 {
                   tier: "ENTERPRISE",
-                  name: t("Enterprise Desk", "大宗/集团版"),
-                  price: billingRegion === "INTL_USD" ? "$399" : "¥2,499",
+                  name: t("Team", "团队版"),
+                  price: billingRegion === "INTL_USD" ? "$99" : "¥499",
                   unit: t("/ month", "/ 月"),
-                  audits: t("600 shipments / month (+10% buffer)", "600 票 / 月（含 10% 弹性缓冲）"),
+                  audits: t("500 shipments / month (+10% buffer)", "500 票 / 月（含 10% 弹性缓冲）"),
                   ocr: t(
-                    "L1 electronic PDF & Excel included · Scanned OCR available on request / coming soon",
-                    "含电子版 PDF 与 Excel 核对 · 扫描件 OCR 即将上线（可按需预约）"
+                    "500 scanned & photo OCR pages / month included (PDF, Excel, JPG/PNG)",
+                    "含 500 页/月扫描件与拍照单据 OCR（电子 PDF / Excel / JPG / PNG 全支持）"
                   ),
                   extra: t("20 team seats · Custom retention & white-label", "20 个团队席位 · 定制留存与白牌输出"),
                 },
@@ -780,7 +861,7 @@ export default function LandingPage() {
                     data-testid={`pricing-cta-${plan.tier}`}
                     className={`tdg-btn min-h-[44px] py-3 w-full no-underline ${plan.featured ? "tdg-btn-primary" : ""}`}
                   >
-                    {t("Start with 2 free checks", "免费注册试用 2 票")}
+                    {t("Start free (10 checks)", "免费注册领 10 票")}
                   </Link>
                 </div>
               ))}

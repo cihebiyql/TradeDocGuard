@@ -33,18 +33,446 @@ def _union_pdf_rects(rects: list[PdfNormRect]) -> PdfNormRect | None:
 
 
 def _find_text_anchor(doc: ParsedDocument, needle: str) -> SourceAnchor | None:
-    n_up = needle.strip().upper()
-    if not n_up:
-        return None
+    anchor, _ = _find_block_anchor(doc, needle)
+    return anchor
+
+
+def _reconstruct_physical_lines(doc: ParsedDocument) -> list[str]:
+    """Combine full_text lines with y-band grouped TextBlock lines (handles word-level L2 OCR)."""
+    lines: list[str] = []
+    seen: set[str] = set()
+
+    def _add(ln: str) -> None:
+        cleaned = " ".join(ln.split()).strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            lines.append(cleaned)
+
+    for raw_ln in (doc.full_text or "").splitlines():
+        _add(raw_ln)
+
+    # Group PDF TextBlocks by physical page and horizontal band so word-level OCR reconstructs inline KVs
+    pdf_blocks = [b for b in doc.text_blocks if isinstance(b.anchor, PdfNormRect) and b.text.strip()]
+    by_page: dict[int, list[TextBlock]] = {}
+    for b in pdf_blocks:
+        assert isinstance(b.anchor, PdfNormRect)
+        by_page.setdefault(b.anchor.page, []).append(b)
+
+    for page in sorted(by_page.keys()):
+        pblocks = sorted(
+            by_page[page],
+            key=lambda blk: (
+                (blk.anchor.y0 + blk.anchor.y1) / 2.0 if isinstance(blk.anchor, PdfNormRect) else 0.0,
+                blk.anchor.x0 if isinstance(blk.anchor, PdfNormRect) else 0.0,
+            ),
+        )
+        bands: list[tuple[float, list[TextBlock]]] = []
+        for blk in pblocks:
+            assert isinstance(blk.anchor, PdfNormRect)
+            ym = (blk.anchor.y0 + blk.anchor.y1) / 2.0
+            placed = False
+            for idx_b, (band_y, blist) in enumerate(bands):
+                if abs(ym - band_y) <= 0.015:
+                    blist.append(blk)
+                    new_y = sum((x.anchor.y0 + x.anchor.y1) / 2.0 for x in blist if isinstance(x.anchor, PdfNormRect)) / len(blist)
+                    bands[idx_b] = (new_y, blist)
+                    placed = True
+                    break
+            if not placed:
+                bands.append((ym, [blk]))
+        for _, blist in bands:
+            blist.sort(key=lambda blk: blk.anchor.x0 if isinstance(blk.anchor, PdfNormRect) else 0.0)
+            _add(" ".join(blk.text.strip() for blk in blist if blk.text.strip()))
+
+    return lines
+
+
+def _find_block_anchor(
+    doc: ParsedDocument,
+    needle: str,
+    *,
+    label_hint: str | None = None,
+) -> tuple[SourceAnchor | None, TextBlock | None]:
+    """Match a value back to the most accurate TextBlock / PdfNormRect anchor in doc."""
+    n_up = " ".join((needle or "").strip().upper().split())
+    if not n_up or not doc.text_blocks:
+        return None, None
+
+    hint_up = " ".join((label_hint or "").strip().upper().split()) if label_hint else ""
+
+    # 1. Context-aware match when a label hint is provided (avoids colliding repeated numbers like "88")
+    if hint_up:
+        for b in doc.text_blocks:
+            t_up = " ".join(b.text.upper().split())
+            if hint_up in t_up and n_up in t_up:
+                return b.anchor, b
+        hint_blocks = [b for b in doc.text_blocks if hint_up in b.text.upper() and isinstance(b.anchor, PdfNormRect)]
+        for hb in hint_blocks:
+            assert isinstance(hb.anchor, PdfNormRect)
+            h_ym = (hb.anchor.y0 + hb.anchor.y1) / 2.0
+            best_b: TextBlock | None = None
+            best_dx = 1e9
+            for b in doc.text_blocks:
+                if not isinstance(b.anchor, PdfNormRect) or b.anchor.page != hb.anchor.page:
+                    continue
+                b_ym = (b.anchor.y0 + b.anchor.y1) / 2.0
+                if abs(b_ym - h_ym) <= 0.025 and n_up in b.text.upper():
+                    dx = b.anchor.x0 - hb.anchor.x0
+                    if dx >= -0.02 and dx < best_dx:
+                        best_dx = dx
+                        best_b = b
+            if best_b is not None:
+                return best_b.anchor, best_b
+
+    # 2. Exact block match
     for b in doc.text_blocks:
-        if n_up in b.text.upper():
-            return b.anchor
-    # Fallback: first token of needle
-    first = n_up.split()[0]
+        if " ".join(b.text.strip().upper().split()) == n_up:
+            return b.anchor, b
+
+    # 3. Direct substring match
+    for b in doc.text_blocks:
+        if n_up in " ".join(b.text.upper().split()):
+            return b.anchor, b
+
+    # 4. Multi-token union on same physical PDF line
+    tokens = [tok for tok in n_up.split() if tok]
+    if len(tokens) > 1:
+        matched_blocks: list[TextBlock] = []
+        for tok in tokens:
+            for b in doc.text_blocks:
+                if tok in b.text.upper():
+                    matched_blocks.append(b)
+                    break
+        pdf_rects = [b.anchor for b in matched_blocks if isinstance(b.anchor, PdfNormRect)]
+        if pdf_rects:
+            return _union_pdf_rects(pdf_rects), matched_blocks[0]
+
+    # 5. Fallback: first token match
+    first = tokens[0]
     for b in doc.text_blocks:
         if first in b.text.upper():
-            return b.anchor
-    return doc.text_blocks[0].anchor if doc.text_blocks else None
+            return b.anchor, b
+
+    # 6. Final fallback: first valid PdfNormRect or first TextBlock
+    for b in doc.text_blocks:
+        if isinstance(b.anchor, PdfNormRect):
+            return b.anchor, b
+    return doc.text_blocks[0].anchor, doc.text_blocks[0]
+
+
+def _bind_field_anchor(
+    payload: TradeDocumentPayload,
+    doc: ParsedDocument,
+    field: str,
+    needle: str,
+    *,
+    label_hint: str | None = None,
+) -> None:
+    anchor, blk = _find_block_anchor(doc, needle, label_hint=label_hint)
+    if anchor is not None:
+        payload.anchors[field] = anchor
+    if doc.parse_tier == "L2" or (blk is not None and blk.source == "L2_OCR"):
+        payload.sources[field] = "L2_OCR"
+        payload.confidence[field] = blk.confidence if blk is not None else (doc.avg_confidence if doc.avg_confidence is not None else 0.85)
+
+
+_INLINE_NEXT_LABEL_RE = (
+    r"(?=\s+(?:"
+    r"B/L\s*NO\.?|BL\s*NO\.?|INVOICE\s*NO\.?|INV\s*NO\.?|L/C\s*NO\.?|LC\s*NO\.?|"
+    r"PORT\s+OF\s+LOADING(?:\s*\(POL\))?|POL|PORT\s+OF\s+DISCHARGE(?:\s*\(POD\))?|POD|"
+    r"SHIPPED\s+ON\s+BOARD\s*DATE|ON\s*BOARD\s*DATE|ISSUE\s*DATE|INVOICE\s*DATE|PACKING\s*DATE|"
+    r"LATEST\s*SHIPMENT\s*DATE|EXPIRY\s*DATE|"
+    r"SHIPPER(?:\s*/\s*EXPORTER)?|EXPORTER|SELLER|CONSIGNEE|BUYER|APPLICANT|NOTIFY\s*PARTY|"
+    r"INCOTERMS|TRADE\s*TERMS|FREIGHT\s*TERMS|CURRENCY|SHIPPING\s*MARKS|MARKS|"
+    r"DESCRIPTION(?:\s+OF\s+GOODS)?|"
+    r"TOTAL(?:\s+(?:PACKAGES|CARTONS|CTNS|PKGS|GROSS\s*WEIGHT|NET\s*WEIGHT|GW|NW|CBM|VOLUME|MEASUREMENT|AMOUNT))?|"
+    r"GRAND\s*TOTAL|GROSS\s*WEIGHT|NET\s*WEIGHT|G\.W\.|N\.W\.|GW|NW|CBM|VOLUME|MEASUREMENT|PACKAGES|CARTONS"
+    r")\s*[:：]|\s*[|;]\s*|$)"
+)
+
+
+def _normalize_weight_unit(raw_u: str | None, default: str = "kg") -> str:
+    if not raw_u:
+        return default
+    low = raw_u.strip().lower()
+    if low.startswith("lb"):
+        return "lbs"
+    if low.startswith("kg"):
+        return "kg"
+    if low in ("mt", "ton", "tons"):
+        return "mt"
+    if low == "g":
+        return "g"
+    return default
+
+
+def _inline_kv_ocr_fallback(doc: ParsedDocument, payload: TradeDocumentPayload) -> None:
+    """Extract multiple inline key-value fields per line from plain-text or L2 OCR documents."""
+    lines = _reconstruct_physical_lines(doc)
+    if not lines:
+        return
+
+    for ln in lines:
+        if payload.bl_no is None:
+            m = re.search(r"\b(?:B/L|BL)\s*NO\.?\s*[:：]\s*([^\s|;,]+)", ln, re.IGNORECASE)
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.bl_no = val
+                    _bind_field_anchor(payload, doc, "bl_no", val, label_hint="B/L")
+
+        if payload.invoice_no is None:
+            m = re.search(r"\b(?:INVOICE|INV|PO|ORDER)\s*NO\.?\s*[:：]\s*([^\s|;,]+)", ln, re.IGNORECASE)
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.invoice_no = val
+                    _bind_field_anchor(payload, doc, "invoice_no", val, label_hint="INVOICE")
+
+        if payload.lc_no is None:
+            m = re.search(r"\b(?:L/C|LC)\s*(?:NO\.?|REF(?:ERENCE)?)\s*[:：]\s*([^\s|;,]+)", ln, re.IGNORECASE)
+            if m:
+                val = m.group(1).strip()
+                if val and val.upper() not in ("N/A", "NONE", "-"):
+                    payload.lc_no = val
+                    _bind_field_anchor(payload, doc, "lc_no", val, label_hint="L/C")
+
+        if payload.pol is None:
+            m = re.search(
+                r"\b(?:PORT\s+OF\s+LOADING(?:\s*\(POL\))?|POL)\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip(" ,;-")
+                if val:
+                    payload.pol = val
+                    _bind_field_anchor(payload, doc, "pol", val, label_hint="POL")
+
+        if payload.pod is None:
+            m = re.search(
+                r"\b(?:PORT\s+OF\s+DISCHARGE(?:\s*\(POD\))?|POD)\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip(" ,;-")
+                if val:
+                    payload.pod = val
+                    _bind_field_anchor(payload, doc, "pod", val, label_hint="POD")
+
+        if payload.shipper is None:
+            m = re.search(
+                r"\b(?:SHIPPER(?:\s*/\s*EXPORTER)?|EXPORTER|SELLER)\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.shipper = val
+                    _bind_field_anchor(payload, doc, "shipper", val, label_hint="SHIPPER")
+
+        if payload.consignee is None:
+            m = re.search(
+                r"\b(?:CONSIGNEE|BUYER|APPLICANT)\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.consignee = val
+                    _bind_field_anchor(payload, doc, "consignee", val, label_hint="CONSIGNEE")
+
+        if payload.notify_party is None:
+            m = re.search(
+                r"\bNOTIFY\s*PARTY\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.notify_party = val
+                    _bind_field_anchor(payload, doc, "notify_party", val, label_hint="NOTIFY")
+
+        if payload.incoterms is None:
+            m = re.search(
+                r"\b(?:INCOTERMS|TRADE\s*TERMS)\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.incoterms = val
+                    _bind_field_anchor(payload, doc, "incoterms", val, label_hint="INCOTERMS")
+
+        if payload.freight_terms is None:
+            m = re.search(
+                r"\bFREIGHT\s*TERMS\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.freight_terms = val
+                    _bind_field_anchor(payload, doc, "freight_terms", val, label_hint="FREIGHT")
+
+        if payload.currency is None:
+            m = re.search(r"\bCURRENCY\s*[:：]\s*([A-Z]{3})\b", ln, re.IGNORECASE)
+            if m and m.group(1).upper() in ISO_4217_CODES:
+                val = m.group(1).upper()
+                payload.currency = val
+                _bind_field_anchor(payload, doc, "currency", val, label_hint="CURRENCY")
+
+        if payload.shipping_marks is None:
+            m = re.search(
+                r"\b(?:SHIPPING\s*MARKS|MARKS)\s*[:：]\s*(.+?)" + _INLINE_NEXT_LABEL_RE,
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.shipping_marks = val
+                    _bind_field_anchor(payload, doc, "shipping_marks", val, label_hint="MARKS")
+
+        if payload.on_board_date is None:
+            m = re.search(
+                r"\b(?:SHIPPED\s+)?ON\s*BOARD\s*DATE\s*[:：]\s*([0-9A-Za-z\-/]+(?:\s+[A-Za-z]{3,9}\s+\d{4})?)",
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.on_board_date = val
+                    _bind_field_anchor(payload, doc, "on_board_date", val, label_hint="BOARD")
+
+        if payload.issue_date is None:
+            m = re.search(
+                r"\bISSUE\s*DATE\s*[:：]\s*([0-9A-Za-z\-/]+(?:\s+[A-Za-z]{3,9}\s+\d{4})?)",
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.issue_date = val
+                    _bind_field_anchor(payload, doc, "issue_date", val, label_hint="ISSUE")
+
+        if payload.invoice_date is None:
+            m = re.search(
+                r"\b(?:INVOICE|ORDER)\s*DATE\s*[:：]\s*([0-9A-Za-z\-/]+(?:\s+[A-Za-z]{3,9}\s+\d{4})?)",
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.invoice_date = val
+                    _bind_field_anchor(payload, doc, "invoice_date", val, label_hint="DATE")
+
+        if payload.packing_date is None:
+            m = re.search(
+                r"\bPACKING\s*DATE\s*[:：]\s*([0-9A-Za-z\-/]+(?:\s+[A-Za-z]{3,9}\s+\d{4})?)",
+                ln,
+                re.IGNORECASE,
+            )
+            if m:
+                val = m.group(1).strip()
+                if val:
+                    payload.packing_date = val
+                    _bind_field_anchor(payload, doc, "packing_date", val, label_hint="PACKING")
+
+        if payload.stated_total_cartons is None:
+            m_pkg = re.search(
+                r"\b(?:TOTAL\s*(?:PACKAGES|CARTONS|CTNS|PKGS)|PACKAGES|CARTONS|TOTAL)\s*[:：]\s*"
+                r"([0-9][0-9.,]*)\s*(CARTONS?|CTNS?|PKGS?|PACKAGES?|PALLETS?|PLTS?|BOXES?|CASES?|BAGS?|DRUMS?|CRATES?)\b",
+                ln,
+                re.IGNORECASE,
+            )
+            if m_pkg:
+                raw_num = m_pkg.group(1).strip()
+                raw_unit = m_pkg.group(2).strip().upper()
+                num, _ = _parse_num_and_unit(raw_num)
+                if num is not None:
+                    payload.stated_total_cartons = num
+                    payload.package_unit = raw_unit
+                    _bind_field_anchor(payload, doc, "stated_total_cartons", raw_num, label_hint="TOTAL")
+            else:
+                m_pkg2 = re.search(
+                    r"\bTOTAL\s*(?:PACKAGES|CARTONS|CTNS|PKGS)\s*[:：]\s*([0-9][0-9.,]*)\b",
+                    ln,
+                    re.IGNORECASE,
+                )
+                if m_pkg2:
+                    raw_num = m_pkg2.group(1).strip()
+                    num, _ = _parse_num_and_unit(raw_num)
+                    if num is not None:
+                        payload.stated_total_cartons = num
+                        payload.package_unit = payload.package_unit or "CTNS"
+                        _bind_field_anchor(payload, doc, "stated_total_cartons", raw_num, label_hint="CARTONS")
+
+        if payload.stated_total_gw is None:
+            m_gw = re.search(
+                r"\b(?:TOTAL\s*)?(?:GROSS\s*WEIGHT|G\.W\.|GW)\s*[:：]\s*([0-9][0-9.,]*)\s*(KGS?|LBS?|MT|TONS?|G)?\b",
+                ln,
+                re.IGNORECASE,
+            )
+            if m_gw:
+                raw_num = m_gw.group(1).strip()
+                num, _ = _parse_num_and_unit(raw_num)
+                if num is not None:
+                    payload.stated_total_gw = num
+                    payload.gw_unit = _normalize_weight_unit(m_gw.group(2), payload.gw_unit)
+                    _bind_field_anchor(payload, doc, "stated_total_gw", raw_num, label_hint="GW")
+
+        if payload.stated_total_nw is None:
+            m_nw = re.search(
+                r"\b(?:TOTAL\s*)?(?:NET\s*WEIGHT|N\.W\.|NW)\s*[:：]\s*([0-9][0-9.,]*)\s*(KGS?|LBS?|MT|TONS?|G)?\b",
+                ln,
+                re.IGNORECASE,
+            )
+            if m_nw:
+                raw_num = m_nw.group(1).strip()
+                num, _ = _parse_num_and_unit(raw_num)
+                if num is not None:
+                    payload.stated_total_nw = num
+                    payload.nw_unit = _normalize_weight_unit(m_nw.group(2), payload.nw_unit)
+                    _bind_field_anchor(payload, doc, "stated_total_nw", raw_num, label_hint="NW")
+
+        if payload.stated_total_cbm is None:
+            m_cbm = re.search(
+                r"\b(?:TOTAL\s*)?(?:MEASUREMENT|VOLUME|CBM)\s*[:：]\s*([0-9][0-9.,]*)(?:\s*(?:CBM|M3))?\b",
+                ln,
+                re.IGNORECASE,
+            )
+            if m_cbm:
+                raw_num = m_cbm.group(1).strip()
+                num, _ = _parse_num_and_unit(raw_num)
+                if num is not None:
+                    payload.stated_total_cbm = num
+                    _bind_field_anchor(payload, doc, "stated_total_cbm", raw_num, label_hint="CBM")
+
+        if payload.stated_grand_total is None and payload.doc_type in ("CI", "PO"):
+            m_gt = re.search(
+                r"\b(?:GRAND\s*TOTAL|TOTAL\s*AMOUNT|INVOICE\s*TOTAL)\s*[:：]\s*(?:([A-Z]{3})\s*)?([$€£¥￥]?\s*[0-9][0-9.,]*)",
+                ln,
+                re.IGNORECASE,
+            )
+            if m_gt:
+                raw_num = m_gt.group(2).strip()
+                num, u = _parse_num_and_unit(raw_num)
+                if num is not None:
+                    payload.stated_grand_total = num
+                    curr = (m_gt.group(1) or u or "").upper()
+                    if curr in ISO_4217_CODES and payload.currency is None:
+                        payload.currency = curr
+                    _bind_field_anchor(payload, doc, "stated_grand_total", raw_num, label_hint="TOTAL")
 
 
 def _extract_meta_pairs_from_pdf(doc: ParsedDocument) -> tuple[dict[str, str], dict[str, SourceAnchor]]:
@@ -782,6 +1210,7 @@ def _map_pdf_commercial_doc(doc: ParsedDocument, doc_type: DocType = "CI") -> Tr
     # Borderless text fallback if ruled tables yielded 0 line items
     if not payload.line_items:
         _borderless_pdf_fallback(doc, payload)
+    _inline_kv_ocr_fallback(doc, payload)
 
     if doc_type == "PO" and payload.stated_grand_total and not payload.max_amount:
         payload.max_amount = payload.stated_grand_total
@@ -1099,6 +1528,8 @@ def _map_bl_pdf(doc: ParsedDocument) -> TradeDocumentPayload:
             payload.stated_total_cbm = num
             if anc:
                 payload.anchors["stated_total_cbm"] = anc
+
+    _inline_kv_ocr_fallback(doc, payload)
     return payload
 
 
@@ -1159,6 +1590,8 @@ def _map_lc_pdf(doc: ParsedDocument) -> TradeDocumentPayload:
             m = re.search(r"(\d+)\s*DAY", v.upper())
             if m:
                 payload.presentation_days = int(m.group(1))
+
+    _inline_kv_ocr_fallback(doc, payload)
     return payload
 
 
@@ -1405,6 +1838,39 @@ def map_parsed_document(
         payload = _map_lc_pdf(doc)
     else:
         payload = _map_excel_trade_doc(doc, doc_type="PO") if is_excel else _map_pdf_commercial_doc(doc, doc_type="PO")
+
+    if doc.parse_tier == "L2":
+        default_conf = doc.avg_confidence if doc.avg_confidence is not None else 0.85
+        for fld in (
+            "invoice_no",
+            "invoice_date",
+            "packing_date",
+            "bl_no",
+            "on_board_date",
+            "issue_date",
+            "lc_no",
+            "latest_shipment_date",
+            "expiry_date",
+            "shipper",
+            "consignee",
+            "notify_party",
+            "pol",
+            "pod",
+            "incoterms",
+            "freight_terms",
+            "currency",
+            "shipping_marks",
+            "goods_summary",
+            "stated_grand_total",
+            "max_amount",
+            "stated_total_cartons",
+            "stated_total_gw",
+            "stated_total_nw",
+            "stated_total_cbm",
+        ):
+            if getattr(payload, fld) is not None and fld not in payload.sources:
+                payload.sources[fld] = "L2_OCR"
+                payload.confidence[fld] = default_conf
 
     if parser_overrides:
         payload = apply_parser_overrides(payload, parser_overrides)

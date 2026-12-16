@@ -570,7 +570,7 @@ def test_p0_08_and_09_maintenance_cycle_retention_impact_and_clean_wipe_metadata
                     workspace_id=wid,
                     period_ym="2026-11",
                     audits_used=5,
-                    audits_limit=40,
+                    audits_limit=30,
                     l2_pages_used=0,
                     l2_pages_limit=30,
                     seats_limit=2,
@@ -840,18 +840,30 @@ def test_p0_14_production_config_fail_fast(monkeypatch: pytest.MonkeyPatch, tmp_
         settings.cookie_secure = orig_cookie
 
 
-def test_p0_15_p1_21_p1_23_p1_24_billing_reservations_honest_l2_boss_pay_health_and_demo(isolated_app: Any) -> None:
+def test_p0_15_p1_21_p1_23_p1_24_billing_reservations_honest_l2_boss_pay_health_and_demo(
+    isolated_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     ac, reg = register_user(isolated_app, email="p015@test.com", billing_region="INTL_USD")
     wid = reg["user"]["workspace"]["id"]
     pub = AuthedClient(isolated_app)
     try:
-        # 1) Honest l2_available=False even if l2_vision_api_key is set; checkout_mode='mor' ONLY when BOTH key & base_url set
-        settings.l2_vision_api_key = "fake-key-no-adapter"
+        # 1) Honest l2_available=False when BOTH cloud API key is empty AND local Tesseract is disabled;
+        #    checkout_mode='mor' ONLY when BOTH mor_api_key & mor_checkout_base_url are set
+        monkeypatch.setattr(settings, "l2_vision_api_key", "")
+        monkeypatch.setattr(settings, "l2_enable_local_tesseract", False)
         settings.mor_api_key = "mor-key-only"
         settings.mor_checkout_base_url = ""
         q1 = ac.get("/api/v1/settings/quota").json()
         assert q1["l2_available"] is False
+        assert q1["l2_engine"] == "none"
         assert q1["checkout_mode"] == "reservation"
+
+        # When cloud vision key + endpoint are configured -> honest l2_available=True with engine='cloud_vision'
+        monkeypatch.setattr(settings, "l2_vision_api_key", "sk-test-cloud-vision-secret")
+        q_cloud = ac.get("/api/v1/settings/quota").json()
+        assert q_cloud["l2_available"] is True
+        assert q_cloud["l2_engine"] == "cloud_vision"
+        assert "sk-test-cloud-vision-secret" not in str(q_cloud)
 
         # Checkout in reservation mode MUST persist UpgradeReservation in DB!
         ck = ac.post("/api/v1/billing/checkout", json={"plan_code": "EXPORTER_USD", "contact_email": "buyer@corp.test"})
@@ -879,7 +891,7 @@ def test_p0_15_p1_21_p1_23_p1_24_billing_reservations_honest_l2_boss_pay_health_
         assert bp_data["p0_intercepted_count"] == 0
         assert bp_data["estimated_savings_range"] == ""
         assert bp_data["plan_name"] == "Forwarder"
-        assert bp_data["monthly_price"] == 149
+        assert bp_data["monthly_price"] == 29
         assert bp_data["currency"] == "USD"
 
         pub_bp = pub.get(bp_data["url_path"])
@@ -887,9 +899,9 @@ def test_p0_15_p1_21_p1_23_p1_24_billing_reservations_honest_l2_boss_pay_health_
         pb = pub_bp.json()
         assert pb["p0_intercepted_count"] == 0
         assert pb["estimated_savings_range"] == ""
-        assert pb["plan_name"] == "Forwarder" and pb["monthly_price"] == 149 and pb["currency"] == "USD"
+        assert pb["plan_name"] == "Forwarder" and pb["monthly_price"] == 29 and pb["currency"] == "USD"
 
-        # 3) Deep /health check verifies DB, storage, demo fixtures, CJK fonts without leaking paths/secrets
+        # 3) Deep /health check verifies DB, storage, demo fixtures, CJK fonts, l2_ocr without leaking paths/secrets
         h = pub.get("/health")
         assert h.status_code == 200
         hj = h.json()
@@ -898,8 +910,27 @@ def test_p0_15_p1_21_p1_23_p1_24_billing_reservations_honest_l2_boss_pay_health_
         assert hj["checks"]["storage"]["ok"] is True
         assert hj["checks"]["demo_fixtures"]["ok"] is True
         assert hj["checks"]["pdf_fonts"]["cjk_ready"] is True
+        assert hj["checks"]["l2_ocr"]["ok"] is True
+        assert hj["checks"]["l2_ocr"]["cloud_vision"] is True
+        assert hj["checks"]["l2_ocr"]["model"] == settings.l2_vision_model
         assert "mor-key-only" not in h.text
+        assert "sk-test-cloud-vision-secret" not in h.text
         assert str(isolated_app.state.storage_dir) not in h.text
+
+        # When L2 is completely unavailable, /health MUST still stay 200 ok!
+        monkeypatch.setattr(settings, "l2_vision_api_key", "")
+        monkeypatch.setattr(settings, "l2_enable_local_tesseract", False)
+        h_nol2 = pub.get("/health")
+        assert h_nol2.status_code == 200
+        h_nol2_j = h_nol2.json()
+        assert h_nol2_j["status"] == "ok"
+        assert h_nol2_j["checks"]["l2_ocr"] == {
+            "ok": False,
+            "engine": "none",
+            "local_tesseract": False,
+            "cloud_vision": False,
+            "model": "",
+        }
 
         # 4) Demo audit exposes dynamic status, audit_outcome, coverage_status, story_steps, enriched demo-doc-* IDs
         dm = pub.get("/api/v1/demo/audit").json()

@@ -13,6 +13,7 @@ import re
 import time
 import uuid
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
@@ -35,8 +36,16 @@ from app.models import (
 )
 from app.routers.demo import build_byte_range_response
 from app.security import reject_dangerous_html, sanitize_search_query
+from app.services.demo_service import DEMO_CASE_DIR, SCANNED_CASE_DIR
 from app.services.parse_pool import build_excel_sheet_preview, run_parse_and_evaluate_async
-from app.services.quota_service import consume_audit_quota_atomic, current_period_ym, refund_audit_quota_atomic
+from app.services.quota_service import (
+    consume_audit_quota_atomic,
+    consume_l2_pages_atomic,
+    current_period_ym,
+    get_or_create_quota,
+    refund_audit_quota_atomic,
+    refund_l2_pages_atomic,
+)
 from app.services.storage import (
     delete_isolated_blob,
     read_upload_bounded,
@@ -47,6 +56,7 @@ from app.services.storage import (
 from app.services.wipe_service import wipe_single_audit
 from doc_core.errors import InvalidPageRangeError
 from doc_core.ingestion_gate import inspect_file
+from doc_core.l2_adapters import l2_runtime_status
 from doc_core.slicing import parse_and_validate_page_ranges
 from trade_domain.amendment import generate_amendment_notice
 from trade_domain.effective import (
@@ -75,7 +85,46 @@ router = APIRouter(prefix="/api/v1/audits", tags=["audits"])
 EXTERNAL_DOC_TYPES = {"BL", "DRAFT_BL", "LC", "PO"}
 INTERNAL_DOC_TYPES = {"CI", "PL"}
 ALLOWED_DOC_TYPES = {"CI", "PL", "BL", "PO", "LC"}
+_VISUAL_DOC_EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png", ".webp")
+_STREAMABLE_MEDIA_TYPES: dict[str, str] = {
+    ".pdf": "application/pdf",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+_SAMPLE_SHIPMENTS: dict[str, dict[str, Any]] = {
+    "case_02_trap": {
+        "reference_no": "SAMPLE-INV-2026-002",
+        "trade_mode": "TT",
+        "files": [
+            ("CI", DEMO_CASE_DIR / "CI_2026_002.pdf", "CI_2026_002.pdf"),
+            ("PL", DEMO_CASE_DIR / "PL_2026_002.xlsx", "PL_2026_002.xlsx"),
+            ("BL", DEMO_CASE_DIR / "Draft_BL_2026_002.pdf", "Draft_BL_2026_002.pdf"),
+        ],
+    },
+    "case_05_scanned_bl": {
+        "reference_no": "SAMPLE-SCAN-2026-9901",
+        "trade_mode": "TT",
+        "files": [
+            ("CI", DEMO_CASE_DIR / "CI_2026_002.pdf", "CI_2026_002.pdf"),
+            ("PL", DEMO_CASE_DIR / "PL_2026_002.xlsx", "PL_2026_002.xlsx"),
+            ("BL", SCANNED_CASE_DIR / "Draft_BL_scanned_no_text.pdf", "Draft_BL_scanned_no_text.pdf"),
+        ],
+    },
+}
 _WEIGHT_CALIBRATION_RULES = {"R04", "R05", "R09", "R10"}
+
+
+def _get_l2_runtime_status() -> dict[str, Any]:
+    cfg = settings.l2_vision_config()
+    return l2_runtime_status(
+        api_key=cfg["api_key"],
+        endpoint=cfg["endpoint"],
+        model=cfg["model"],
+        protocol=cfg["protocol"],
+        enable_local_tesseract=cfg["enable_local_tesseract"],
+    )
 _ENTITY_RULE_TO_ROLE: dict[str, str] = {"R23": "SHIPPER", "R24": "CONSIGNEE", "R25": "NOTIFY"}
 
 _CAL_COL_ALIASES: dict[str, str] = {
@@ -239,12 +288,12 @@ def _enrich_finding_payload(
                 elif anc.get("kind") == "pdf_rect":
                     if idx < len(src_types):
                         cand = doc_by_type.get(src_types[idx])
-                        if cand and cand.original_filename.lower().endswith(".pdf"):
+                        if cand and cand.original_filename.lower().endswith(_VISUAL_DOC_EXTENSIONS):
                             chosen = cand
                     if chosen is None:
                         for dt in src_types:
                             cand = doc_by_type.get(dt)
-                            if cand and cand.original_filename.lower().endswith(".pdf"):
+                            if cand and cand.original_filename.lower().endswith(_VISUAL_DOC_EXTENSIONS):
                                 chosen = cand
                                 break
                 if chosen is None and idx < len(src_types):
@@ -450,6 +499,12 @@ class AuditCreateRequest(BaseModel):
         if r.invalid or r.value is None or r.value < Decimal("0") or r.value > Decimal("0.20"):
             raise ValueError("lc_tolerance_pct must be between 0 and 0.20")
         return str(r.value)
+
+
+class LoadSampleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sample_id: Literal["case_02_trap", "case_05_scanned_bl"] = "case_02_trap"
+    auto_authorize_l2: bool = True
 
 
 class DocumentPatchRequest(BaseModel):
@@ -936,6 +991,92 @@ def create_audit(
     return _serialize_audit_detail(db, ctx.workspace.id, audit)
 
 
+@router.post("/load-sample", status_code=status.HTTP_201_CREATED)
+def load_sample_audit(
+    body: LoadSampleRequest | None = None,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_raw_db),
+) -> dict[str, Any]:
+    """Create a real UPLOADING audit pre-loaded with real golden fixture files (0 quota deducted until /run)."""
+    db.info["workspace_id"] = ctx.workspace.id
+    req = body or LoadSampleRequest()
+    spec = _SAMPLE_SHIPMENTS[req.sample_id]
+
+    now = utc_now()
+    audit = AuditRun(
+        workspace_id=ctx.workspace.id,
+        created_by=ctx.user.id,
+        reference_no=spec["reference_no"],
+        trade_mode=spec["trade_mode"],
+        lc_tolerance_pct="0",
+        status="UPLOADING",
+        revision=1,
+        summary_json={},
+        expires_at=now + datetime.timedelta(days=ctx.workspace.retention_days),
+        created_at=now,
+    )
+
+    l2_stat = _get_l2_runtime_status()
+    l2_available = bool(l2_stat.get("available"))
+    q = get_or_create_quota(db, ctx.workspace)
+    l2_remaining = max(q.l2_pages_limit - q.l2_pages_used, 0)
+
+    written_keys: list[str] = []
+    try:
+        db.add(audit)
+        db.flush()
+
+        for dtype, file_path, fname in spec["files"]:
+            raw_bytes = Path(file_path).read_bytes()
+            gate = inspect_file(raw_bytes, fname)
+            if gate.gate_status == "BLOCKED":
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail={"code": "SAMPLE_FIXTURE_BLOCKED", "filename": fname, "gate_error_code": gate.gate_error_code},
+                )
+            storage_key = write_isolated_blob(raw_bytes)
+            written_keys.append(storage_key)
+
+            if gate.gate_status == "PASSED_L1":
+                parse_tier = "L1"
+                gate_status = gate.gate_status
+            else:
+                need_pages = max(gate.page_count, 1)
+                if req.auto_authorize_l2 and l2_available and l2_remaining >= need_pages:
+                    parse_tier = "L2"
+                    gate_status = "AUTHORIZED_L2"
+                    l2_remaining -= need_pages
+                else:
+                    parse_tier = "PENDING"
+                    gate_status = "SCANNED_PENDING"
+
+            db.add(
+                UploadedDocument(
+                    workspace_id=ctx.workspace.id,
+                    audit_id=audit.id,
+                    doc_type=dtype,
+                    original_filename=fname,
+                    storage_key=storage_key,
+                    sha256_hash=gate.sha256_hash,
+                    file_size_bytes=len(raw_bytes),
+                    page_count=gate.page_count,
+                    sheet_names_json=gate.sheet_names,
+                    sheet_selector=(gate.sheet_names[0] if gate.sheet_names else None),
+                    parse_tier=parse_tier,
+                    gate_status=gate_status,
+                    gate_error_code=gate.gate_error_code,
+                )
+            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        for k in written_keys:
+            delete_isolated_blob(k)
+        raise
+
+    return _serialize_audit_detail(db, ctx.workspace.id, audit)
+
+
 @router.post("/{audit_id}/documents", status_code=status.HTTP_201_CREATED)
 async def upload_document(
     audit_id: str,
@@ -1130,19 +1271,18 @@ def patch_document(
     if doc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
 
-    if body.l2_authorized is True or body.parse_tier == "L2":
-        # Honest P0-15 gate: no real L2 OCR adapter is wired yet
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "code": "l2_unavailable",
-                "message": "L2 visual fallback is unavailable in this environment; you may mark this scanned document as SKIPPED and audit electronic documents first.",
-            },
-        )
-
-    if body.parse_tier == "SKIPPED":
-        doc.parse_tier = "SKIPPED"
-        doc.gate_status = "SKIPPED_BY_USER"
+    wants_l2 = body.l2_authorized is True or body.parse_tier == "L2"
+    if wants_l2:
+        l2_stat = _get_l2_runtime_status()
+        if not l2_stat.get("available"):
+            # Honest P0-15 gate: fail clearly when neither cloud vision key nor local Tesseract OCR is available
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "code": "l2_unavailable",
+                    "message": "L2 visual fallback is unavailable in this environment; you may mark this scanned document as SKIPPED and audit electronic documents first.",
+                },
+            )
 
     if body.doc_type is not None and body.doc_type != doc.doc_type:
         dup = db.execute(
@@ -1194,6 +1334,27 @@ def patch_document(
             )
         doc.page_range = body.page_range
 
+    if wants_l2:
+        doc.parse_tier = "L2"
+        need_pages = _effective_page_count(doc)
+        q = get_or_create_quota(db, ctx.workspace)
+        remaining = q.l2_pages_limit - q.l2_pages_used
+        if remaining < need_pages:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail={
+                    "code": "L2_QUOTA_EXHAUSTED",
+                    "needed_pages": need_pages,
+                    "remaining_pages": max(remaining, 0),
+                    "message": "Monthly L2 OCR page quota exhausted. Upgrade plan or mark scanned document as SKIPPED.",
+                },
+            )
+        doc.gate_status = "AUTHORIZED_L2"
+    elif body.parse_tier == "SKIPPED":
+        doc.parse_tier = "SKIPPED"
+        doc.gate_status = "SKIPPED_BY_USER"
+
     db.commit()
     return _doc_dto(doc)
 
@@ -1239,8 +1400,9 @@ def _rollback_failed_run(
     charged_period: str,
     *,
     attempt_id: str | None = None,
+    l2_pages_charged: int = 0,
 ) -> None:
-    """Reset PARSING audit back to UPLOADING and refund exact charged quota period iff attempt_id still owns it."""
+    """Reset PARSING audit back to UPLOADING and refund exact charged audit + L2 quota iff attempt_id still owns it."""
     try:
         db.rollback()
         db.info["workspace_id"] = ctx.workspace.id
@@ -1260,9 +1422,13 @@ def _rollback_failed_run(
         audit_re.quota_charged_period = None
         new_sum = dict(audit_re.summary_json or {})
         new_sum.pop("_parsing_attempt_id", None)
+        recorded_l2 = int(new_sum.pop("_charged_l2_pages", 0) or 0)
+        l2_to_refund = recorded_l2 if recorded_l2 > 0 else l2_pages_charged
         audit_re.summary_json = new_sum
         flag_modified(audit_re, "summary_json")
         refund_audit_quota_atomic(db, ctx.workspace, period_ym=period)
+        if l2_to_refund > 0:
+            refund_l2_pages_atomic(db, ctx.workspace, l2_to_refund, period_ym=period)
         db.commit()
     except Exception:
         db.rollback()
@@ -1367,12 +1533,14 @@ async def run_audit(
             detail={"code": "MAX_PAGES_EXCEEDED", "total_pages": total_pages, "limit": settings.max_pages_per_audit},
         )
 
-    # Short Atomic Transaction #1: Transition UPLOADING -> PARSING, record attempt token & atomically deduct 1 quota
+    # Short Atomic Transaction #1: Transition UPLOADING -> PARSING, record attempt token & atomically deduct audit + L2 quota
+    l2_pages_needed = sum(_effective_page_count(d) for d in active_docs if d.parse_tier == "L2")
     now = utc_now()
     charged_period = current_period_ym()
     attempt_id = str(uuid.uuid4())
     parsing_summary = dict(audit.summary_json or {})
     parsing_summary["_parsing_attempt_id"] = attempt_id
+    parsing_summary["_charged_l2_pages"] = l2_pages_needed
     res = db.execute(
         update(AuditRun)
         .where(
@@ -1405,6 +1573,18 @@ async def run_audit(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail={"code": "QUOTA_EXHAUSTED", "message": "Monthly audit quota exhausted. Upgrade plan to run new audits."},
         )
+    if l2_pages_needed > 0 and not consume_l2_pages_atomic(
+        db, ctx.workspace, l2_pages_needed, period_ym=charged_period
+    ):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "code": "L2_QUOTA_EXHAUSTED",
+                "needed_pages": l2_pages_needed,
+                "message": "Monthly L2 OCR page quota exhausted. Upgrade plan or mark scanned document as SKIPPED.",
+            },
+        )
     db.commit()
     db.expire(audit)
 
@@ -1435,6 +1615,7 @@ async def run_audit(
             lc_tolerance_pct=audit.lc_tolerance_pct,
             reference_date_iso=utc_now().date().isoformat(),
             master_parties_raw=master_baselines,
+            l2_vision_cfg=settings.l2_vision_config(),
             max_workers=settings.max_parse_workers,
             timeout_seconds=float(settings.parse_timeout_seconds),
         )
@@ -1545,6 +1726,8 @@ async def run_audit(
         if coverage_status == "UNREADABLE" and non_r00_evaluated == 0 and p0_count == 0:
             period_to_refund = audit_ref.quota_charged_period or charged_period
             refund_audit_quota_atomic(db, ctx.workspace, period_ym=period_to_refund)
+            if l2_pages_needed > 0:
+                refund_l2_pages_atomic(db, ctx.workspace, l2_pages_needed, period_ym=period_to_refund)
             audit_ref.quota_charged_period = None
             quota_refunded = True
 
@@ -1575,16 +1758,16 @@ async def run_audit(
             },
         )
     except asyncio.TimeoutError:
-        _rollback_failed_run(db, ctx, audit_id, charged_period, attempt_id=attempt_id)
+        _rollback_failed_run(db, ctx, audit_id, charged_period, attempt_id=attempt_id, l2_pages_charged=l2_pages_needed)
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
             detail={"code": "PARSE_TIMEOUT", "message": "Document parsing timed out; quota has been refunded."},
         )
     except HTTPException:
-        _rollback_failed_run(db, ctx, audit_id, charged_period, attempt_id=attempt_id)
+        _rollback_failed_run(db, ctx, audit_id, charged_period, attempt_id=attempt_id, l2_pages_charged=l2_pages_needed)
         raise
     except Exception:
-        _rollback_failed_run(db, ctx, audit_id, charged_period, attempt_id=attempt_id)
+        _rollback_failed_run(db, ctx, audit_id, charged_period, attempt_id=attempt_id, l2_pages_charged=l2_pages_needed)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"code": "PARSE_FAILED", "message": "Document parsing failed; quota has been refunded."},
@@ -1642,13 +1825,18 @@ def stream_document(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
     if not doc.storage_key:
         raise HTTPException(status_code=status.HTTP_410_GONE, detail={"code": "AUDIT_WIPED"})
-    if not doc.original_filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Document is not a PDF")
+    ext = Path(doc.original_filename).suffix.lower()
+    media_type = _STREAMABLE_MEDIA_TYPES.get(ext)
+    if not media_type:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Document is not a streamable PDF or image",
+        )
 
     target = resolve_storage_file(doc.storage_key)
     if not target.exists():
         raise HTTPException(status_code=status.HTTP_410_GONE, detail={"code": "FILE_WIPED"})
-    return build_byte_range_response(target.read_bytes(), request.headers.get("range"))
+    return build_byte_range_response(target.read_bytes(), request.headers.get("range"), content_type=media_type)
 
 
 @router.get("/{audit_id}/documents/{doc_id}/sheet-preview")

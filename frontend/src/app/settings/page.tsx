@@ -40,24 +40,24 @@ function getTierDisplayName(tier: PlanTier, locale: Locale): string {
   if (locale === "zh-CN") {
     switch (tier) {
       case "FREE":
-        return "免费体验版";
+        return "公测免费版";
       case "EXPORTER":
-        return "外贸企业版";
+        return "轻享版";
       case "FORWARDER":
         return "货代专业版";
       case "ENTERPRISE":
-        return "集团定制版";
+        return "团队版";
     }
   }
   switch (tier) {
     case "FREE":
-      return "Free";
+      return "Free Public Beta";
     case "EXPORTER":
-      return "Exporter";
+      return "Starter";
     case "FORWARDER":
       return "Forwarder Pro";
     case "ENTERPRISE":
-      return "Enterprise";
+      return "Team";
   }
 }
 
@@ -541,13 +541,23 @@ function SettingsPageContent() {
                   data-testid="ocr-capability-card"
                   className="rounded-md border border-[var(--border-soft)] bg-[var(--bg)] p-4 space-y-2"
                 >
-                  <div className="flex justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[var(--fg-2)]">
-                      {t("Document Parsing Coverage", "文档识别能力")}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[var(--fg-2)]">
+                        {t("Document Parsing Coverage", "文档识别能力")}
+                      </span>
+                      {quota.l2_available && (
+                        <span
+                          data-testid="l2-ocr-status-badge"
+                          className="rounded-full px-2 py-0.5 text-[11px] font-semibold tdg-badge-success"
+                        >
+                          {t("Scanned & Photo OCR Active", "L2 视觉 OCR 已就绪")}
+                        </span>
+                      )}
+                    </div>
                     {quota.l2_available ? (
                       <span className="font-mono-num font-bold text-[var(--fg)]">
-                        {quota.l2_pages_used} / {quota.l2_pages_limit} {t("OCR pages", "扫描页")}
+                        {quota.l2_pages_used} / {quota.l2_pages_limit} {t("OCR pages", "页 OCR")}
                       </span>
                     ) : (
                       <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold tdg-badge-success">
@@ -558,8 +568,8 @@ function SettingsPageContent() {
                   <p className="text-xs text-[var(--muted)]">
                     {quota.l2_available
                       ? t(
-                          "Electronic PDF & Excel checks included. Scanned PDF OCR is active when authorized.",
-                          "电子 PDF 与 Excel 核对已包含；扫描件 OCR 已就绪，仅在授权时扣页。"
+                          `Electronic PDF & Excel checks included. Scanned PDF & phone photo (JPG/PNG) Vision OCR is active when authorized${quota.l2_engine ? ` (${quota.l2_engine})` : ""}.`,
+                          `电子 PDF 与 Excel 核对已包含；扫描件 PDF 与手机拍照单据（JPG/PNG）视觉 OCR 已就绪，仅在授权时扣页${quota.l2_engine ? `（引擎：${quota.l2_engine}）` : ""}。`
                         )
                       : t(
                           "Electronic PDF & Excel included · Scanned OCR coming soon",
@@ -633,8 +643,8 @@ function SettingsPageContent() {
                           </div>
                           <p className="text-xs text-[var(--fg-2)]">
                             {quota.l2_available
-                              ? `${p.audits_limit} ${t("audits", "票")} · ${p.l2_pages_limit} ${t("OCR pages", "扫描页")} · ${p.seats_limit} ${t("seats", "席位")}`
-                              : `${p.audits_limit} ${t("audits", "票")} · ${p.seats_limit} ${t("seats", "席位")} · ${t("Electronic PDF & Excel", "电子 PDF 与 Excel")}`}
+                              ? `${p.audits_limit} ${t("shipments", "票")} · ${p.l2_pages_limit} ${t("OCR pages", "页扫描/拍照 OCR")} · ${p.seats_limit} ${t("seats", "席位")}`
+                              : `${p.audits_limit} ${t("shipments", "票")} · ${p.seats_limit} ${t("seats", "席位")} · ${t("Electronic PDF & Excel", "电子 PDF 与 Excel")}`}
                           </p>
                           <button
                             type="button"

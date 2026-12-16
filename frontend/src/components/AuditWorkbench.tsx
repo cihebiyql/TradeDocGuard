@@ -18,6 +18,7 @@ import {
   FileSpreadsheet,
   FileText,
   HelpCircle,
+  Image as ImageIcon,
   Lock,
   RefreshCw,
   ShieldCheck,
@@ -30,6 +31,7 @@ import {
 import { AppShell } from "./AppShell";
 import { StatusBadge, resolveAuditBadgeKind } from "./StatusBadge";
 import { PdfEvidenceViewer, type PdfOverlayBox } from "./PdfEvidenceViewer";
+import { ImageEvidenceViewer } from "./ImageEvidenceViewer";
 import { ExcelEvidenceViewer, type ExcelEvidenceContext } from "./ExcelEvidenceViewer";
 import {
   apiFetch,
@@ -194,6 +196,17 @@ function isExcelDoc(doc: UploadedDocumentDTO | undefined): boolean {
   if (!doc) return false;
   const low = doc.original_filename.toLowerCase();
   return low.endsWith(".xlsx") || low.endsWith(".xls");
+}
+
+function isImageDoc(doc: UploadedDocumentDTO | undefined): boolean {
+  if (!doc) return false;
+  const low = doc.original_filename.toLowerCase();
+  return (
+    low.endsWith(".jpg") ||
+    low.endsWith(".jpeg") ||
+    low.endsWith(".png") ||
+    low.endsWith(".webp")
+  );
 }
 
 function getDocDisplayName(docType: string, locale: Locale): string {
@@ -1313,6 +1326,10 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
 
   const activeDoc = audit.documents.find((d) => d.id === activeDocId) || audit.documents[0];
   const activeIsExcel = isExcelDoc(activeDoc);
+  const activeIsImage = isImageDoc(activeDoc);
+  const editableCopyHref = user
+    ? "/audits/new?sample=1"
+    : "/login?from=demo&redirect=%2Faudits%2Fnew%3Fsample%3D1";
 
   // Explicit anchor ownership for PDF overlays (document_id first, never cross-doc bleed!)
   const pdfOverlays: PdfOverlayBox[] = useMemo(() => {
@@ -1630,14 +1647,23 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                   )}
                 </span>
               </div>
-              <button
-                type="button"
-                data-testid="demo-dismiss-guide-btn"
-                onClick={() => setDemoGuideDismissed(true)}
-                className="text-xs font-medium text-[var(--muted)] hover:text-[var(--fg)] underline"
-              >
-                {t("Explore freely", "自由浏览")}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={editableCopyHref}
+                  data-testid="demo-open-editable-copy-btn"
+                  className="tdg-btn tdg-btn-primary py-1 px-2.5 text-xs no-underline whitespace-nowrap"
+                >
+                  {t("Open editable copy →", "复制为我的可编辑演练单 →")}
+                </Link>
+                <button
+                  type="button"
+                  data-testid="demo-dismiss-guide-btn"
+                  onClick={() => setDemoGuideDismissed(true)}
+                  className="text-xs font-medium text-[var(--muted)] hover:text-[var(--fg)] underline"
+                >
+                  {t("Explore freely", "自由浏览")}
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -1663,6 +1689,27 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {audit.is_demo && demoGuideDismissed && (
+          <div
+            data-testid="demo-compact-bar"
+            className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-warm)]/80 px-3 sm:px-4 py-1.5 text-xs"
+          >
+            <span className="text-[var(--fg-2)]">
+              {t(
+                "Read-only demo · Want to edit, export draft PDF, and test instant delete?",
+                "当前为只读示例 · 想亲自纠偏、导出草稿 PDF 并体验秒删原件？"
+              )}
+            </span>
+            <Link
+              href={editableCopyHref}
+              data-testid="demo-open-editable-copy-btn"
+              className="tdg-btn tdg-btn-primary py-1 px-2.5 text-xs no-underline whitespace-nowrap"
+            >
+              {t("Open editable copy →", "复制为我的可编辑演练单 →")}
+            </Link>
           </div>
         )}
 
@@ -2718,6 +2765,7 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                 <div className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 overflow-x-auto">
                   {audit.documents.map((doc, idx) => {
                     const isXl = isExcelDoc(doc);
+                    const isImg = isImageDoc(doc);
                     const active = doc.id === activeDoc?.id;
                     return (
                       <button
@@ -2734,6 +2782,8 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                       >
                         {isXl ? (
                           <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        ) : isImg ? (
+                          <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         ) : (
                           <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         )}
@@ -2754,7 +2804,7 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                   })}
                 </div>
 
-                {/* Real PDF or Virtual Excel Viewer */}
+                {/* Real PDF, Photo/Image, or Virtual Excel Viewer */}
                 <div className="min-h-0 flex-1 overflow-hidden">
                   {activeDoc ? (
                     activeIsExcel ? (
@@ -2762,6 +2812,17 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
                         previewUrl={`${streamBase}/${activeDoc.id}/sheet-preview`}
                         activeCell={activeExcelCell}
                         evidenceContext={excelEvidenceContext}
+                      />
+                    ) : activeIsImage ? (
+                      <ImageEvidenceViewer
+                        streamUrl={`${streamBase}/${activeDoc.id}/stream`}
+                        filename={activeDoc.original_filename}
+                        overlays={pdfOverlays}
+                        activeOverlayId={activeFindingId}
+                        onOverlayClick={(fid) => {
+                          const target = audit.findings.find((f) => f.id === fid);
+                          if (target) setActiveFindingId(target.id);
+                        }}
                       />
                     ) : (
                       <PdfEvidenceViewer
@@ -3145,8 +3206,8 @@ export function AuditWorkbench({ initialAudit, onAuditUpdated }: AuditWorkbenchP
             </div>
             <p id="wipe-modal-desc" className="text-xs text-[var(--fg-2)]">
               {t(
-                "This irreversible action deletes uploaded source PDFs/spreadsheets and clears extracted prices and customer addresses. A 180-day SHA-256 deletion receipt is retained. Saved companies are not affected.",
-                "此操作不可撤销：将立即删除已上传的原件 PDF/Excel 并清空提取的价格与客户地址，仅保留 180 天脱敏 SHA-256 删除存证；常用企业资料不受影响。"
+                "This irreversible action deletes uploaded source PDFs/spreadsheets/photos and clears extracted prices and customer addresses. A 180-day SHA-256 deletion receipt is retained. Saved companies are not affected.",
+                "此操作不可撤销：将立即删除已上传的原件 PDF/Excel/拍照原件并清空提取的价格与客户地址，仅保留 180 天脱敏 SHA-256 删除存证；常用企业资料不受影响。"
               )}
             </p>
             <ul className="rounded border border-[var(--border-soft)] bg-[var(--bg)] p-2.5 text-xs font-mono-num space-y-1">

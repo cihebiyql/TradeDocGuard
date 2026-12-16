@@ -1963,6 +1963,7 @@ dependencies = [
     { name = "pillow" },
     { name = "pydantic" },
     { name = "pypdf" },
+    { name = "pypdfium2" },
     { name = "xlrd" },
 ]
 
@@ -1973,6 +1974,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=10.0.0" },
     { name = "pydantic", specifier = ">=2.10.0" },
     { name = "pypdf", specifier = ">=5.0.0" },
+    { name = "pypdfium2", specifier = ">=4.30.0" },
     { name = "xlrd", specifier = ">=2.0.1" },
 ]
 

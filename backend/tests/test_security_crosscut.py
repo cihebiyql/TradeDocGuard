@@ -28,7 +28,16 @@ from sqlalchemy import select, text
 
 from app.config import set_clock_provider, settings
 from app.database import TenantContextMissingError
-from app.models import AuditRun, ExtractedPayload, MasterParty, UploadedDocument, User, WipeReceiptLog, Workspace
+from app.models import (
+    AuditRun,
+    ExtractedPayload,
+    MasterParty,
+    SubscriptionQuota,
+    UploadedDocument,
+    User,
+    WipeReceiptLog,
+    Workspace,
+)
 from app.security import ACCESS_COOKIE, CSRF_COOKIE, sanitize_redirect_path
 from app.services.quota_service import apply_plan_upgrade
 from app.services.wipe_service import run_scheduled_ttl_wipe
@@ -549,7 +558,17 @@ def test_s_sec_41_to_49_mass_assignment_hmac_external_readonly_quota_race_and_lo
             json={"mode": "WAIVE", "waive_reason": "skip p0"},
         ).status_code == 422
 
-        # S-SEC-47: Concurrent race for LAST free quota (1/2 used, 2 simultaneous audits -> strictly 1 succeeds, 1 gets 402!)
+        # S-SEC-47: Concurrent race for LAST free quota (9/10 used, 2 simultaneous audits -> strictly 1 succeeds, 1 gets 402!)
+        db_q = isolated_app.state.session_factory()
+        try:
+            db_q.info["workspace_id"] = wid_us
+            q_row = db_q.execute(select(SubscriptionQuota)).scalars().first()
+            assert q_row is not None and q_row.audits_limit == 10
+            q_row.audits_used = 9
+            db_q.commit()
+        finally:
+            db_q.close()
+
         aid_r1 = ac_us.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
         aid_r2 = ac_us.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
         upload_golden_case(ac_us, aid_r1, "case_01_clean_tt", [("CI_2026_001.pdf", "CI")])
@@ -570,15 +589,15 @@ def test_s_sec_41_to_49_mass_assignment_hmac_external_readonly_quota_race_and_lo
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
             codes = sorted([f.result() for f in [ex.submit(_fire, aid_r1), ex.submit(_fire, aid_r2)]])
         assert codes == [200, 402]
-        assert ac_us.get("/api/v1/settings/quota").json()["audits_used"] == 2
+        assert ac_us.get("/api/v1/settings/quota").json()["audits_used"] == 10
 
-        # Even at 2/2 exhausted, free PARSER_FIX re-run on existing audit0 STILL works!
+        # Even at 10/10 exhausted, free PARSER_FIX re-run on existing audit0 STILL works!
         r01 = next(f for f in det0["findings"] if f["rule_id"] == "R01" and f["severity"] == "P0")
         assert ac_us.post(
             f"/api/v1/audits/{aid0}/findings/{r01['id']}/resolve",
             json={"mode": "PARSER_FIX", "target_doc_id": d_ci["id"], "field_path": "line_items.1.line_total", "corrected_value": "18500.00"},
         ).status_code == 200
-        assert ac_us.get("/api/v1/settings/quota").json()["audits_used"] == 2
+        assert ac_us.get("/api/v1/settings/quota").json()["audits_used"] == 10
 
         # S-SEC-48: Boss-pay link desensitized & expires after 7d + 1s
         bp = ac_us.post("/api/v1/billing/boss-pay-link", json={"target_plan": "EXPORTER"}).json()

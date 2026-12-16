@@ -7,7 +7,7 @@ import os
 import re
 import secrets
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -76,10 +76,13 @@ class Settings(BaseSettings):
     mor_checkout_base_url: str = ""
     mor_webhook_secret: str = ""
     l2_vision_api_key: str = ""
-    l2_vision_endpoint: str = ""
+    l2_vision_endpoint: str = "https://api.minimaxi.com/anthropic/v1/messages"
+    l2_vision_model: str = "MiniMax-M3.1-Flash"
+    l2_vision_protocol: str = "anthropic"
+    l2_enable_local_tesseract: bool = True
 
     max_parse_workers: int = 2
-    parse_timeout_seconds: int = 45
+    parse_timeout_seconds: int = 90
     disable_bg_maintenance: bool = False
     max_file_bytes: int = 20 * 1024 * 1024
     max_docs_per_audit: int = 4
@@ -104,6 +107,17 @@ class Settings(BaseSettings):
         p = Path(self.storage_root).resolve()
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    def l2_vision_config(self) -> dict[str, Any]:
+        """Return picklable L2 OCR/Vision adapter runtime configuration (never logs or leaks secrets)."""
+        return {
+            "api_key": self.l2_vision_api_key.strip(),
+            "endpoint": self.l2_vision_endpoint.strip(),
+            "model": self.l2_vision_model.strip(),
+            "protocol": self.l2_vision_protocol.strip(),
+            "enable_local_tesseract": bool(self.l2_enable_local_tesseract),
+            "timeout_seconds": float(min(self.parse_timeout_seconds, 60)),
+        }
 
     def validate_production_config(
         self,

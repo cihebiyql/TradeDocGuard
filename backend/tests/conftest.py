@@ -59,6 +59,10 @@ def isolated_app(tmp_path: Path) -> Generator[Any, None, None]:
     orig_mor_checkout_url = settings.mor_checkout_base_url
     orig_mor_secret = settings.mor_webhook_secret
     orig_l2_key = settings.l2_vision_api_key
+    orig_l2_endpoint = settings.l2_vision_endpoint
+    orig_l2_model = settings.l2_vision_model
+    orig_l2_protocol = settings.l2_vision_protocol
+    orig_l2_local_tess = settings.l2_enable_local_tesseract
     orig_storage = settings.storage_root
     orig_env = settings.env
     orig_cookie_secure = settings.cookie_secure
@@ -91,6 +95,10 @@ def isolated_app(tmp_path: Path) -> Generator[Any, None, None]:
         settings.mor_checkout_base_url = orig_mor_checkout_url
         settings.mor_webhook_secret = orig_mor_secret
         settings.l2_vision_api_key = orig_l2_key
+        settings.l2_vision_endpoint = orig_l2_endpoint
+        settings.l2_vision_model = orig_l2_model
+        settings.l2_vision_protocol = orig_l2_protocol
+        settings.l2_enable_local_tesseract = orig_l2_local_tess
         settings.storage_root = orig_storage
         settings.env = orig_env
         settings.cookie_secure = orig_cookie_secure

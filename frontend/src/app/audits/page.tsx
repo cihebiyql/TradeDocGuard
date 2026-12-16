@@ -230,8 +230,8 @@ export default function AuditsListPage() {
             </h2>
             <p className="mx-auto max-w-md text-sm text-[var(--fg-2)]">
               {t(
-                "Add a Commercial Invoice, Packing List, and Draft Bill of Lading to compare amounts, cartons, weights, and buyer details—or try the read-only sample first.",
-                "上传同一票货的商业发票、装箱单与提单草稿，自动找出金额、箱数、重量和抬头差异，或先免费浏览示例单据。"
+                "Add a Commercial Invoice, Packing List, and Draft Bill of Lading (electronic PDF, Excel, scanned PDF, or phone photo)—or load a real 3-file sample shipment in one click. Free public beta includes 10 free checks / month.",
+                "上传同一票货的商业发票、装箱单与提单草稿（支持电子 PDF、Excel、扫描件或手机拍照），或一键载入真实示例单据包。公测免费赠送每月 10 票（含扫描件 OCR）。"
               )}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -513,8 +513,8 @@ export default function AuditsListPage() {
             </h2>
             <p className="text-xs text-[var(--fg-2)]">
               {t(
-                "Original PDF/Excel files and extracted commercial details will be deleted immediately; a 180-day SHA-256 deletion receipt remains.",
-                "源 PDF/Excel 与单价、客户地址明文将立即删除，仅保留 180 天脱敏 SHA-256 删除存证。"
+                "Original PDF/Excel/photo files and extracted commercial details will be deleted immediately; a 180-day SHA-256 deletion receipt remains.",
+                "源 PDF/Excel/拍照原件与单价、客户地址明文将立即删除，仅保留 180 天脱敏 SHA-256 删除存证。"
               )}
             </p>
             <label className="flex items-center gap-2 text-xs cursor-pointer">

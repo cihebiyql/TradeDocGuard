@@ -1,17 +1,21 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Download,
   FileSpreadsheet,
   FileText,
+  Image as ImageIcon,
   Loader2,
   Play,
+  ScanLine,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UploadCloud,
 } from "lucide-react";
@@ -31,6 +35,16 @@ interface BlockedItem {
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
+function isImageFilename(filename: string): boolean {
+  const low = filename.toLowerCase();
+  return (
+    low.endsWith(".jpg") ||
+    low.endsWith(".jpeg") ||
+    low.endsWith(".png") ||
+    low.endsWith(".webp")
+  );
+}
+
 function inferDocType(filename: string): DocType {
   const low = filename.toLowerCase();
   if (/(?:^|[\s._-])(lc|mt700|credit)(?:[\s._-]|$)/.test(low) || low.includes("mt700")) return "LC";
@@ -42,8 +56,9 @@ function inferDocType(filename: string): DocType {
   return "CI";
 }
 
-export default function NewAuditPage() {
+function NewAuditPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, quota, refreshQuota } = useAuth();
   const { t } = useI18n();
 
@@ -59,6 +74,7 @@ export default function NewAuditPage() {
   const [rangeDrafts, setRangeDrafts] = useState<Record<string, string>>({});
   const [rangeErrors, setRangeErrors] = useState<Record<string, string>>({});
   const [inFlightFiles, setInFlightFiles] = useState<string[]>([]);
+  const [loadingSample, setLoadingSample] = useState<string | null>(null);
   const [pendingOps, setPendingOps] = useState<number>(0);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -68,12 +84,73 @@ export default function NewAuditPage() {
   const runLockRef = useRef(false);
   const auditIdRef = useRef<string | null>(null);
   const auditCreatePromiseRef = useRef<Promise<string> | null>(null);
+  const autoSampleTriggeredRef = useRef(false);
+
+  const sampleParam = searchParams?.get("sample");
 
   useEffect(() => {
     apiFetch<{ items: MasterPartyDTO[] }>("/api/v1/masters/parties?party_role=CONSIGNEE")
       .then((res) => setMasters(res.items || []))
       .catch(() => setMasters([]));
   }, []);
+
+  const handleLoadSample = useCallback(
+    async (sampleId: "case_02_trap" | "case_05_scanned_bl", autoAuthorizeL2?: boolean) => {
+      setLoadingSample(sampleId);
+      setPendingOps((n) => n + 1);
+      setRunError(null);
+      try {
+        const body: Record<string, unknown> = { sample_id: sampleId };
+        if (autoAuthorizeL2 !== undefined) {
+          body.auto_authorize_l2 = autoAuthorizeL2;
+        }
+        const res = await apiFetch<AuditDetailDTO>("/api/v1/audits/load-sample", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        auditIdRef.current = res.id;
+        setAuditId(res.id);
+        setReferenceNo(res.reference_no || "");
+        setDocs(res.documents || []);
+        setBlockedItems([]);
+        setRangeDrafts({});
+        setRangeErrors({});
+        if ((res.documents || []).some((d) => d.doc_type === "LC")) {
+          setTradeMode("LC");
+        } else if (res.trade_mode === "LC" || res.trade_mode === "TT") {
+          setTradeMode(res.trade_mode);
+        }
+      } catch (err) {
+        setRunError(
+          err instanceof ApiError
+            ? err.message
+            : t(
+                "Could not load sample shipment. Please try again.",
+                "载入示例单据失败，请稍后重试。"
+              )
+        );
+      } finally {
+        setLoadingSample(null);
+        setPendingOps((n) => Math.max(0, n - 1));
+      }
+    },
+    [t]
+  );
+
+  // Auto-load sample when navigated with ?sample=1 or ?sample=case_02_trap (guarded against duplicates)
+  useEffect(() => {
+    if (autoSampleTriggeredRef.current) return;
+    if (!sampleParam) return;
+    if (docs.length > 0 || auditIdRef.current) return;
+    const norm = sampleParam.trim().toLowerCase();
+    if (norm === "1" || norm === "case_02_trap") {
+      autoSampleTriggeredRef.current = true;
+      void handleLoadSample("case_02_trap");
+    } else if (norm === "case_05_scanned_bl") {
+      autoSampleTriggeredRef.current = true;
+      void handleLoadSample("case_05_scanned_bl", false);
+    }
+  }, [sampleParam, docs.length, handleLoadSample]);
 
   const ensureAuditCreated = async (): Promise<string> => {
     if (auditIdRef.current) return auditIdRef.current;
@@ -287,15 +364,15 @@ export default function NewAuditPage() {
     }
     if (pendingScannedCount > 0) {
       return t(
-        `${pendingScannedCount} scanned PDF needs a choice (skip or OCR)`,
-        `尚有 ${pendingScannedCount} 份扫描件未选择处理方式`
+        `${pendingScannedCount} scanned / photo document needs a choice (authorize OCR or skip)`,
+        `尚有 ${pendingScannedCount} 份扫描件或拍照单据未选择处理方式`
       );
     }
     if (Object.keys(rangeErrors).length > 0) {
       return t("Fix invalid page ranges first", "请先修正无效的页码区间");
     }
     if (activeCount === 0) {
-      return t("Add at least 1 readable document", "请至少上传 1 份可读取的电子单据");
+      return t("Add at least 1 readable document", "请至少上传 1 份可读取的单据");
     }
     if (docs.length > 4) {
       return t("Maximum 4 documents per shipment", "单票最多上传 4 份单据");
@@ -404,6 +481,89 @@ export default function NewAuditPage() {
               {t("1. Add documents", "1. 上传本票单据")}
             </h2>
 
+            {/* Quick-Start Sample Bar — Full when empty, compact single-line after files staged */}
+            {docs.length === 0 ? (
+              <div
+                data-testid="quick-sample-bar"
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface-warm)]/80 p-4 space-y-3"
+              >
+                <div className="flex items-start gap-2 text-xs text-[var(--fg)]">
+                  <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="m-0 leading-relaxed font-medium">
+                    {t(
+                      "No shipping files on hand? Load a real sample shipment with built-in errors to experience check → red-box evidence → fix → draft PDF → instant delete in 10 seconds.",
+                      "手头暂时没有外贸单据？一键载入真实含错单据包，10 秒走完「审单 → 红框定位 → 纠偏 → 导出草稿 PDF → 秒删」全流程"
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="load-sample-trap-btn"
+                    disabled={Boolean(loadingSample) || pendingOps > 0 || running}
+                    onClick={() => void handleLoadSample("case_02_trap")}
+                    className="tdg-btn tdg-btn-primary py-1.5 px-3 text-xs"
+                  >
+                    {loadingSample === "case_02_trap" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {t("Load 3-file sample shipment", "一键载入示例单据包（3 份含错真文件）")}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="load-sample-scanned-btn"
+                    disabled={Boolean(loadingSample) || pendingOps > 0 || running}
+                    onClick={() => void handleLoadSample("case_05_scanned_bl", false)}
+                    className="tdg-btn py-1.5 px-3 text-xs"
+                  >
+                    {loadingSample === "case_05_scanned_bl" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ScanLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{t("Try scanned B/L OCR sample", "试用扫描件提单 OCR 示例")}</span>
+                  </button>
+                  <a
+                    href="/api/v1/demo/samples/bundle.zip"
+                    download="TradeDocGuard-Sample-Shipment.zip"
+                    data-testid="download-sample-zip-link"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline no-underline px-1.5 py-1"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t("Download sample files (.zip)", "下载示例文件包 (.zip)")}</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div
+                data-testid="quick-sample-bar"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-soft)] bg-[var(--surface-warm)]/60 px-3 py-2 text-xs text-[var(--fg-2)]"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                  <span>
+                    {t(
+                      "Files staged — click Check documents on the right, or download sample originals anytime.",
+                      "单据已就绪，点击右侧「开始核对单据」即可进入红框对照工作台。"
+                    )}
+                  </span>
+                </span>
+                <a
+                  href="/api/v1/demo/samples/bundle.zip"
+                  download="TradeDocGuard-Sample-Shipment.zip"
+                  data-testid="download-sample-zip-link"
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline no-underline shrink-0"
+                >
+                  <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{t("Download sample files (.zip)", "下载示例文件包 (.zip)")}</span>
+                </a>
+              </div>
+            )}
+
             <div
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -416,14 +576,14 @@ export default function NewAuditPage() {
               <div>
                 <p className="text-sm font-semibold text-[var(--fg)]">
                   {t(
-                    "Drop Invoice, Packing List (.xlsx/.xls), Draft Bill of Lading, Purchase Order (PO), or L/C PDF here",
-                    "拖入商业发票、装箱单（.xlsx/.xls）、提单草稿、采购订单（PO）或信用证 PDF"
+                    "Drop Invoice, Packing List, Draft Bill of Lading, PO, or L/C files here",
+                    "拖入商业发票、装箱单、提单草稿、采购订单（PO）或信用证文件"
                   )}
                 </p>
                 <p className="mt-1 text-xs text-[var(--muted)]">
                   {t(
-                    "Up to 4 files · ≤20MB each · ≤30 pages total · Rejected files use 0 quota",
-                    "单票最多 4 份 · 单文件 ≤20MB · 总页数 ≤30 页 · 拦截文件不扣额度"
+                    "Supports electronic PDF, Excel (.xlsx/.xls), scanned PDF, and mobile photos (JPG / PNG / WebP) · Up to 4 files · ≤20MB each · Rejected files use 0 quota",
+                    "支持电子 PDF、Excel、纯图扫描件 PDF 及手机拍照单据（JPG / PNG / WebP）· 单票最多 4 份 · 单文件 ≤20MB · 拦截文件不扣额度"
                   )}
                 </p>
               </div>
@@ -431,7 +591,7 @@ export default function NewAuditPage() {
                 ref={fileInputRef}
                 type="file"
                 multiple
-                accept=".pdf,.xlsx,.xls"
+                accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png,.webp"
                 data-testid="audit-file-input"
                 onChange={(e) => void handleFilesSelected(e.target.files)}
                 className="sr-only"
@@ -493,8 +653,15 @@ export default function NewAuditPage() {
                 const isXl =
                   doc.original_filename.toLowerCase().endsWith(".xlsx") ||
                   doc.original_filename.toLowerCase().endsWith(".xls");
+                const isImg = isImageFilename(doc.original_filename);
                 const isScannedPending =
                   doc.gate_status === "SCANNED_PENDING" && doc.parse_tier === "PENDING";
+                const remainingL2Pages = quota
+                  ? Math.max(0, quota.l2_pages_limit - quota.l2_pages_used)
+                  : 0;
+                const canAuthorizeL2 = Boolean(
+                  quota?.l2_available && remainingL2Pages >= Math.max(doc.page_count, 1)
+                );
                 const pageRangeVal =
                   rangeDrafts[doc.id] !== undefined
                     ? rangeDrafts[doc.id]
@@ -509,6 +676,8 @@ export default function NewAuditPage() {
                       <div className="flex items-center gap-2 min-w-0">
                         {isXl ? (
                           <FileSpreadsheet className="h-4 w-4 text-[var(--success)] shrink-0" aria-hidden="true" />
+                        ) : isImg ? (
+                          <ImageIcon className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
                         ) : (
                           <FileText className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
                         )}
@@ -524,7 +693,17 @@ export default function NewAuditPage() {
                           </span>
                         ) : isScannedPending ? (
                           <span className="rounded-full px-2 py-0.5 font-semibold tdg-badge-warn">
-                            {t("Scanned · Choice Required", "扫描件 · 需选择")}
+                            {isImg
+                              ? t("Photo · Choice Required", "拍照件 · 需选择")
+                              : t("Scanned · Choice Required", "扫描件 · 需选择")}
+                          </span>
+                        ) : doc.parse_tier === "L2" ? (
+                          <span
+                            data-testid={`doc-l2-badge-${doc.doc_type}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)] bg-[var(--surface-warm)] px-2 py-0.5 font-semibold text-[var(--accent)]"
+                          >
+                            <ScanLine className="h-3 w-3" aria-hidden="true" />
+                            <span>{t("L2 OCR Ready", "已授权视觉 OCR")}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold tdg-badge-success">
@@ -644,16 +823,24 @@ export default function NewAuditPage() {
                       )}
                     </div>
 
-                    {/* Scanned PDF Explicit Opt-in vs Skip Choice (C-UI-11) */}
+                    {/* Scanned PDF / Photo Document Explicit Opt-in vs Skip Choice (C-UI-11) */}
                     {isScannedPending && (
-                      <div className="rounded border border-[var(--warn)] bg-amber-50 p-2.5 space-y-2">
+                      <div
+                        data-testid={`scanned-choice-card-${doc.doc_type}`}
+                        className="rounded border border-[var(--warn)] bg-amber-50 p-2.5 space-y-2"
+                      >
                         <div className="flex items-center gap-1.5 font-semibold text-[var(--warn)]">
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>
-                            {t(
-                              "This file has no readable text layer. Choose how to continue:",
-                              "该文件为纯图扫描件（无电子文本层），请选择如何继续："
-                            )}
+                            {isImg
+                              ? t(
+                                  "Phone photo / image document detected. Authorize Vision OCR to extract fields with red-box evidence, or skip:",
+                                  "检测到手机拍照/图片单据，可授权视觉 OCR 识别并红框定位，或先跳过："
+                                )
+                              : t(
+                                  "Scanned PDF detected (no electronic text layer). Authorize Vision OCR to read it, or skip:",
+                                  "该文件为纯图扫描件 PDF（无电子文本层），可授权视觉 OCR 识别或先跳过："
+                                )}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -662,19 +849,25 @@ export default function NewAuditPage() {
                             onClick={() => void handlePatchDoc(doc.id, { parse_tier: "SKIPPED" })}
                             className="tdg-btn py-1 px-2.5 text-xs"
                           >
-                            {t("Skip scanned file & check electronic docs", "跳过扫描件，先核对电子单据")}
+                            {t("Skip & check electronic docs", "跳过此件，先核对电子单据")}
                           </button>
                           <button
                             type="button"
-                            disabled={
-                              !quota?.l2_available ||
-                              quota.l2_pages_limit - quota.l2_pages_used < doc.page_count
-                            }
+                            data-testid={`authorize-ocr-btn-${doc.doc_type}`}
+                            disabled={!canAuthorizeL2}
                             onClick={() => void handlePatchDoc(doc.id, { l2_authorized: true })}
                             className="tdg-btn tdg-btn-primary py-1 px-2.5 text-xs"
                           >
                             {quota?.l2_available
-                              ? t(`Use OCR (${doc.page_count} pages)`, `授权扫描识别（耗 ${doc.page_count} 页）`)
+                              ? canAuthorizeL2
+                                ? t(
+                                    `Authorize Vision OCR (${doc.page_count}p · ${remainingL2Pages}p left)`,
+                                    `授权视觉 OCR 识别（耗 ${doc.page_count} 页 · 剩余 ${remainingL2Pages} 页）`
+                                  )
+                                : t(
+                                    `OCR page quota insufficient (${remainingL2Pages}p left)`,
+                                    `视觉 OCR 剩余页数不足（剩余 ${remainingL2Pages} 页）`
+                                  )
                               : t("Scanned OCR coming soon", "扫描件 OCR 即将上线")}
                           </button>
                         </div>
@@ -875,5 +1068,21 @@ export default function NewAuditPage() {
         </div>
       )}
     </AppShell>
+  );
+}
+
+export default function NewAuditPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <div className="flex flex-1 items-center justify-center p-10 text-sm text-[var(--muted)]">
+            Loading...
+          </div>
+        </AppShell>
+      }
+    >
+      <NewAuditPageContent />
+    </Suspense>
   );
 }

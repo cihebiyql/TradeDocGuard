@@ -958,3 +958,352 @@ def test_u_core_47_excel_precision_and_formula_error_cells() -> None:
         assert row[idx].cell_error == err_tok
         assert row[idx].value is None
     assert len(doc.metadata.get("cell_errors", [])) == 6
+
+
+# ─── U-CORE-48..50 Image Gate, Real pypdfium2 Rendering, HTTP Vision & Hybrid L2 Adapters ───
+
+
+def _make_png_decompression_bomb(width: int, height: int) -> bytes:
+    """Create a tiny valid-header PNG whose IHDR declares huge dimensions (>40M pixels)."""
+    import struct
+    import zlib
+
+    def _chunk(tag: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    sig = b"\x89PNG\r\n\x1a\n"
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    idat = zlib.compress(b"\x00" * 16)
+    return sig + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", idat) + _chunk(b"IEND", b"")
+
+
+def test_u_core_48_image_ingestion_gate_magic_corrupt_and_bomb() -> None:
+    from PIL import Image, ImageDraw
+
+    from doc_core.ingestion_gate import inspect_file
+
+    # 1. Valid JPG / JPEG / PNG / WebP -> SCANNED_PENDING + IMAGE_REQUIRES_L2_OCR
+    img = Image.new("RGB", (320, 200), "white")
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([20, 20, 300, 180], outline="black", width=3)
+    draw.text((40, 80), "DOCUMENT PHOTO 12345", fill="black")
+
+    for fname, fmt in (
+        ("photo.jpg", "JPEG"),
+        ("photo.jpeg", "JPEG"),
+        ("photo.png", "PNG"),
+        ("photo.webp", "WEBP"),
+    ):
+        buf = io.BytesIO()
+        img.save(buf, format=fmt)
+        rep = inspect_file(buf.getvalue(), fname)
+        assert rep.gate_status == "SCANNED_PENDING", f"{fname}: {rep}"
+        assert rep.gate_error_code == "IMAGE_REQUIRES_L2_OCR"
+        assert rep.page_count == 1
+        assert rep.extracted_text_chars == 0
+        assert rep.requires_l2 is True
+
+    # 2. Spoofed magic bytes -> BLOCKED + INVALID_MAGIC_OR_FORMAT
+    png_buf = io.BytesIO()
+    img.save(png_buf, format="PNG")
+    png_bytes = png_buf.getvalue()
+
+    for fname, bad_bytes in (
+        ("fake.jpg", b"not a jpeg payload"),
+        ("png_as_jpg.jpg", png_bytes),
+        ("fake.png", b"\xff\xd8\xff\xe0not a png"),
+        ("fake.webp", b"RIFF\x24\x00\x00\x00AVI fake"),
+    ):
+        rep = inspect_file(bad_bytes, fname)
+        assert rep.gate_status == "BLOCKED"
+        assert rep.gate_error_code == "INVALID_MAGIC_OR_FORMAT"
+
+    # 3. Valid magic bytes but corrupt / truncated image stream -> BLOCKED + CORRUPT_IMAGE
+    jpg_buf = io.BytesIO()
+    img.save(jpg_buf, format="JPEG")
+    trunc_jpg = jpg_buf.getvalue()[:45]
+
+    for fname, corrupt_bytes in (
+        ("corrupt.png", b"\x89PNG\r\n\x1a\n" + b"\x00\x01\x02corrupt-body"),
+        ("trunc.jpg", trunc_jpg),
+        ("corrupt.webp", b"RIFF\x10\x00\x00\x00WEBPVP8 corrupted"),
+    ):
+        rep = inspect_file(corrupt_bytes, fname)
+        assert rep.gate_status == "BLOCKED"
+        assert rep.gate_error_code == "CORRUPT_IMAGE"
+
+    # 4. Decompression bomb (>40,000,000 pixels) -> BLOCKED + CORRUPT_IMAGE
+    bomb_png = _make_png_decompression_bomb(8000, 8000)
+    rep_bomb = inspect_file(bomb_png, "bomb.png")
+    assert rep_bomb.gate_status == "BLOCKED"
+    assert rep_bomb.gate_error_code == "CORRUPT_IMAGE"
+
+
+def test_u_core_49_pypdfium2_real_render_nonwhite_and_image_exif() -> None:
+    from PIL import Image, ImageDraw, ImageStat
+
+    from doc_core.pipeline import parse_document, render_document_pages_to_png
+
+    # 1. Real pypdfium2 render of Draft_BL_scanned_no_text.pdf MUST produce non-white pixels & variance > 0
+    scanned_raw = (GOLDEN_ROOT / "case_05_corrupt_and_scanned" / "Draft_BL_scanned_no_text.pdf").read_bytes()
+    pages = render_document_pages_to_png(scanned_raw, "Draft_BL_scanned_no_text.pdf")
+    assert len(pages) == 1
+    assert pages[0].page_number == 1 and pages[0].mime_type == "image/png"
+
+    with Image.open(io.BytesIO(pages[0].image_bytes)) as rendered:
+        assert rendered.mode == "RGB"
+        assert max(rendered.size) <= 2200
+        gray = rendered.convert("L")
+        stat = ImageStat.Stat(gray)
+        non_white_pixels = sum(1 for px in gray.tobytes() if px < 250)
+        assert non_white_pixels > 500, f"Expected real rendered content, got only {non_white_pixels} non-white pixels"
+        assert stat.var[0] > 0.0, "Rendered PNG must not be a flat blank placeholder"
+
+    # 2. Multi-page PDF respects max_pages and page_range
+    multi_raw = (GOLDEN_ROOT / "case_04_multipage_complex" / "CI_2026_004_MultiPage.pdf").read_bytes()
+    p_cap = render_document_pages_to_png(multi_raw, "CI_2026_004_MultiPage.pdf", max_pages=1)
+    assert [p.page_number for p in p_cap] == [1]
+    p_sel = render_document_pages_to_png(multi_raw, "CI_2026_004_MultiPage.pdf", page_range="2-2", max_pages=6)
+    assert [p.page_number for p in p_sel] == [2]
+
+    # 3. Smartphone EXIF orientation=6 (90 deg CW) auto-transposed + oversized image scaled to <= 2200px
+    raw_photo = Image.new("RGB", (3000, 1200), "white")
+    draw = ImageDraw.Draw(raw_photo)
+    draw.rectangle([100, 100, 2900, 1100], outline="black", width=10)
+    exif = Image.Exif()
+    exif[274] = 6  # Orientation: Rotate 90 CW -> raw (3000, 1200) becomes portrait (width < height)
+    jpg_buf = io.BytesIO()
+    raw_photo.save(jpg_buf, format="JPEG", exif=exif.tobytes())
+    jpg_bytes = jpg_buf.getvalue()
+
+    img_pages = render_document_pages_to_png(jpg_bytes, "mobile_upload.jpg")
+    assert len(img_pages) == 1
+    with Image.open(io.BytesIO(img_pages[0].image_bytes)) as norm_im:
+        assert norm_im.mode == "RGB"
+        assert norm_im.width < norm_im.height, f"EXIF orientation 6 must transpose to portrait, got {norm_im.size}"
+        assert max(norm_im.size) <= 2200
+
+    # 4. parse_document routes image uploads through L2 path cleanly
+    stub = _CountingStubL2(confidences=[0.91])
+    doc_img = parse_document(jpg_bytes, "mobile_upload.jpg", l2_authorized=True, l2_adapter=stub)
+    assert stub.calls == 1 and doc_img.parse_tier == "L2" and doc_img.l2_pages_processed == 1
+
+
+def test_u_core_50_http_vision_and_hybrid_l2_real_loopback() -> None:
+    import http.server
+    import threading
+    import time
+
+    from doc_core.l2_adapters import (
+        HttpVisionL2Adapter,
+        HybridL2Adapter,
+        build_default_l2_adapter,
+        l2_runtime_status,
+    )
+    from doc_core.l2_protocol import L2BlockDraft, L2ExtractionResponse, NullL2VisionAdapter
+    from doc_core.models import PdfNormRect
+    from doc_core.pipeline import parse_document
+
+    captured: list[dict[str, Any]] = []
+    mode_state = {"mode": "anthropic_thinking"}
+
+    class _LoopbackVisionHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(length)
+            body = json.loads(raw.decode("utf-8"))
+            captured.append({"headers": {k.lower(): v for k, v in self.headers.items()}, "body": body})
+
+            cur_mode = mode_state["mode"]
+            if cur_mode == "timeout":
+                time.sleep(0.5)
+                return
+            if cur_mode == "http503":
+                self.send_response(503)
+                self.end_headers()
+                self.wfile.write(b"Service Unavailable")
+                return
+            if cur_mode == "openai_plain":
+                resp = {
+                    "choices": [
+                        {
+                            "message": {
+                                "content": "LINE ONE HEADER\nLINE TWO BODY 123.45",
+                            }
+                        }
+                    ]
+                }
+            else:
+                # Anthropic thinking + text blocks (thinking MUST be ignored!)
+                resp = {
+                    "content": [
+                        {
+                            "type": "thinking",
+                            "thinking": '{"lines": [{"text": "THINKING_SHOULD_BE_FILTERED", "x0": 0.1, "y0": 0.1, "x1": 0.5, "y1": 0.2}]}',
+                        },
+                        {
+                            "type": "text",
+                            "text": (
+                                "```json\n"
+                                + json.dumps(
+                                    {
+                                        "lines": [
+                                            {
+                                                "text": "DOCUMENT ID: DOC-2026-9901  REF-A: ALPHA  REF-B: BETA",
+                                                "x0": 0.08,
+                                                "y0": 0.10,
+                                                "x1": 0.85,
+                                                "y1": 0.14,
+                                            },
+                                            {
+                                                "text": "SUMMARY: 88 UNITS  VAL1: 1240.00  VAL2: 1120.00",
+                                                "x0": 0.08,
+                                                "y0": 0.16,
+                                                "x1": 0.85,
+                                                "y1": 0.20,
+                                            },
+                                        ]
+                                    }
+                                )
+                                + "\n```"
+                            ),
+                        },
+                    ]
+                }
+
+            payload = json.dumps(resp).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _LoopbackVisionHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        endpoint = f"http://127.0.0.1:{port}/v1/messages"
+        scanned_raw = (GOLDEN_ROOT / "case_05_corrupt_and_scanned" / "Draft_BL_scanned_no_text.pdf").read_bytes()
+
+        # 1. Anthropic protocol: sends base64 PNG, filters out thinking block, extracts real text blocks
+        anth_adapter = HttpVisionL2Adapter(
+            api_key="test-key-local",
+            endpoint=endpoint,
+            model="MiniMax-M3.1-Flash",
+            protocol="anthropic",
+            timeout_seconds=5.0,
+        )
+        assert anth_adapter.is_configured is True
+        doc = parse_document(scanned_raw, "Draft_BL_scanned_no_text.pdf", l2_authorized=True, l2_adapter=anth_adapter)
+        assert doc.parse_tier == "L2" and doc.status == "ok"
+        assert "THINKING_SHOULD_BE_FILTERED" not in doc.full_text
+        assert "DOC-2026-9901" in doc.full_text and "1240.00" in doc.full_text
+        assert len(doc.text_blocks) == 2
+        assert captured[-1]["headers"]["x-api-key"] == "test-key-local"
+        assert captured[-1]["headers"]["anthropic-version"] == "2023-06-01"
+        req_content = captured[-1]["body"]["messages"][0]["content"]
+        assert req_content[0]["type"] == "image"
+        assert req_content[0]["source"]["media_type"] in ("image/jpeg", "image/png")
+        assert len(req_content[0]["source"]["data"]) > 100
+
+        # 2. OpenAI protocol + plain-text non-JSON fallback
+        mode_state["mode"] = "openai_plain"
+        oai_adapter = HttpVisionL2Adapter(
+            api_key="oai-key",
+            endpoint=endpoint,
+            model="gpt-vision-local",
+            protocol="openai",
+            timeout_seconds=5.0,
+        )
+        doc_oai = parse_document(scanned_raw, "Draft_BL_scanned_no_text.pdf", l2_authorized=True, l2_adapter=oai_adapter)
+        assert doc_oai.parse_tier == "L2" and len(doc_oai.text_blocks) == 2
+        assert captured[-1]["headers"]["authorization"] == "Bearer oai-key"
+        assert captured[-1]["body"]["messages"][0]["content"][0]["type"] == "image_url"
+        assert all(0.0 <= b.anchor.x0 < b.anchor.x1 <= 1.0 and 0.0 <= b.anchor.y0 < b.anchor.y1 <= 1.0 for b in doc_oai.text_blocks)
+
+        # 3. Timeout propagation -> parse_document marks L2_TIMEOUT
+        mode_state["mode"] = "timeout"
+        slow_adapter = HttpVisionL2Adapter(
+            api_key="test-key-local",
+            endpoint=endpoint,
+            protocol="anthropic",
+            timeout_seconds=0.1,
+        )
+        doc_to = parse_document(scanned_raw, "Draft_BL_scanned_no_text.pdf", l2_authorized=True, l2_adapter=slow_adapter)
+        assert doc_to.status == "l2_failed" and doc_to.error_code == "L2_TIMEOUT"
+
+        # 4. HybridL2Adapter: graceful degradation to local word boxes when cloud fails (HTTP 503), and fusion when both succeed
+        class _LocalWordProvider:
+            is_configured = True
+
+            def extract_pages(self, pages: list[Any]) -> L2ExtractionResponse:
+                return L2ExtractionResponse(
+                    blocks=[
+                        L2BlockDraft(
+                            text="LOCAL-WORD-1",
+                            anchor=PdfNormRect(page=pages[0].page_number, x0=0.10, y0=0.10, x1=0.25, y1=0.13),
+                            confidence=0.94,
+                        )
+                    ]
+                )
+
+        mode_state["mode"] = "http503"
+        hybrid_failover = HybridL2Adapter(vision_adapter=anth_adapter, local_adapter=_LocalWordProvider())  # type: ignore[arg-type]
+        assert hybrid_failover.is_configured is True and hybrid_failover.engine_label == "hybrid"
+        doc_deg = parse_document(scanned_raw, "Draft_BL_scanned_no_text.pdf", l2_authorized=True, l2_adapter=hybrid_failover)
+        assert doc_deg.parse_tier == "L2" and doc_deg.status == "ok"
+        assert [b.text for b in doc_deg.text_blocks] == ["LOCAL-WORD-1"]
+
+        mode_state["mode"] = "anthropic_thinking"
+        doc_fused = parse_document(scanned_raw, "Draft_BL_scanned_no_text.pdf", l2_authorized=True, l2_adapter=hybrid_failover)
+        assert doc_fused.parse_tier == "L2" and len(doc_fused.text_blocks) == 3
+        assert doc_fused.text_blocks[0].text == "LOCAL-WORD-1"
+        assert "DOC-2026-9901" in doc_fused.full_text
+
+        # 5. Factory & runtime status contracts
+        st_none = l2_runtime_status(api_key="", endpoint="", enable_local_tesseract=False)
+        assert st_none == {
+            "available": False,
+            "engine": "none",
+            "local_tesseract": False,
+            "cloud_vision": False,
+            "model": "",
+        }
+        assert isinstance(build_default_l2_adapter(api_key="", endpoint="", enable_local_tesseract=False), NullL2VisionAdapter)
+
+        st_cloud = l2_runtime_status(api_key="k", endpoint=endpoint, model="MiniMax-M3.1-Flash", enable_local_tesseract=False)
+        assert st_cloud == {
+            "available": True,
+            "engine": "cloud_vision",
+            "local_tesseract": False,
+            "cloud_vision": True,
+            "model": "MiniMax-M3.1-Flash",
+        }
+        built_cloud = build_default_l2_adapter(api_key="k", endpoint=endpoint, enable_local_tesseract=False)
+        assert isinstance(built_cloud, HttpVisionL2Adapter)
+
+        # 6. Tesseract TSV parser normalization, clamping, and negative-conf filtering
+        from doc_core.l2_adapters import _parse_tesseract_tsv
+
+        sample_tsv = (
+            "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n"
+            "4\t1\t1\t1\t1\t0\t100\t200\t400\t40\t-1\t\n"
+            "5\t1\t1\t1\t1\t1\t100\t200\t200\t40\t92.5\tSCAN-01\n"
+            "5\t1\t1\t1\t1\t2\t995\t1995\t30\t20\t80\tEDGE\n"
+            "5\t1\t1\t1\t1\t3\t100\t200\t50\t20\t-1\tSKIPPED\n"
+        )
+        tsv_blocks = _parse_tesseract_tsv(sample_tsv, page_number=1, img_w=1000, img_h=2000)
+        assert [b.text for b in tsv_blocks] == ["SCAN-01", "EDGE"]
+        assert tsv_blocks[0].confidence == pytest.approx(0.925)
+        assert tsv_blocks[0].anchor.x0 == pytest.approx(0.1) and tsv_blocks[0].anchor.x1 == pytest.approx(0.3)
+        assert tsv_blocks[1].anchor.x0 < tsv_blocks[1].anchor.x1 <= 1.0
+        assert tsv_blocks[1].anchor.y0 < tsv_blocks[1].anchor.y1 <= 1.0
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -10,10 +10,13 @@ import hashlib
 import hmac
 import io
 import json
+import zipfile
 from pathlib import Path
 from typing import Any
 
 import pdfplumber
+import pytest
+from PIL import Image
 from sqlalchemy import select, text
 
 from app.config import settings
@@ -56,14 +59,19 @@ def test_i_api_01_register_login_initial_quota_and_retention(isolated_app: Any) 
             assert ws is not None and ws.plan_tier == "FREE" and ws.retention_days == 7
             db.info["workspace_id"] = ws.id
             q = db.execute(select(SubscriptionQuota)).scalars().first()
-            assert q is not None and q.audits_limit == 2 and q.audits_used == 0
+            assert q is not None and q.audits_limit == 10 and q.l2_pages_limit == 10 and q.audits_used == 0
         finally:
             db.close()
 
         me = ac.get("/api/v1/auth/me")
         assert me.status_code == 200 and me.json()["user"]["email"] == "ops@nova-export.test"
         quota = ac.get("/api/v1/settings/quota")
-        assert quota.status_code == 200 and quota.json()["audits_limit"] == 2 and quota.json()["retention_days"] == 7
+        assert (
+            quota.status_code == 200
+            and quota.json()["audits_limit"] == 10
+            and quota.json()["l2_pages_limit"] == 10
+            and quota.json()["retention_days"] == 7
+        )
     finally:
         ac.close()
 
@@ -252,7 +260,11 @@ def test_i_api_08_golden_case_05_corrupt_encrypted_scanned_zero_quota(isolated_a
         ac.close()
 
 
-def test_i_api_09_patch_doc_l2_unavailable_skip_and_idempotent_run(isolated_app: Any) -> None:
+def test_i_api_09_patch_doc_l2_unavailable_skip_and_idempotent_run(
+    isolated_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "l2_vision_api_key", "")
+    monkeypatch.setattr(settings, "l2_enable_local_tesseract", False)
     ac, _ = register_user(isolated_app)
     try:
         aid = ac.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
@@ -589,7 +601,7 @@ def test_i_api_23_and_24_mor_hmac_webhook_cn_invoice_and_boss_pay(isolated_app: 
         assert raw_client.post("/api/v1/billing/webhooks/mor", include_csrf=False, content=payload_bytes, headers={"X-MoR-Signature": "deadbeef"}).status_code == 401
 
         ok1 = raw_client.post("/api/v1/billing/webhooks/mor", include_csrf=False, content=payload_bytes, headers={"X-MoR-Signature": f"sha256={good_sig}"})
-        assert ok1.status_code == 200 and ok1.json()["audits_limit"] == 200 and ok1.json()["l2_pages_limit"] == 150
+        assert ok1.status_code == 200 and ok1.json()["audits_limit"] == 150 and ok1.json()["l2_pages_limit"] == 150
 
         ok2 = raw_client.post("/api/v1/billing/webhooks/mor", include_csrf=False, content=payload_bytes, headers={"X-MoR-Signature": good_sig})
         assert ok2.status_code == 200 and ok2.json()["idempotent_replay"] is True
@@ -743,3 +755,296 @@ def test_audit_remediation_p0_p1_regressions(isolated_app: Any) -> None:
     finally:
         ac_a.close()
         ac_b.close()
+
+
+# ─── I-API-25..28 One-Click Sample Loader, Sample ZIP, Image Stream & Cold-Start Pricing/L2 Quota ───
+
+
+def test_i_api_25_load_sample_case02_and_case05_end_to_end(
+    isolated_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ac, reg = register_user(isolated_app, email="sample-loader@test.com")
+    wid = reg["user"]["workspace"]["id"]
+    try:
+        # 1) Load case_02_trap -> real files persisted on disk, 0 quota deducted until /run
+        s1 = ac.post("/api/v1/audits/load-sample", json={"sample_id": "case_02_trap"})
+        assert s1.status_code == 201, s1.text
+        body1 = s1.json()
+        aid1 = body1["id"]
+        assert body1["status"] == "UPLOADING"
+        assert body1["reference_no"] == "SAMPLE-INV-2026-002"
+        assert len(body1["documents"]) == 3
+        assert {d["doc_type"] for d in body1["documents"]} == {"CI", "PL", "BL"}
+        assert all(d["parse_tier"] == "L1" and d["gate_status"] == "PASSED_L1" for d in body1["documents"])
+        assert ac.get("/api/v1/settings/quota").json()["audits_used"] == 0
+
+        # Confirm physical blobs exist in isolated storage
+        db = isolated_app.state.session_factory()
+        try:
+            db.info["workspace_id"] = wid
+            docs_db = list(db.execute(select(UploadedDocument).where(UploadedDocument.audit_id == aid1)).scalars().all())
+            assert len(docs_db) == 3
+            assert all(d.storage_key and (isolated_app.state.storage_dir / d.storage_key).is_file() for d in docs_db)
+        finally:
+            db.close()
+
+        # Run audit -> real P0 findings (R01, R09, R14), online fix, and Draft PDF export
+        run1 = ac.post(f"/api/v1/audits/{aid1}/run")
+        assert run1.status_code == 200, run1.text
+        det1 = run1.json()
+        assert det1["status"] == "AUDITED_FAIL"
+        p0_ids = {f["rule_id"] for f in det1["findings"] if f["severity"] == "P0"}
+        assert {"R01", "R09", "R14"}.issubset(p0_ids)
+        assert ac.get("/api/v1/settings/quota").json()["audits_used"] == 1
+
+        d_ci = next(d for d in det1["documents"] if d["doc_type"] == "CI")
+        r01 = next(f for f in det1["findings"] if f["rule_id"] == "R01" and f["severity"] == "P0")
+        fixed = ac.patch(
+            f"/api/v1/audits/{aid1}/findings/{r01['id']}",
+            json={
+                "action": "RESOLVE_PARSER",
+                "target_doc_id": d_ci["id"],
+                "field_path": "items[0].amount",
+                "corrected_value": "18500.00",
+                "expected_revision": det1["revision"],
+            },
+        )
+        assert fixed.status_code == 200, fixed.text
+        assert any(f["rule_id"] == "R01" and f["status"] == "RESOLVED_PARSER" for f in fixed.json()["findings"])
+
+        pdf_resp = ac.post(
+            f"/api/v1/audits/{aid1}/export/draft-pdf",
+            json={"human_verified": True, "include_docs": ["CI"]},
+        )
+        assert pdf_resp.status_code == 200 and pdf_resp.content.startswith(b"%PDF-")
+        with pdfplumber.open(io.BytesIO(pdf_resp.content)) as pdf:
+            txt = "\n".join(p.extract_text() or "" for p in pdf.pages)
+        assert "$18,500.00" in txt and "DRAFT REFERENCE" in txt
+
+        # 2) Load case_05_scanned_bl when L2 is unavailable -> scanned BL stays SCANNED_PENDING
+        monkeypatch.setattr(settings, "l2_vision_api_key", "")
+        monkeypatch.setattr(settings, "l2_enable_local_tesseract", False)
+        s2 = ac.post("/api/v1/audits/load-sample", json={"sample_id": "case_05_scanned_bl", "auto_authorize_l2": True})
+        assert s2.status_code == 201, s2.text
+        body2 = s2.json()
+        assert body2["reference_no"] == "SAMPLE-SCAN-2026-9901"
+        bl_pending = next(d for d in body2["documents"] if d["doc_type"] == "BL")
+        assert bl_pending["original_filename"] == "Draft_BL_scanned_no_text.pdf"
+        assert bl_pending["parse_tier"] == "PENDING" and bl_pending["gate_status"] == "SCANNED_PENDING"
+
+        # 3) Load case_05_scanned_bl when L2 is available + auto_authorize_l2=True -> auto-promotes to L2
+        monkeypatch.setattr(settings, "l2_vision_api_key", "sk-sample-l2-test")
+        s3 = ac.post("/api/v1/audits/load-sample", json={"sample_id": "case_05_scanned_bl", "auto_authorize_l2": True})
+        assert s3.status_code == 201, s3.text
+        bl_l2 = next(d for d in s3.json()["documents"] if d["doc_type"] == "BL")
+        assert bl_l2["parse_tier"] == "L2" and bl_l2["gate_status"] == "AUTHORIZED_L2"
+
+        # With auto_authorize_l2=False, stays SCANNED_PENDING even when L2 is available
+        s4 = ac.post("/api/v1/audits/load-sample", json={"sample_id": "case_05_scanned_bl", "auto_authorize_l2": False})
+        assert s4.status_code == 201, s4.text
+        bl_manual = next(d for d in s4.json()["documents"] if d["doc_type"] == "BL")
+        assert bl_manual["parse_tier"] == "PENDING" and bl_manual["gate_status"] == "SCANNED_PENDING"
+        # Loading samples never consumes quota prior to /run
+        assert ac.get("/api/v1/settings/quota").json()["audits_used"] == 1
+        assert ac.get("/api/v1/settings/quota").json()["l2_pages_used"] == 0
+    finally:
+        ac.close()
+
+
+def test_i_api_26_public_sample_bundle_zip_download(isolated_app: Any) -> None:
+    pub = AuthedClient(isolated_app)
+    try:
+        resp = pub.get("/api/v1/demo/samples/bundle.zip")
+        assert resp.status_code == 200
+        assert resp.headers["content-type"] == "application/zip"
+        assert 'filename="TradeDocGuard-Sample-Shipment.zip"' in resp.headers.get("content-disposition", "")
+
+        with zipfile.ZipFile(io.BytesIO(resp.content), "r") as zf:
+            names = set(zf.namelist())
+            expected_files = {
+                "CI_2026_002.pdf": GOLDEN_ROOT / "case_02_math_and_weight_trap" / "CI_2026_002.pdf",
+                "PL_2026_002.xlsx": GOLDEN_ROOT / "case_02_math_and_weight_trap" / "PL_2026_002.xlsx",
+                "Draft_BL_2026_002.pdf": GOLDEN_ROOT / "case_02_math_and_weight_trap" / "Draft_BL_2026_002.pdf",
+                "Draft_BL_scanned_no_text.pdf": GOLDEN_ROOT / "case_05_corrupt_and_scanned" / "Draft_BL_scanned_no_text.pdf",
+            }
+            assert set(expected_files.keys()).issubset(names)
+            assert "README.txt" in names
+            for fname, path in expected_files.items():
+                assert zf.read(fname) == path.read_bytes()
+            readme = zf.read("README.txt").decode("utf-8")
+            assert "CI_2026_002.pdf" in readme and "Draft_BL_scanned_no_text.pdf" in readme
+
+        # Verify zero DB side effects
+        db = isolated_app.state.session_factory()
+        try:
+            assert db.execute(select(AuditRun).execution_options(allow_system_bypass=True)).scalars().all() == []
+        finally:
+            db.close()
+    finally:
+        pub.close()
+
+
+def test_i_api_27_image_document_upload_gate_and_byte_range_stream(isolated_app: Any) -> None:
+    ac, _ = register_user(isolated_app, email="photo-doc@test.com")
+    try:
+        aid = ac.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
+
+        # Create real PNG and real JPEG images in memory
+        png_buf = io.BytesIO()
+        Image.new("RGB", (320, 200), color=(245, 245, 245)).save(png_buf, format="PNG")
+        png_bytes = png_buf.getvalue()
+
+        jpg_buf = io.BytesIO()
+        Image.new("RGB", (320, 200), color=(235, 240, 250)).save(jpg_buf, format="JPEG")
+        jpg_bytes = jpg_buf.getvalue()
+
+        up_png = ac.post(
+            f"/api/v1/audits/{aid}/documents",
+            files={"file": ("invoice_photo.png", png_bytes, "image/png")},
+            data={"doc_type": "CI"},
+        )
+        assert up_png.status_code == 201, up_png.text
+        d_png = up_png.json()
+        assert d_png["gate_status"] == "SCANNED_PENDING"
+        assert d_png["parse_tier"] == "PENDING"
+        assert d_png["page_count"] == 1
+
+        png_url = f"/api/v1/audits/{aid}/documents/{d_png['id']}/stream"
+        r_full = ac.get(png_url)
+        assert r_full.status_code == 200
+        assert r_full.headers["content-type"] == "image/png"
+        assert r_full.headers["accept-ranges"] == "bytes"
+        assert r_full.content == png_bytes
+
+        r_part = ac.get(png_url, headers={"Range": "bytes=0-63"})
+        assert r_part.status_code == 206
+        assert r_part.headers["content-type"] == "image/png"
+        assert r_part.headers["content-range"] == f"bytes 0-63/{len(png_bytes)}"
+        assert r_part.content == png_bytes[:64]
+
+        up_jpg = ac.post(
+            f"/api/v1/audits/{aid}/documents",
+            files={"file": ("bl_photo.jpg", jpg_bytes, "image/jpeg")},
+            data={"doc_type": "BL"},
+        )
+        assert up_jpg.status_code == 201, up_jpg.text
+        d_jpg = up_jpg.json()
+        assert d_jpg["gate_status"] == "SCANNED_PENDING"
+
+        jpg_url = f"/api/v1/audits/{aid}/documents/{d_jpg['id']}/stream"
+        r_jpg = ac.get(jpg_url)
+        assert r_jpg.status_code == 200 and r_jpg.headers["content-type"] == "image/jpeg" and r_jpg.content == jpg_bytes
+
+        # Excel still rejected by /stream with 422
+        d_pl = upload_golden_case(ac, aid, "case_02_math_and_weight_trap", [("PL_2026_002.xlsx", "PL")])[0]
+        assert ac.get(f"/api/v1/audits/{aid}/documents/{d_pl['id']}/stream").status_code == 422
+    finally:
+        ac.close()
+
+
+def test_i_api_28_cold_start_pricing_10_free_quota_and_l2_quota_loop(
+    isolated_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import app.routers.audits as audits_mod
+
+    ac_us, reg_us = register_user(isolated_app, email="pricing-us@test.com", billing_region="INTL_USD")
+    ac_cn, _ = register_user(isolated_app, email="pricing-cn@test.com", billing_region="CN_CNY")
+    wid_us = reg_us["user"]["workspace"]["id"]
+    try:
+        q_us = ac_us.get("/api/v1/settings/quota").json()
+        assert q_us["audits_limit"] == 10 and q_us["l2_pages_limit"] == 10 and q_us["seats_limit"] == 1
+        usd_plans = {p["tier"]: p for p in q_us["plans"]}
+        assert usd_plans["FREE"]["monthly_price"] == 0 and usd_plans["FREE"]["audits_limit"] == 10 and usd_plans["FREE"]["l2_pages_limit"] == 10
+        assert usd_plans["EXPORTER"]["monthly_price"] == 9 and usd_plans["EXPORTER"]["audits_limit"] == 30 and usd_plans["EXPORTER"]["l2_pages_limit"] == 30
+        assert usd_plans["FORWARDER"]["monthly_price"] == 29 and usd_plans["FORWARDER"]["audits_limit"] == 150 and usd_plans["FORWARDER"]["l2_pages_limit"] == 150
+        assert usd_plans["ENTERPRISE"]["monthly_price"] == 99 and usd_plans["ENTERPRISE"]["audits_limit"] == 500 and usd_plans["ENTERPRISE"]["l2_pages_limit"] == 500
+
+        q_cn = ac_cn.get("/api/v1/settings/quota").json()
+        cny_plans = {p["tier"]: p for p in q_cn["plans"]}
+        assert cny_plans["FREE"]["monthly_price"] == 0
+        assert cny_plans["EXPORTER"]["monthly_price"] == 29
+        assert cny_plans["FORWARDER"]["monthly_price"] == 129
+        assert cny_plans["ENTERPRISE"]["monthly_price"] == 499
+
+        # Demo step 5 copy updated to 10 complimentary shipment checks
+        demo_steps = ac_us.get("/api/v1/demo/audit").json()["story_steps"]
+        step5 = next(s for s in demo_steps if s["step"] == 5)
+        assert "10 complimentary shipment checks" in step5["description_en"]
+        assert "10 次完整审单额度" in step5["description_zh"]
+
+        # Enable cloud L2 availability to test L2 PATCH authorization, quota exhaustion, and atomic rollback
+        monkeypatch.setattr(settings, "l2_vision_api_key", "sk-test-l2-quota")
+        aid = ac_us.post("/api/v1/audits", json={"trade_mode": "TT"}).json()["id"]
+        upload_golden_case(ac_us, aid, "case_02_math_and_weight_trap", [("CI_2026_002.pdf", "CI")])
+        scn = ac_us.post(
+            f"/api/v1/audits/{aid}/documents",
+            files={
+                "file": (
+                    "Draft_BL_scanned_no_text.pdf",
+                    (GOLDEN_ROOT / "case_05_corrupt_and_scanned" / "Draft_BL_scanned_no_text.pdf").read_bytes(),
+                    "application/pdf",
+                )
+            },
+            data={"doc_type": "BL"},
+        ).json()
+
+        # Exhaust L2 quota to 10/10 -> PATCH l2_authorized=True MUST return 402 L2_QUOTA_EXHAUSTED
+        db = isolated_app.state.session_factory()
+        try:
+            db.info["workspace_id"] = wid_us
+            q_row = db.execute(select(SubscriptionQuota)).scalars().first()
+            assert q_row is not None
+            q_row.l2_pages_used = 10
+            db.commit()
+        finally:
+            db.close()
+
+        exhaust_patch = ac_us.patch(f"/api/v1/audits/{aid}/documents/{scn['id']}", json={"l2_authorized": True})
+        assert exhaust_patch.status_code == 402
+        assert exhaust_patch.json()["detail"]["code"] == "L2_QUOTA_EXHAUSTED"
+
+        # Restore L2 quota to 9/10 (1 page left) -> PATCH l2_authorized=True succeeds!
+        db = isolated_app.state.session_factory()
+        try:
+            db.info["workspace_id"] = wid_us
+            q_row = db.execute(select(SubscriptionQuota)).scalars().first()
+            assert q_row is not None
+            q_row.l2_pages_used = 9
+            db.commit()
+        finally:
+            db.close()
+
+        ok_patch = ac_us.patch(f"/api/v1/audits/{aid}/documents/{scn['id']}", json={"l2_authorized": True})
+        assert ok_patch.status_code == 200
+        assert ok_patch.json()["parse_tier"] == "L2" and ok_patch.json()["gate_status"] == "AUTHORIZED_L2"
+
+        # If parse times out after atomic deduction of audit + L2 page, BOTH audit and L2 page MUST be refunded!
+        async def _boom_timeout(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            raise asyncio.TimeoutError("simulated L2 timeout")
+
+        monkeypatch.setattr(audits_mod, "run_parse_and_evaluate_async", _boom_timeout)
+        r_to = ac_us.post(f"/api/v1/audits/{aid}/run")
+        assert r_to.status_code == 504
+        q_after_to = ac_us.get("/api/v1/settings/quota").json()
+        assert q_after_to["audits_used"] == 0
+        assert q_after_to["l2_pages_used"] == 9
+
+        # If L2 quota runs out right before /run -> 402 L2_QUOTA_EXHAUSTED and audits_used stays 0 (atomic rollback!)
+        db = isolated_app.state.session_factory()
+        try:
+            db.info["workspace_id"] = wid_us
+            q_row = db.execute(select(SubscriptionQuota)).scalars().first()
+            assert q_row is not None
+            q_row.l2_pages_used = 10
+            db.commit()
+        finally:
+            db.close()
+
+        r_l2_402 = ac_us.post(f"/api/v1/audits/{aid}/run")
+        assert r_l2_402.status_code == 402
+        assert r_l2_402.json()["detail"]["code"] == "L2_QUOTA_EXHAUSTED"
+        assert ac_us.get("/api/v1/settings/quota").json()["audits_used"] == 0
+    finally:
+        ac_us.close()
+        ac_cn.close()

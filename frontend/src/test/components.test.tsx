@@ -28,6 +28,7 @@ import { AppShell } from "@/components/AppShell";
 import { ReauthModal } from "@/components/ReauthModal";
 import { AuditWorkbench } from "@/components/AuditWorkbench";
 import { PdfEvidenceViewer } from "@/components/PdfEvidenceViewer";
+import { ImageEvidenceViewer } from "@/components/ImageEvidenceViewer";
 import { ExcelEvidenceViewer } from "@/components/ExcelEvidenceViewer";
 import LandingPage from "@/app/page";
 import LoginPage from "@/app/login/page";
@@ -83,9 +84,9 @@ function makeQuota(overrides: Partial<QuotaSettingsDTO> = {}): QuotaSettingsDTO 
     retention_days: 7,
     period_ym: "2026-12",
     audits_used: 1,
-    audits_limit: 40,
-    effective_audit_cap: 44,
-    usage_pct: 2.5,
+    audits_limit: 30,
+    effective_audit_cap: 33,
+    usage_pct: 3.3,
     in_elastic_buffer: false,
     quota_exhausted: false,
     l2_pages_used: 0,
@@ -94,10 +95,10 @@ function makeQuota(overrides: Partial<QuotaSettingsDTO> = {}): QuotaSettingsDTO 
     checkout_mode: "reservation",
     l2_available: false,
     plans: [
-      { tier: "FREE", plan_code: "FREE_USD", currency: "USD", monthly_price: 0, audits_limit: 2, l2_pages_limit: 0, seats_limit: 1 },
-      { tier: "EXPORTER", plan_code: "EXPORTER_USD", currency: "USD", monthly_price: 49, audits_limit: 40, l2_pages_limit: 30, seats_limit: 2 },
-      { tier: "FORWARDER", plan_code: "FORWARDER_USD", currency: "USD", monthly_price: 149, audits_limit: 200, l2_pages_limit: 150, seats_limit: 5 },
-      { tier: "ENTERPRISE", plan_code: "ENTERPRISE_USD", currency: "USD", monthly_price: 399, audits_limit: 1000, l2_pages_limit: 800, seats_limit: 20 },
+      { tier: "FREE", plan_code: "FREE_USD", currency: "USD", monthly_price: 0, audits_limit: 10, l2_pages_limit: 10, seats_limit: 1 },
+      { tier: "EXPORTER", plan_code: "EXPORTER_USD", currency: "USD", monthly_price: 9, audits_limit: 30, l2_pages_limit: 30, seats_limit: 2 },
+      { tier: "FORWARDER", plan_code: "FORWARDER_USD", currency: "USD", monthly_price: 29, audits_limit: 150, l2_pages_limit: 150, seats_limit: 5 },
+      { tier: "ENTERPRISE", plan_code: "ENTERPRISE_USD", currency: "USD", monthly_price: 99, audits_limit: 500, l2_pages_limit: 500, seats_limit: 20 },
     ],
     ...overrides,
   };
@@ -276,15 +277,15 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     const searchInput = screen.getByRole("searchbox");
     fireEvent.change(searchInput, { target: { value: "AUD-2026" } });
 
-    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("$49");
-    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("$149");
+    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("$9");
+    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("$29");
     expect(document.documentElement.lang).toBe("en");
 
-    // Toggle UI to Chinese -> pricing MUST STAY USD ($49 / $149) and search input MUST persist
+    // Toggle UI to Chinese -> pricing MUST STAY USD ($9 / $29) and search input MUST persist
     fireEvent.click(screen.getByTestId("topbar-locale-btn"));
     await waitFor(() => expect(document.documentElement.lang).toBe("zh-CN"));
-    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("$49");
-    expect(screen.getByTestId("settings-plans-grid")).not.toHaveTextContent("¥299");
+    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("$9");
+    expect(screen.getByTestId("settings-plans-grid")).not.toHaveTextContent("¥29");
     expect((searchInput as HTMLInputElement).value).toBe("AUD-2026");
     expect(fetchMock).toHaveBeenCalled();
   });
@@ -348,16 +349,31 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     expect(screen.getByTestId("app-sidebar").style.width).toBe("220px");
   });
 
-  it("C-UI-04: Landing page has zero <input type=file>, exact 8/5/9/4/4/30 rule filtering, and clean USD/CNY toggle", () => {
+  it("C-UI-04: Landing page has zero <input type=file>, defaults to 6 core checks with expand-to-30 toggle, exact 8/5/9/4/4 category filtering, and clean USD/CNY pricing toggle", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => jsonResp({ detail: "unauth" }, 401));
     render(wrapProviders(<LandingPage />));
     expect(document.querySelector('input[type="file"]')).toBeNull();
 
+    // Collapsed by default on ALL -> 6 core rules covering all 5 categories
     const grid = screen.getByTestId("rules-matrix-grid");
-    expect(grid.children.length).toBe(30);
+    expect(grid.children.length).toBe(6);
+    for (const id of ["R01", "R09", "R14", "R15", "R24", "R28"]) {
+      expect(screen.getByTestId(`rule-item-${id}`)).toBeInTheDocument();
+    }
 
+    // Expand all 30 checks, then collapse back to 6
+    const toggleBtn = screen.getByTestId("toggle-all-rules-btn");
+    expect(toggleBtn).toHaveTextContent("Show all 30 checks (24 more)");
+    fireEvent.click(toggleBtn);
+    expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(30);
+    expect(toggleBtn).toHaveTextContent("Show fewer checks");
+    fireEvent.click(toggleBtn);
+    expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(6);
+
+    // Category tabs show all rules in each category without collapsing
     fireEvent.click(screen.getByTestId("rule-filter-ARITHMETIC"));
     expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(8);
+    expect(screen.queryByTestId("toggle-all-rules-btn")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("rule-filter-PHYSICAL"));
     expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(5);
     fireEvent.click(screen.getByTestId("rule-filter-CROSS_DOC"));
@@ -367,6 +383,8 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     fireEvent.click(screen.getByTestId("rule-filter-DATE_LOGIC"));
     expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(4);
     fireEvent.click(screen.getByTestId("rule-filter-ALL"));
+    expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(6);
+    fireEvent.click(screen.getByTestId("toggle-all-rules-btn"));
     expect(screen.getByTestId("rules-matrix-grid").children.length).toBe(30);
   });
 
@@ -765,17 +783,25 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/api/v1/demo/audit"))).toBe(false);
 
     // Pricing region toggle updates CTA links & ROI estimator cleanly without altering UI language
+    expect(screen.getByTestId("pricing-free-beta-bar")).toHaveTextContent("$0");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("$9");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("$29");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("$99");
     expect(screen.getByTestId("pricing-cta-EXPORTER")).toHaveAttribute("href", "/login?from=pricing&region=INTL_USD");
     fireEvent.click(screen.getByTestId("pricing-region-cny"));
     expect(screen.getByTestId("pricing-cta-EXPORTER")).toHaveAttribute("href", "/login?from=pricing&region=CN_CNY");
-    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥299");
+    expect(screen.getByTestId("pricing-free-beta-bar")).toHaveTextContent("¥0");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥29");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥129");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥499");
     expect(screen.getByTestId("roi-monthly-estimate")).toHaveTextContent("¥");
 
-    // Switching UI to Chinese keeps CNY and verifies R22 uses 唛头 (never typo 麦头)
+    // Switching UI to Chinese keeps CNY and verifies R22 (after expanding all 30 checks) uses 唛头 (never typo 麦头)
     fireEvent.click(screen.getByTestId("landing-locale-btn"));
+    fireEvent.click(screen.getByTestId("toggle-all-rules-btn"));
     expect(screen.getByTestId("rule-item-R22")).toHaveTextContent("唛头");
     expect(screen.getByTestId("rule-item-R22")).not.toHaveTextContent("麦头");
-    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥299");
+    expect(screen.getByTestId("pricing-grid")).toHaveTextContent("¥29");
   });
 
   it("Redesign-Login: pre-populates billing region from ?region=CN_CNY, opens Terms modal, and localizes Chinese validation errors", () => {
@@ -815,7 +841,7 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     const { unmount } = render(wrapProviders(<BossPayPublicPage />));
     await waitFor(() => expect(screen.getByTestId("pay-plan-summary")).toBeInTheDocument());
     expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent("Forwarder Pro");
-    expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent("$149");
+    expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent("$29");
     expect(screen.getByTestId("pay-plan-summary")).toHaveTextContent(/Monthly/i);
     // Zero discrepancies -> MUST NOT display invented savings
     expect(screen.queryByTestId("pay-discrepancy-summary")).not.toBeInTheDocument();
@@ -1612,5 +1638,228 @@ describe("TradeDocGuard Component TDD Contract (C-UI-01 ~ C-UI-24)", () => {
     expect(screen.getByTestId("launch-demo-btn").className).toContain("min-h-[44px]");
     expect(screen.getByRole("heading", { level: 1 }).className).toContain("text-[27px]");
     expect(screen.getByText("原件红框定位")).toBeInTheDocument();
+  });
+
+  it("ColdStart-NewAudit-Sample-OCR: One-click sample loading, scanned B/L OCR opt-in, ?sample=1 auto-load, and image upload accept list", async () => {
+    const loadSamplePayloads: Array<Record<string, unknown>> = [];
+    const patchPayloads: Array<Record<string, unknown>> = [];
+
+    const trapAudit = makeSampleAudit({ id: "aud_sample_trap", reference_no: "INV-2026-002" });
+    const scannedAudit = makeSampleAudit({
+      id: "aud_sample_scan",
+      reference_no: "INV-SCAN-005",
+      documents: [
+        {
+          id: "doc_scan_bl",
+          doc_type: "BL",
+          original_filename: "Scanned_BL_005.pdf",
+          page_count: 1,
+          parse_tier: "PENDING",
+          gate_status: "SCANNED_PENDING",
+          gate_error_code: null,
+          is_external_readonly: true,
+          sheet_names: [],
+          sheet_selector: null,
+          page_range: null,
+          sha256_hash: "d".repeat(64),
+        },
+      ],
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) {
+        return jsonResp(
+          makeQuota({
+            plan_tier: "FREE",
+            audits_limit: 10,
+            l2_available: true,
+            l2_pages_used: 2,
+            l2_pages_limit: 10,
+            l2_engine: "volcengine-doubao-vision",
+          })
+        );
+      }
+      if (url.includes("/api/v1/masters/parties")) return jsonResp({ total: 0, items: [] });
+      if (url.includes("/api/v1/audits/load-sample") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        loadSamplePayloads.push(body);
+        if (body.sample_id === "case_05_scanned_bl") return jsonResp(scannedAudit);
+        return jsonResp(trapAudit);
+      }
+      if (url.includes("/documents/doc_scan_bl") && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        patchPayloads.push(body);
+        return jsonResp({
+          ...scannedAudit.documents[0],
+          parse_tier: "L2",
+          gate_status: "PASSED_L2",
+        });
+      }
+      return jsonResp({});
+    });
+
+    const first = render(wrapProviders(<NewAuditPage />));
+    await waitFor(() => expect(screen.getByTestId("quick-sample-bar")).toBeInTheDocument());
+
+    // File input accepts JPG/PNG/WebP in addition to PDF/Excel
+    const fileInput = screen.getByTestId("audit-file-input") as HTMLInputElement;
+    expect(fileInput.accept).toContain(".jpg");
+    expect(fileInput.accept).toContain(".png");
+    expect(fileInput.accept).toContain(".webp");
+    expect(screen.getByTestId("download-sample-zip-link")).toHaveAttribute(
+      "href",
+      "/api/v1/demo/samples/bundle.zip"
+    );
+
+    // 1) Click 3-file trap sample button -> stages 3 ready documents & enables Run button
+    fireEvent.click(screen.getByTestId("load-sample-trap-btn"));
+    await waitFor(() => expect(screen.getByTestId("uploaded-doc-CI")).toBeInTheDocument());
+    expect(screen.getByTestId("uploaded-doc-PL")).toBeInTheDocument();
+    expect(screen.getByTestId("uploaded-doc-BL")).toBeInTheDocument();
+    expect(loadSamplePayloads[0]).toEqual({ sample_id: "case_02_trap" });
+    expect((screen.getByLabelText(/Shipment \/ Invoice Ref/i) as HTMLInputElement).value).toBe("INV-2026-002");
+    expect(screen.getByTestId("start-audit-run-btn")).not.toBeDisabled();
+    first.unmount();
+
+    // 2) Test scanned B/L OCR sample + Authorize Vision OCR -> L2 OCR Ready badge
+    const second = render(wrapProviders(<NewAuditPage />));
+    await waitFor(() => expect(screen.getByTestId("load-sample-scanned-btn")).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("load-sample-scanned-btn"));
+    await waitFor(() => expect(screen.getByTestId("scanned-choice-card-BL")).toBeInTheDocument());
+    expect(loadSamplePayloads[1]).toEqual({ sample_id: "case_05_scanned_bl", auto_authorize_l2: false });
+
+    const authBtn = screen.getByTestId("authorize-ocr-btn-BL");
+    expect(authBtn).not.toBeDisabled();
+    expect(authBtn).toHaveTextContent(/8p left/i);
+    fireEvent.click(authBtn);
+    await waitFor(() => expect(screen.getByTestId("doc-l2-badge-BL")).toHaveTextContent("L2 OCR Ready"));
+    expect(patchPayloads[0]).toEqual({ l2_authorized: true });
+    second.unmount();
+
+    // 3) ?sample=1 URL param auto-loads case_02_trap exactly once
+    const prevCount = loadSamplePayloads.length;
+    mockSearchParams = new URLSearchParams("sample=1");
+    render(wrapProviders(<NewAuditPage />));
+    await waitFor(() => expect(screen.getByTestId("uploaded-doc-CI")).toBeInTheDocument());
+    expect(loadSamplePayloads.length).toBe(prevCount + 1);
+    expect(loadSamplePayloads[loadSamplePayloads.length - 1]).toEqual({ sample_id: "case_02_trap" });
+  });
+
+  it("ColdStart-ImageViewer-DemoBridge-SettingsL2: ImageEvidenceViewer renders percentage red boxes & zoom; Demo banner links to editable copy; Settings shows L2 OCR badge", async () => {
+    // 1) ImageEvidenceViewer standalone zoom, toggle, percentage boxes & external top pills
+    const onOverlayClick = vi.fn();
+    const imgRender = render(
+      <I18nProvider initialLocale="en">
+        <ImageEvidenceViewer
+          streamUrl="/api/v1/audits/aud_img/documents/doc_photo/stream"
+          filename="Invoice_Photo_01.jpg"
+          activeOverlayId="f_r01"
+          onOverlayClick={onOverlayClick}
+          overlays={[
+            {
+              findingId: "f_r01",
+              ruleId: "R01",
+              rect: { kind: "pdf_rect", page: 1, x0: 0.25, y0: 0.4, x1: 0.75, y1: 0.48 },
+              active: true,
+              label: "Line 1 overcharge",
+            },
+            {
+              findingId: "f_r14",
+              ruleId: "R14",
+              rect: { kind: "pdf_rect", page: 1, x0: 0.1, y0: 0.01, x1: 0.35, y1: 0.05 },
+              active: false,
+              label: "Top edge cartons",
+            },
+          ]}
+        />
+      </I18nProvider>
+    );
+
+    const imgEl = screen.getByRole("img", { name: "Invoice_Photo_01.jpg" });
+    expect(imgEl).toHaveAttribute("src", "/api/v1/audits/aud_img/documents/doc_photo/stream");
+    const boxR01 = screen.getByTestId("image-evidence-box-R01");
+    expect(boxR01).toHaveAttribute("data-active", "true");
+    expect(boxR01.style.left).toBe("25%");
+    expect(boxR01.style.top).toBe("40%");
+    expect(boxR01.style.width).toBe("50%");
+    expect(boxR01.style.height).toBe("8%");
+    expect(screen.getByTestId("image-pill-R01")).toHaveAttribute("data-placement", "above");
+    expect(screen.getByTestId("image-pill-R14")).toHaveAttribute("data-placement", "below");
+
+    fireEvent.click(boxR01);
+    expect(onOverlayClick).toHaveBeenCalledWith("f_r01");
+
+    // Zoom 150% updates stage width cleanly
+    fireEvent.click(screen.getByTestId("image-zoom-150"));
+    expect(screen.getByTestId("image-zoom-150")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("image-evidence-stage").style.width).toBe("960px");
+
+    // Toggle highlights off & back on
+    fireEvent.click(screen.getByTestId("image-toggle-overlays-btn"));
+    expect(screen.queryByTestId("image-evidence-box-R01")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("image-toggle-overlays-btn"));
+    expect(screen.getByTestId("image-evidence-box-R01")).toBeInTheDocument();
+    imgRender.unmount();
+
+    // 2) AuditWorkbench renders ImageEvidenceViewer for .jpg documents & Demo banner editable copy bridge
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ detail: "unauth" }, 401);
+      return jsonResp({});
+    });
+    const photoAudit = makeSampleAudit({
+      is_demo: true,
+      readonly: true,
+      documents: [
+        {
+          id: "doc_ci_jpg",
+          doc_type: "CI",
+          original_filename: "CI_Mobile_Photo.jpg",
+          page_count: 1,
+          parse_tier: "L2",
+          gate_status: "PASSED_L2",
+          gate_error_code: null,
+          is_external_readonly: false,
+          sheet_names: [],
+          sheet_selector: null,
+          page_range: null,
+          sha256_hash: "e".repeat(64),
+        },
+      ],
+    });
+    const wbUnauth = render(wrapProviders(<AuditWorkbench initialAudit={photoAudit} />));
+    expect(screen.getByTestId("image-evidence-viewer")).toBeInTheDocument();
+    expect(screen.getByTestId("demo-open-editable-copy-btn")).toHaveAttribute(
+      "href",
+      "/login?from=demo&redirect=%2Faudits%2Fnew%3Fsample%3D1"
+    );
+    wbUnauth.unmount();
+
+    // Authenticated user on /audits/demo gets direct /audits/new?sample=1 link
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me")) return jsonResp({ user: makeUser() });
+      if (url.includes("/api/v1/settings/quota")) return jsonResp(makeQuota({ l2_available: true, l2_engine: "doubao-vision" }));
+      if (url.includes("/api/v1/settings/wipe-logs")) return jsonResp({ total: 0, items: [] });
+      return jsonResp({});
+    });
+    const wbAuth = render(wrapProviders(<AuditWorkbench initialAudit={photoAudit} />));
+    await waitFor(() =>
+      expect(screen.getByTestId("demo-open-editable-copy-btn")).toHaveAttribute(
+        "href",
+        "/audits/new?sample=1"
+      )
+    );
+    wbAuth.unmount();
+
+    // 3) Settings page shows L2 Vision OCR status badge and updated Chinese tier names
+    render(wrapProviders(<SettingsPage />, "zh-CN"));
+    await waitFor(() => expect(screen.getByTestId("l2-ocr-status-badge")).toBeInTheDocument());
+    expect(screen.getByTestId("l2-ocr-status-badge")).toHaveTextContent("L2 视觉 OCR 已就绪");
+    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("轻享版");
+    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("货代专业版");
+    expect(screen.getByTestId("settings-plans-grid")).toHaveTextContent("团队版");
   });
 });

@@ -21,6 +21,7 @@ from app.maintenance import read_maintenance_heartbeat, run_maintenance_cycle
 from app.routers import audits, auth, demo, masters, settings_billing
 from app.services.demo_service import DEMO_CASE_DIR, DEMO_DOCS
 from app.services.parse_pool import shutdown_pool
+from doc_core.l2_adapters import l2_runtime_status
 from trade_domain.pdf_export import pdf_font_readiness
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -119,6 +120,15 @@ def create_app(*, database_url: str | None = None, storage_root: str | None = No
         font_info = pdf_font_readiness()
         fonts_ok = bool(font_info.get("cjk_ready"))
 
+        l2_cfg = settings.l2_vision_config()
+        l2_stat = l2_runtime_status(
+            api_key=l2_cfg["api_key"],
+            endpoint=l2_cfg["endpoint"],
+            model=l2_cfg["model"],
+            protocol=l2_cfg["protocol"],
+            enable_local_tesseract=l2_cfg["enable_local_tesseract"],
+        )
+
         hb = read_maintenance_heartbeat()
         last_maint = hb.get("last_run_at") if isinstance(hb, dict) else None
         failed_wipes = int(hb.get("failed_wipe_count") or 0) if isinstance(hb, dict) else 0
@@ -158,6 +168,13 @@ def create_app(*, database_url: str | None = None, storage_root: str | None = No
                     "last_run_at": last_maint,
                     "failed_wipe_count": failed_wipes,
                     "stale": maint_stale,
+                },
+                "l2_ocr": {
+                    "ok": bool(l2_stat["available"]),
+                    "engine": l2_stat["engine"],
+                    "local_tesseract": bool(l2_stat["local_tesseract"]),
+                    "cloud_vision": bool(l2_stat["cloud_vision"]),
+                    "model": l2_stat["model"] if l2_stat["cloud_vision"] else "",
                 },
             },
         }

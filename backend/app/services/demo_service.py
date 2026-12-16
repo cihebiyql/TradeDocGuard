@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 import datetime
 import functools
+import io
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +19,9 @@ from trade_domain.rules import evaluate_rules
 from trade_domain.schemas import RuleEngineConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEMO_CASE_DIR = REPO_ROOT / "fixtures" / "golden" / "case_02_math_and_weight_trap"
+GOLDEN_DIR = REPO_ROOT / "fixtures" / "golden"
+DEMO_CASE_DIR = GOLDEN_DIR / "case_02_math_and_weight_trap"
+SCANNED_CASE_DIR = GOLDEN_DIR / "case_05_corrupt_and_scanned"
 
 DEMO_DOCS = [
     ("demo-doc-ci", "CI", "CI_2026_002.pdf"),
@@ -236,8 +240,8 @@ def _build_story_steps(findings_out: list[dict[str, Any]]) -> list[dict[str, Any
             "action_type": "register_cta",
             "title_en": "Check your own shipment documents",
             "title_zh": "注册并核对您自己的真实出口单据",
-            "description_en": "Create a free workspace to get 2 complimentary shipment checks with automatic file deletion.",
-            "description_zh": "免费注册即可获得 2 次完整审单额度，支持自动清理原件并生成销毁回执。",
+            "description_en": "Create a free workspace to get 10 complimentary shipment checks with automatic file deletion.",
+            "description_zh": "免费注册即可获得 10 次完整审单额度，支持自动清理原件并生成销毁回执。",
         },
     ]
 
@@ -334,3 +338,44 @@ def get_demo_bundle() -> dict[str, Any]:
         "raw_map": raw_map,
         "excel_previews": excel_previews,
     }
+
+
+_SAMPLE_BUNDLE_README = """TradeDocGuard 示例出口单据测试包 / Sample Shipment Document Bundle
+================================================================
+
+本压缩包包含 4 份真实格式的脱敏测试单据，可直接上传至 TradeDocGuard 体验全流程审单：
+This bundle contains 4 realistic desensitized export documents ready to upload into TradeDocGuard:
+
+1. CI_2026_002.pdf (商业发票 / Commercial Invoice)
+   - 第 1 行金额故意多算 $50.00（1,250 × $14.80 应为 $18,500.00，原件误写为 $18,550.00），用于触发 R01 算术核验。
+   - Line 1 intentionally overstates amount by $50.00 ($18,550.00 vs 1,250 × $14.80 = $18,500.00) to trigger rule R01.
+
+2. PL_2026_002.xlsx (装箱单 / Packing List)
+   - 第 10 行存在净重大于毛重（420.50 kg > 410.00 kg，触发 R09），且总箱数 122 箱与发票/提单 120 箱冲突（触发 R14）。
+   - Row 10 has Net Weight (420.50 kg) > Gross Weight (410.00 kg) triggering R09, and total 122 cartons vs 120 on CI/BL triggering R14.
+
+3. Draft_BL_2026_002.pdf (电子版提单草稿 / Electronic Draft B/L)
+   - 与 CI_2026_002.pdf、PL_2026_002.xlsx 搭配上传，即可体验全套 30 条确定性跨单核对、PDF/Excel 双锚点定位、一键中英勘误清单与修正草稿 PDF 导出。
+   - Pair with CI_2026_002.pdf and PL_2026_002.xlsx to test all 30 deterministic checks, PDF/Excel anchoring, bilingual amendment notices, and Draft PDF export.
+
+4. Draft_BL_scanned_no_text.pdf (纯图像扫描件提单 / Scanned Image-Only Draft B/L)
+   - 无内置文字层的真实扫描件 PDF。用它替换 Draft_BL_2026_002.pdf 上传，可体验「扫描件门检拦截 -> L2 OCR 授权解析 / 跳过扫描件先审电子单据」完整流程。
+   - Image-only PDF with zero text layer. Swap in place of Draft_BL_2026_002.pdf to test scanned gate detection and L2 OCR authorization or skip workflow.
+"""
+
+
+@functools.lru_cache(maxsize=1)
+def build_sample_bundle_zip() -> bytes:
+    """Build cached in-memory ZIP bundle of realistic sample documents + bilingual README (zero DB writes)."""
+    files_to_pack = [
+        ("CI_2026_002.pdf", DEMO_CASE_DIR / "CI_2026_002.pdf"),
+        ("PL_2026_002.xlsx", DEMO_CASE_DIR / "PL_2026_002.xlsx"),
+        ("Draft_BL_2026_002.pdf", DEMO_CASE_DIR / "Draft_BL_2026_002.pdf"),
+        ("Draft_BL_scanned_no_text.pdf", SCANNED_CASE_DIR / "Draft_BL_scanned_no_text.pdf"),
+    ]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for arcname, path in files_to_pack:
+            zf.writestr(arcname, path.read_bytes())
+        zf.writestr("README.txt", _SAMPLE_BUNDLE_README.encode("utf-8"))
+    return buf.getvalue()

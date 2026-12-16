@@ -28,6 +28,7 @@ from app.models import (
 from app.security import reject_dangerous_html, sanitize_search_query, verify_mor_hmac_signature
 from app.services.quota_service import PLAN_CATALOG, apply_plan_upgrade, effective_audit_cap, get_or_create_quota
 from app.services.wipe_service import wipe_all_workspace_audits
+from doc_core.l2_adapters import l2_runtime_status
 
 router = APIRouter(tags=["settings_billing"])
 
@@ -138,8 +139,14 @@ def get_quota_settings(
     usage_pct = round((q.audits_used / q.audits_limit) * 100, 1) if q.audits_limit > 0 else 100.0
     # Checkout mode is 'mor' ONLY when BOTH mor_api_key AND mor_checkout_base_url are configured (P0-15)
     mor_ready = bool(settings.mor_api_key.strip() and settings.mor_checkout_base_url.strip())
-    # Honest L2 availability: False until a real L2 OCR adapter is wired into parse_pool (P0-15)
-    l2_ready = False
+    l2_cfg = settings.l2_vision_config()
+    l2_stat = l2_runtime_status(
+        api_key=l2_cfg["api_key"],
+        endpoint=l2_cfg["endpoint"],
+        model=l2_cfg["model"],
+        protocol=l2_cfg["protocol"],
+        enable_local_tesseract=l2_cfg["enable_local_tesseract"],
+    )
 
     region = ctx.workspace.billing_region
     currency = "USD" if region == "INTL_USD" else "CNY"
@@ -175,7 +182,8 @@ def get_quota_settings(
         "l2_pages_limit": q.l2_pages_limit,
         "seats_limit": q.seats_limit,
         "checkout_mode": "mor" if mor_ready else "reservation",
-        "l2_available": l2_ready,
+        "l2_available": bool(l2_stat["available"]),
+        "l2_engine": str(l2_stat["engine"]),
         "plans": plans,
     }
 
